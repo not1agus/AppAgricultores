@@ -1,10 +1,10 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -12,8 +12,11 @@ import {
   View,
 } from 'react-native';
 
-import { Card } from '@/components/Card';
+import { IconCircle } from '@/components/IconCircle';
+import { InfoRow } from '@/components/InfoRow';
+import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
+import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
 import {
   Actividad,
@@ -78,21 +81,6 @@ function fmtCacheAge(iso: string): string {
   if (hrs < 24) return `hace ${hrs} h`;
   const days = Math.floor(hrs / 24);
   return `hace ${days} día${days !== 1 ? 's' : ''}`;
-}
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function SectionTitle({ title }: { title: string }): JSX.Element {
-  return <Text style={styles.sectionTitle}>{title}</Text>;
-}
-
-function InfoRow({ label, value }: { label: string; value: string }): JSX.Element {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
-    </View>
-  );
 }
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
@@ -193,7 +181,7 @@ export function FichaInspeccionScreen({ route }: Props): JSX.Element {
     return (
       <Screen>
         <View style={styles.center}>
-          <Text style={styles.errorIcon}>📵</Text>
+          <IconCircle name="wifi-off" tone="neutral" size={64} />
           <Text style={styles.errorTitle}>Sin datos guardados</Text>
           <Text style={styles.errorBody}>{error}</Text>
         </View>
@@ -221,169 +209,167 @@ export function FichaInspeccionScreen({ route }: Props): JSX.Element {
   return (
     <Screen>
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {/* ── Status badge + export button ── */}
+        {/* Status + export */}
         <View style={styles.topRow}>
-          <View style={styles.statusRow}>
-            <View style={[styles.statusDot, fromCache ? styles.dotOffline : styles.dotOnline]} />
-            <Text style={styles.statusText}>
-              {fromCache
-                ? `Guardado · ${fmtCacheAge(data.cachedAt)}`
-                : `Actualizado ahora`}
+          <View style={[styles.status, fromCache ? styles.statusOffline : styles.statusOnline]}>
+            <Icon
+              name={fromCache ? 'cloud-off-outline' : 'cloud-check-outline'}
+              size={14}
+              color={fromCache ? '#7A5000' : theme.colors.primary}
+            />
+            <Text style={[styles.statusText, { color: fromCache ? '#7A5000' : theme.colors.primary }]}>
+              {fromCache ? `Guardado · ${fmtCacheAge(data.cachedAt)}` : 'Actualizado ahora'}
             </Text>
           </View>
-          <Pressable
-            onPress={onExportPdf}
-            disabled={exporting}
-            style={[styles.exportBtn, exporting && styles.exportBtnDisabled]}
-          >
-            {exporting ? (
-              <ActivityIndicator size="small" color={theme.colors.primaryText} />
-            ) : (
-              <Text style={styles.exportBtnText}>Exportar PDF CUE</Text>
-            )}
-          </Pressable>
+          <PillButton
+            icon="file-pdf-box"
+            label="PDF CUE"
+            variant="primary"
+            onPress={() => void onExportPdf()}
+            loading={exporting}
+          />
         </View>
 
-        {/* ── Finca ── */}
-        <SectionTitle title="Explotación" />
-        <Card style={styles.card}>
-          <InfoRow label="Nombre" value={finca.name} />
-          <InfoRow label="Parcelas registradas" value={String(parcelas.length)} />
-        </Card>
+        {/* ── Explotación ── */}
+        <View style={styles.section}>
+          <SectionTitle icon="barn" title="Explotación" />
+          <View style={styles.panel}>
+            <InfoRow icon="home-outline" label="Nombre" value={finca.name} />
+            <InfoRow icon="map-marker-radius" label="Parcelas registradas" value={String(parcelas.length)} />
+          </View>
+        </View>
 
         {/* ── Campañas ── */}
-        <SectionTitle title="Campañas" />
-        <Card style={styles.card}>
-          {activaCampana ? (
-            <View style={styles.campanaActiva}>
-              <View style={styles.activaBadge}>
-                <Text style={styles.activaBadgeText}>Activa</Text>
+        <View style={styles.section}>
+          <SectionTitle icon="calendar-range" title="Campañas" />
+          <View style={styles.panel}>
+            {activaCampana ? (
+              <View style={styles.campanaActiva}>
+                <View style={styles.activaBadge}>
+                  <Icon name="play-circle-outline" size={12} color={theme.colors.primary} />
+                  <Text style={styles.activaBadgeText}>Activa</Text>
+                </View>
+                <Text style={styles.campanaName}>{activaCampana.name}</Text>
+                <Text style={styles.campanaDate}>{fmtDate(activaCampana.startDate)} → hoy</Text>
               </View>
-              <Text style={styles.campanaName}>{activaCampana.name}</Text>
-              <Text style={styles.campanaDate}>
-                {fmtDate(activaCampana.startDate)} → hoy
-              </Text>
-            </View>
-          ) : (
-            <Text style={styles.muted}>Sin campaña activa</Text>
-          )}
-          {recentCampanas.map((c) => (
-            <View key={c.id} style={styles.campanaRow}>
-              <Text style={styles.campanaRowName}>{c.name}</Text>
-              <Text style={styles.campanaRowDate}>
-                {fmtDate(c.startDate)} → {fmtDate(c.endDate)}
-              </Text>
-            </View>
-          ))}
-        </Card>
+            ) : (
+              <Text style={styles.muted}>Sin campaña activa</Text>
+            )}
+            {recentCampanas.map((c) => (
+              <InfoRow
+                key={c.id}
+                icon="check-circle-outline"
+                label={c.name}
+                value={`${fmtDate(c.startDate)} → ${fmtDate(c.endDate)}`}
+              />
+            ))}
+          </View>
+        </View>
 
         {/* ── Parcelas SIGPAC ── */}
-        <SectionTitle title={`Parcelas (${parcelas.length})`} />
-        {parcelas.length === 0 ? (
-          <Text style={styles.empty}>Sin parcelas registradas.</Text>
-        ) : (
-          parcelas.map((p) => (
-            <Card key={p.id} style={styles.parcelaCard}>
-              <Text style={styles.parcelaName}>{p.name}</Text>
-              {p.sigpacRef ? (
-                <View style={styles.sigpacGrid}>
-                  <InfoRow label="Provincia" value={String(p.sigpacRef.provincia)} />
-                  <InfoRow label="Municipio" value={String(p.sigpacRef.municipio)} />
-                  <InfoRow label="Polígono" value={String(p.sigpacRef.poligono)} />
-                  <InfoRow label="Parcela" value={String(p.sigpacRef.parcela)} />
-                  {p.sigpacRef.recinto ? (
-                    <InfoRow label="Recinto" value={String(p.sigpacRef.recinto)} />
-                  ) : null}
+        <View style={styles.section}>
+          <SectionTitle icon="map-marker-radius" title={`Parcelas (${parcelas.length})`} />
+          {parcelas.length === 0 ? (
+            <Text style={styles.empty}>Sin parcelas registradas.</Text>
+          ) : (
+            parcelas.map((p) => (
+              <View key={p.id} style={[styles.panel, styles.stacked]}>
+                <View style={styles.itemHeader}>
+                  <IconCircle name="map-marker-radius" size={32} />
+                  <Text style={styles.itemTitle}>{p.name}</Text>
                 </View>
-              ) : (
-                <Text style={styles.muted}>Sin referencia SIGPAC</Text>
-              )}
-              {p.areaHa !== null ? (
-                <InfoRow label="Superficie" value={`${p.areaHa} ha`} />
-              ) : null}
-            </Card>
-          ))
-        )}
+                {p.sigpacRef ? (
+                  <>
+                    <InfoRow label="Provincia" value={String(p.sigpacRef.provincia)} />
+                    <InfoRow label="Municipio" value={String(p.sigpacRef.municipio)} />
+                    <InfoRow label="Polígono" value={String(p.sigpacRef.poligono)} />
+                    <InfoRow label="Parcela" value={String(p.sigpacRef.parcela)} />
+                    {p.sigpacRef.recinto ? (
+                      <InfoRow label="Recinto" value={String(p.sigpacRef.recinto)} />
+                    ) : null}
+                  </>
+                ) : (
+                  <Text style={styles.muted}>Sin referencia SIGPAC</Text>
+                )}
+                {p.areaHa !== null ? (
+                  <InfoRow
+                    label="Superficie"
+                    value={`${p.areaHa.toLocaleString('es-ES', { maximumFractionDigits: 2 })} ha`}
+                  />
+                ) : null}
+              </View>
+            ))
+          )}
+        </View>
 
         {/* ── Tratamientos fitosanitarios (últimos 90 días) ── */}
-        <SectionTitle
-          title={`Fitosanitarios · últimos 90 días (${actividades.length})`}
-        />
-        {actividades.length === 0 ? (
-          <Text style={styles.empty}>
-            Sin tratamientos fitosanitarios registrados en los últimos 90 días.
-          </Text>
-        ) : (
-          actividades.map((a) => {
-            const f = a.fitosanitario!;
-            return (
-              <Card key={a.id} style={styles.fitoCard}>
-                <View style={styles.fitoHeader}>
-                  <Text style={styles.fitoDate}>{fmtDate(a.performedAt)}</Text>
-                  {a.description ? (
-                    <Text style={styles.fitoDesc} numberOfLines={1}>
-                      {a.description}
-                    </Text>
+        <View style={styles.section}>
+          <SectionTitle icon="spray" title={`Fitosanitarios · 90 días (${actividades.length})`} />
+          {actividades.length === 0 ? (
+            <Text style={styles.empty}>
+              Sin tratamientos fitosanitarios registrados en los últimos 90 días.
+            </Text>
+          ) : (
+            actividades.map((a) => {
+              const f = a.fitosanitario!;
+              return (
+                <View key={a.id} style={[styles.panel, styles.stacked]}>
+                  <View style={styles.itemHeader}>
+                    <IconCircle name="spray" size={32} />
+                    <View style={styles.flex}>
+                      <Text style={styles.itemTitle}>{fmtDate(a.performedAt)}</Text>
+                      {a.description ? (
+                        <Text style={styles.itemMeta} numberOfLines={1}>
+                          {a.description}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                  <InfoRow label="Producto" value={f.productoComercial} />
+                  <InfoRow label="Nº registro" value={f.numeroRegistro} />
+                  {f.materiaActiva ? <InfoRow label="Materia activa" value={f.materiaActiva} /> : null}
+                  <InfoRow label="Dosis" value={`${String(f.dosis).replace('.', ',')} ${f.dosisUnidad}`} />
+                  <InfoRow label="Plaga objetivo" value={f.plagaObjetivo} />
+                  <InfoRow label="Plazo seguridad" value={`${f.plazoSeguridadDias} días`} />
+                  {f.volumenCaldoLHa !== null && f.volumenCaldoLHa !== undefined ? (
+                    <InfoRow label="Volumen caldo" value={`${f.volumenCaldoLHa} L/ha`} />
                   ) : null}
+                  {f.operadorNombre ? <InfoRow label="Operador" value={f.operadorNombre} /> : null}
+                  {f.operadorCarnet ? <InfoRow label="Carnet" value={f.operadorCarnet} /> : null}
                 </View>
-                <InfoRow label="Producto" value={f.productoComercial} />
-                <InfoRow label="Nº registro" value={f.numeroRegistro} />
-                {f.materiaActiva ? (
-                  <InfoRow label="Materia activa" value={f.materiaActiva} />
-                ) : null}
-                <InfoRow
-                  label="Dosis"
-                  value={`${f.dosis} ${f.dosisUnidad}`}
-                />
-                <InfoRow label="Plaga objetivo" value={f.plagaObjetivo} />
-                <InfoRow
-                  label="Plazo seguridad"
-                  value={`${f.plazoSeguridadDias} días`}
-                />
-                {f.volumenCaldoLHa !== null && f.volumenCaldoLHa !== undefined ? (
-                  <InfoRow label="Volumen caldo" value={`${f.volumenCaldoLHa} L/ha`} />
-                ) : null}
-                {f.operadorNombre ? (
-                  <InfoRow label="Operador" value={f.operadorNombre} />
-                ) : null}
-                {f.operadorCarnet ? (
-                  <InfoRow label="Carnet" value={f.operadorCarnet} />
-                ) : null}
-              </Card>
-            );
-          })
-        )}
+              );
+            })
+          )}
+        </View>
 
         {/* ── Operadores registrados ── */}
         {operators.size > 0 ? (
-          <>
-            <SectionTitle title="Operadores / aplicadores" />
-            <Card style={styles.card}>
+          <View style={styles.section}>
+            <SectionTitle icon="account-hard-hat" title="Operadores / aplicadores" />
+            <View style={styles.panel}>
               {[...operators.entries()].map(([nombre, carnet]) => (
-                <View key={nombre} style={styles.operadorRow}>
-                  <Text style={styles.operadorName}>{nombre}</Text>
-                  {carnet ? (
-                    <Text style={styles.operadorCarnet}>{carnet}</Text>
-                  ) : (
-                    <Text style={styles.muted}>Sin carnet</Text>
-                  )}
-                </View>
+                <InfoRow
+                  key={nombre}
+                  icon="account-outline"
+                  label={nombre}
+                  value={carnet ?? 'Sin carnet'}
+                  valueColor={carnet ? undefined : theme.colors.textMuted}
+                />
               ))}
-            </Card>
-          </>
+            </View>
+          </View>
         ) : null}
 
         <View style={styles.footer}>
-          <Text style={styles.footerText}>
-            CampoLivo · Ficha de inspección fitosanitaria
-          </Text>
-          <Text style={styles.footerText}>
-            Campos según RD 1311/2012 y RD 1054/2022 (SIEX/CUE)
-          </Text>
+          <Icon name="file-document-check-outline" size={18} color={theme.colors.textMuted} />
+          <Text style={styles.footerText}>CampoLivo · Ficha de inspección fitosanitaria</Text>
+          <Text style={styles.footerText}>Campos según RD 1311/2012 y RD 1054/2022 (SIEX/CUE)</Text>
         </View>
       </ScrollView>
     </Screen>
@@ -398,17 +384,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: theme.spacing.xl,
+    gap: theme.spacing.sm,
   },
-  errorIcon: { fontSize: 48, marginBottom: theme.spacing.md },
+  flex: { flex: 1, minWidth: 0 },
+  scroll: { paddingBottom: theme.spacing.xl },
+  section: { marginTop: theme.spacing.lg },
   errorTitle: {
     ...typography.headline,
     fontSize: 18,
-    fontWeight: '700',
     color: theme.colors.text,
-    marginBottom: theme.spacing.sm,
     textAlign: 'center',
+    marginTop: theme.spacing.sm,
   },
   errorBody: {
+    ...typography.body,
     color: theme.colors.textMuted,
     textAlign: 'center',
     lineHeight: 20,
@@ -418,140 +407,99 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: theme.spacing.md,
+    gap: theme.spacing.sm,
   },
-  statusRow: {
+  status: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: theme.radius.pill,
+    flexShrink: 1,
   },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: theme.spacing.xs,
-  },
-  dotOnline: { backgroundColor: theme.colors.primary },
-  dotOffline: { backgroundColor: '#f59e0b' },
-  statusText: { fontSize: 12, color: theme.colors.textMuted },
-  exportBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: 7,
-    borderRadius: 8,
-    minWidth: 44,
-    alignItems: 'center',
-  },
-  exportBtnDisabled: { opacity: 0.6 },
-  exportBtnText: {
-    color: theme.colors.primaryText,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-
-  sectionTitle: {
+  statusOnline: { backgroundColor: 'rgba(62, 82, 25, 0.10)' },
+  statusOffline: { backgroundColor: '#FFF3CD' },
+  statusText: {
     ...typography.label,
-    fontSize: 13,
-    fontWeight: '700',
-    color: theme.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: theme.spacing.lg,
-    marginBottom: theme.spacing.sm,
+    fontSize: 12,
   },
 
-  card: { marginBottom: theme.spacing.sm },
-  parcelaCard: { marginBottom: theme.spacing.sm },
-  fitoCard: { marginBottom: theme.spacing.sm },
-
-  infoRow: {
+  panel: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+  },
+  stacked: { marginBottom: theme.spacing.sm },
+  itemHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 3,
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
   },
-  infoLabel: { ...typography.label, fontSize: 13, color: theme.colors.textMuted, flex: 1 },
-  infoValue: {
-    ...typography.bodyMedium,
-    fontSize: 13,
+  itemTitle: {
+    ...typography.headline,
+    fontSize: 15,
     color: theme.colors.text,
-    fontWeight: '500',
-    flex: 2,
-    textAlign: 'right',
+  },
+  itemMeta: {
+    ...typography.body,
+    fontSize: 12,
+    color: theme.colors.textMuted,
   },
 
-  muted: { fontSize: 13, color: theme.colors.textMuted, fontStyle: 'italic' },
-  empty: {
+  muted: {
+    ...typography.body,
+    fontSize: 13,
     color: theme.colors.textMuted,
-    textAlign: 'center',
-    marginTop: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
+    paddingVertical: theme.spacing.xs,
+  },
+  empty: {
+    ...typography.body,
+    color: theme.colors.textMuted,
     lineHeight: 20,
   },
 
   // Campañas
-  campanaActiva: { marginBottom: theme.spacing.sm },
+  campanaActiva: { paddingVertical: theme.spacing.xs },
   activaBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: theme.colors.primary + '20',
-    paddingHorizontal: theme.spacing.sm,
+    gap: 3,
+    backgroundColor: 'rgba(62, 82, 25, 0.12)',
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 999,
+    borderRadius: theme.radius.pill,
     marginBottom: 4,
   },
   activaBadgeText: {
+    ...typography.label,
     fontSize: 11,
-    fontWeight: '600',
     color: theme.colors.primary,
   },
-  campanaName: { fontSize: 15, fontWeight: '600', color: theme.colors.text },
-  campanaDate: { fontSize: 12, color: theme.colors.textMuted, marginTop: 2 },
-  campanaRow: {
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    paddingTop: theme.spacing.xs,
-    marginTop: theme.spacing.xs,
-  },
-  campanaRowName: { fontSize: 13, color: theme.colors.text },
-  campanaRowDate: { fontSize: 12, color: theme.colors.textMuted },
-
-  // Parcelas
-  parcelaName: {
+  campanaName: {
+    ...typography.headline,
     fontSize: 15,
-    fontWeight: '600',
     color: theme.colors.text,
-    marginBottom: theme.spacing.xs,
   },
-  sigpacGrid: { marginVertical: theme.spacing.xs },
-
-  // Fitosanitario
-  fitoHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: theme.spacing.xs,
-  },
-  fitoDate: { fontSize: 12, fontWeight: '600', color: theme.colors.primary },
-  fitoDesc: { fontSize: 12, color: theme.colors.textMuted, flex: 1, textAlign: 'right', marginLeft: 8 },
-
-  // Operadores
-  operadorRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  operadorName: { fontSize: 13, color: theme.colors.text, fontWeight: '500' },
-  operadorCarnet: {
+  campanaDate: {
+    ...typography.body,
     fontSize: 12,
     color: theme.colors.textMuted,
-    fontFamily: 'monospace',
+    marginTop: 2,
   },
 
-  // Footer
   footer: {
     marginTop: theme.spacing.xl,
-    marginBottom: theme.spacing.lg,
     alignItems: 'center',
+    gap: 2,
   },
-  footerText: { fontSize: 11, color: theme.colors.textMuted, marginBottom: 2 },
+  footerText: {
+    ...typography.body,
+    fontSize: 11,
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+  },
 });

@@ -15,9 +15,11 @@ import {
 } from 'react-native';
 
 import { ACTIVIDAD_ICONS } from '@/components/actividadIcons';
+import { CacheBanner } from '@/components/CacheBanner';
 import { CdeExportModal } from '@/components/CdeExportModal';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { OfflineBadge } from '@/components/OfflineBadge';
+import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import {
@@ -32,7 +34,6 @@ import type { CdeProblem } from '@/services/cdeExport.service';
 import { exportActividadesCsv } from '@/services/cuadernoExport.service';
 import { exportCuadernoPdf } from '@/services/cuadernoExportPdf';
 import { fincasService } from '@/services/fincas.service';
-import { formatCacheAge } from '@/services/offlineCache.service';
 import { Parcela, parcelasService } from '@/services/parcelas.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
@@ -375,36 +376,37 @@ export function ActividadesListScreen({
               : `${searchedActividades.length} actividades`}
           </Text>
         </View>
-        <Pressable
+        <PillButton
+          icon="plus"
+          label="Nueva"
+          variant="primary"
           onPress={() => navigation.navigate('CreateActividad', { fincaId })}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.newButton, pressed && styles.pressed]}
-        >
-          <Icon name="plus" size={20} color={theme.colors.primaryText} />
-          <Text style={styles.newButtonText}>Nueva</Text>
-        </Pressable>
+        />
       </View>
 
       <View style={styles.exportRow}>
-        <ExportButton
+        <PillButton
           icon="file-pdf-box"
           label="PDF"
           onPress={handleExportPdf}
           loading={exportingPdf}
           disabled={searchedActividades.length === 0}
+          style={styles.flex}
         />
-        <ExportButton
+        <PillButton
           icon="file-delimited-outline"
           label="CSV"
           onPress={handleExport}
           loading={exporting}
           disabled={searchedActividades.length === 0}
+          style={styles.flex}
         />
-        <ExportButton
+        <PillButton
           icon="file-send-outline"
           label="CDE"
           onPress={() => setCdeOpen(true)}
           disabled={fitoIds.length === 0}
+          style={styles.flex}
         />
       </View>
 
@@ -530,14 +532,7 @@ export function ActividadesListScreen({
 
   return (
     <Screen>
-      {fromCache && cachedAt ? (
-        <View style={styles.cacheBanner}>
-          <Icon name="wifi-off" size={16} color="#7A5000" />
-          <Text style={styles.cacheBannerText}>
-            Sin conexión · Datos guardados {formatCacheAge(cachedAt)}
-          </Text>
-        </View>
-      ) : null}
+      {fromCache && cachedAt ? <CacheBanner savedAt={cachedAt} /> : null}
       <OfflineBadge compact />
 
       <FlatList
@@ -630,69 +625,13 @@ function Chip({
   );
 }
 
-function ExportButton({
-  icon,
-  label,
-  onPress,
-  loading,
-  disabled,
-}: {
-  icon: IconName;
-  label: string;
-  onPress: () => void;
-  loading?: boolean;
-  disabled?: boolean;
-}): JSX.Element {
-  const inactive = disabled || loading;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={inactive}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!inactive, busy: !!loading }}
-      style={({ pressed }) => [
-        styles.exportButton,
-        disabled && styles.disabled,
-        pressed && styles.pressed,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator size="small" color={theme.colors.primary} />
-      ) : (
-        <Icon name={icon} size={18} color={theme.colors.primary} />
-      )}
-      <Text style={styles.exportText}>{label}</Text>
-    </Pressable>
-  );
-}
-
 // ---------- Styles ----------
-
-const PRIMARY_SOFT = 'rgba(62, 82, 25, 0.10)';
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.75 },
-  disabled: { opacity: 0.4 },
   listContent: { gap: theme.spacing.sm, paddingBottom: theme.spacing.xl },
-
-  cacheBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#FFF3CD',
-    borderRadius: theme.radius.sm,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 8,
-    marginBottom: theme.spacing.sm,
-  },
-  cacheBannerText: {
-    ...typography.bodyMedium,
-    color: '#7A5000',
-    fontSize: 12,
-  },
 
   header: {
     flexDirection: 'row',
@@ -711,41 +650,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 2,
   },
-  newButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.pill,
-    paddingVertical: 10,
-    paddingLeft: 12,
-    paddingRight: 16,
-  },
-  newButtonText: {
-    ...typography.headline,
-    fontSize: 15,
-    color: theme.colors.primaryText,
-  },
-
   exportRow: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
     marginBottom: theme.spacing.lg,
-  },
-  exportButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: theme.radius.pill,
-    backgroundColor: PRIMARY_SOFT,
-  },
-  exportText: {
-    ...typography.headline,
-    fontSize: 14,
-    color: theme.colors.primary,
   },
 
   filterLabel: {

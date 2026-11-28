@@ -1,21 +1,24 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { CacheBanner } from '@/components/CacheBanner';
+import { IconCircle } from '@/components/IconCircle';
+import { MiniStat } from '@/components/MiniStat';
+import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import { NetworkError } from '@/services/api';
-import { formatCacheAge } from '@/services/offlineCache.service';
 import { Parcela, parcelasService } from '@/services/parcelas.service';
 import {
   aggregateParcelas,
@@ -28,6 +31,7 @@ import {
 import type { SigpacReference } from '@/services/sigpac.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
+import { fmtDate } from '@/utils/date';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'ParcelasList'>;
 
@@ -190,118 +194,156 @@ export function ParcelasListScreen({ route, navigation }: Props): JSX.Element {
 
   return (
     <Screen>
-      {fromCache && cachedAt ? (
-        <View style={styles.cacheBanner}>
-          <Text style={styles.cacheBannerText}>
-            Sin conexión · Datos guardados {formatCacheAge(cachedAt)}
-          </Text>
-        </View>
-      ) : null}
-      <View style={styles.header}>
-        <Text style={styles.title}>Parcelas</Text>
-        <Button
-          title="Nueva"
-          onPress={() => navigation.navigate('CreateParcela', { fincaId })}
-        />
-      </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      {parcelas.length > 0 ? (
-        <Card style={styles.aggregate}>
-          <View style={styles.aggregateRow}>
-            <AggregateCell
-              label="Parcelas"
-              value={String(aggregate.totalParcelas)}
-            />
-            <AggregateCell
-              label="Superficie"
-              value={fmtHa(aggregate.totalAreaHa)}
-            />
-          </View>
-          <View style={styles.aggregateRow}>
-            <AggregateCell
-              label={`Actividades ${PARCELA_STATS_WINDOW_DAYS}d`}
-              value={String(aggregate.totalRecentCount)}
-            />
-            <AggregateCell
-              label={`Coste ${PARCELA_STATS_WINDOW_DAYS}d`}
-              value={fmtEur(aggregate.totalRecentCostEur)}
-            />
-          </View>
-          {aggregate.parcelasWithoutArea > 0 ? (
-            <Text style={styles.aggregateNote}>
-              {aggregate.parcelasWithoutArea} de {aggregate.totalParcelas} sin
-              superficie registrada — superficie total parcial
-            </Text>
-          ) : null}
-          {statsLoading ? (
-            <Text style={styles.aggregateNote}>Calculando…</Text>
-          ) : null}
-        </Card>
-      ) : null}
+      {fromCache && cachedAt ? <CacheBanner savedAt={cachedAt} /> : null}
 
       <FlatList
         data={parcelas}
         keyExtractor={(p) => p.id}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListHeaderComponent={
+          <View>
+            <View style={styles.header}>
+              <View style={styles.flex}>
+                <Text style={styles.title}>Parcelas</Text>
+                <Text style={styles.subtitle}>
+                  {parcelas.length === 1 ? '1 parcela' : `${parcelas.length} parcelas`}
+                </Text>
+              </View>
+              <PillButton
+                icon="plus"
+                label="Nueva"
+                variant="primary"
+                onPress={() => navigation.navigate('CreateParcela', { fincaId })}
+              />
+            </View>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+
+            {parcelas.length > 0 ? (
+              <View style={styles.summary}>
+                <View style={styles.statsRow}>
+                  <MiniStat
+                    icon="ruler-square"
+                    label="Superficie"
+                    value={fmtHa(aggregate.totalAreaHa)}
+                  />
+                  <MiniStat
+                    icon="sprout"
+                    label={`Act. ${PARCELA_STATS_WINDOW_DAYS} días`}
+                    value={String(aggregate.totalRecentCount)}
+                    loading={statsLoading}
+                  />
+                  <MiniStat
+                    icon="cash-multiple"
+                    label={`Coste ${PARCELA_STATS_WINDOW_DAYS} días`}
+                    value={fmtEur(aggregate.totalRecentCostEur)}
+                    loading={statsLoading}
+                  />
+                </View>
+                {aggregate.parcelasWithoutArea > 0 ? (
+                  <Text style={styles.note}>
+                    {aggregate.parcelasWithoutArea} de {aggregate.totalParcelas} sin
+                    superficie registrada: la superficie total es parcial.
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        }
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            No hay parcelas en esta finca todavía.
-          </Text>
+          <View style={styles.empty}>
+            <IconCircle name="map-marker-radius" size={64} />
+            <Text style={styles.emptyText}>No hay parcelas en esta finca todavía.</Text>
+          </View>
         }
         renderItem={({ item }) => {
           const stats = statsByParcela.get(item.id);
           const hasLoaded = statsByParcela.has(item.id);
-          // We intentionally only flag stale once the stats load — flagging
-          // while loading would briefly mark every parcela as stale and
-          // create flicker as data arrives.
+          // Only flag stale once stats load — flagging while loading would
+          // briefly mark every parcela as stale and flicker as data arrives.
           const stale = hasLoaded ? isParcelaStale(stats ?? null) : false;
           return (
-            <Card
+            <Pressable
               onPress={() =>
                 navigation.navigate('ParcelaDetail', {
                   parcelaId: item.id,
                   fincaId,
                 })
               }
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.card, pressed && styles.pressed]}
             >
-              <View style={styles.itemHeader}>
-                <Text style={styles.itemTitle}>{item.name}</Text>
-                {stale ? (
-                  <Text style={styles.staleBadge}>
-                    sin actividad {PARCELA_STALE_DAYS}d+
+              <View style={styles.cardHeader}>
+                <IconCircle
+                  name={stale ? 'sprout-outline' : 'map-marker-radius'}
+                  tone={stale ? 'danger' : 'primary'}
+                  size={44}
+                />
+                <View style={styles.flex}>
+                  <Text style={styles.cardTitle} numberOfLines={1}>
+                    {item.name}
                   </Text>
-                ) : null}
+                  <View style={styles.metaRow}>
+                    <Icon name="identifier" size={14} color={theme.colors.textMuted} />
+                    <Text style={styles.metaText} numberOfLines={1}>
+                      {formatSigpacRef(item.sigpacRef)}
+                    </Text>
+                  </View>
+                  <View style={styles.metaRow}>
+                    <Icon name="ruler-square" size={14} color={theme.colors.textMuted} />
+                    <Text style={styles.metaText}>
+                      {item.areaHa !== null ? fmtHa(item.areaHa) : 'Superficie desconocida'}
+                    </Text>
+                  </View>
+                </View>
+                <Icon name="chevron-right" size={22} color={theme.colors.textMuted} />
               </View>
-              <Text style={styles.itemMeta}>
-                {formatSigpacRef(item.sigpacRef)} ·{' '}
-                {item.areaHa !== null
-                  ? fmtHa(item.areaHa)
-                  : 'Superficie desconocida'}
-              </Text>
+
+              {stale ? (
+                <View style={styles.staleBadge}>
+                  <Icon name="alert-outline" size={14} color={theme.colors.danger} />
+                  <Text style={styles.staleText}>
+                    Sin actividad en {PARCELA_STALE_DAYS}+ días
+                  </Text>
+                </View>
+              ) : null}
+
               <View style={styles.statsRow}>
-                <StatCell
-                  label={`Act. ${PARCELA_STATS_WINDOW_DAYS}d`}
+                <MiniStat
+                  icon="sprout"
+                  label={`Act. ${PARCELA_STATS_WINDOW_DAYS} días`}
                   value={stats ? String(stats.recentCount) : null}
                   loading={!hasLoaded}
                 />
-                <StatCell
-                  label={`Coste ${PARCELA_STATS_WINDOW_DAYS}d`}
+                <MiniStat
+                  icon="cash-multiple"
+                  label={`Coste ${PARCELA_STATS_WINDOW_DAYS} días`}
                   value={stats ? fmtEur(stats.recentCostEur) : null}
                   loading={!hasLoaded}
-                  wide
                 />
-                <StatCell
-                  label="Última act."
-                  value={stats ? (stats.lastActividadAt ?? '—') : null}
+                <MiniStat
+                  icon="calendar-check-outline"
+                  // Stats only cover PARCELA_STATS_WINDOW_DAYS: "none" must say so.
+                  label={
+                    stats && !stats.lastActividadAt
+                      ? `Última (${PARCELA_STATS_WINDOW_DAYS} d)`
+                      : 'Última act.'
+                  }
+                  value={
+                    stats
+                      ? stats.lastActividadAt
+                        ? fmtDate(stats.lastActividadAt)
+                        : 'Ninguna'
+                      : null
+                  }
                   loading={!hasLoaded}
-                  wide
+                  compact
                 />
               </View>
-            </Card>
+            </Pressable>
           );
         }}
       />
@@ -309,171 +351,88 @@ export function ParcelasListScreen({ route, navigation }: Props): JSX.Element {
   );
 }
 
-function AggregateCell({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}): JSX.Element {
-  return (
-    <View style={styles.aggregateCell}>
-      <Text style={styles.aggregateLabel}>{label}</Text>
-      <Text style={styles.aggregateValue}>{value}</Text>
-    </View>
-  );
-}
-
-function StatCell({
-  label,
-  value,
-  loading,
-  wide,
-}: {
-  label: string;
-  value: string | null;
-  loading: boolean;
-  wide?: boolean;
-}): JSX.Element {
-  return (
-    <View style={[styles.statCell, wide ? styles.statCellWide : null]}>
-      <Text style={styles.statLabel}>{label}</Text>
-      {loading ? (
-        <ActivityIndicator size="small" color={theme.colors.textMuted} />
-      ) : (
-        <Text style={styles.statValue} numberOfLines={1}>
-          {value ?? '—'}
-        </Text>
-      )}
-    </View>
-  );
-}
+// ---------- Styles ----------
 
 const styles = StyleSheet.create({
-  cacheBanner: {
-    backgroundColor: '#FFF3CD',
-    borderColor: '#D08A2A',
-    borderWidth: 1,
-    borderRadius: theme.radius.sm,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 6,
-    marginBottom: theme.spacing.sm,
-  },
-  cacheBannerText: {
-    color: '#7A5000',
-    fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.75 },
+  listContent: { gap: theme.spacing.md, paddingBottom: theme.spacing.xl },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
     marginBottom: theme.spacing.md,
   },
   title: {
     ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: 26,
     color: theme.colors.text,
   },
-  separator: { height: theme.spacing.sm },
-  itemHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  itemTitle: {
-    ...typography.headline,
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.text,
-    flex: 1,
-  },
-  staleBadge: {
-    ...typography.label,
-    color: theme.colors.danger,
-    fontSize: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    fontWeight: '700',
-    marginLeft: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.xs,
-    paddingVertical: 2,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: theme.colors.danger,
-    overflow: 'hidden',
-  },
-  itemMeta: {
+  subtitle: {
+    ...typography.body,
     color: theme.colors.textMuted,
-    marginTop: theme.spacing.xs,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    marginTop: theme.spacing.sm,
-    flexWrap: 'wrap',
-  },
-  statCell: {
-    minWidth: 64,
-    marginRight: theme.spacing.md,
-    marginTop: theme.spacing.xs,
-  },
-  statCellWide: {
-    minWidth: 96,
-  },
-  statLabel: {
-    ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  statValue: {
-    ...typography.bodyMedium,
-    fontSize: 14,
-    fontWeight: '600',
-    color: theme.colors.text,
-  },
-  aggregate: {
-    marginBottom: theme.spacing.md,
-  },
-  aggregateRow: {
-    flexDirection: 'row',
-  },
-  aggregateCell: {
-    flex: 1,
-    paddingVertical: theme.spacing.xs,
-  },
-  aggregateLabel: {
-    ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  aggregateValue: {
-    ...typography.display,
-    fontSize: 18,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  aggregateNote: {
-    color: theme.colors.textMuted,
-    fontSize: 11,
-    marginTop: theme.spacing.xs,
-    fontStyle: 'italic',
-  },
-  empty: {
-    color: theme.colors.textMuted,
-    textAlign: 'center',
-    marginTop: theme.spacing.xl,
+    fontSize: 13,
+    marginTop: 2,
   },
   error: {
     color: theme.colors.danger,
     marginBottom: theme.spacing.md,
+  },
+
+  summary: { marginBottom: theme.spacing.xs },
+  statsRow: { flexDirection: 'row', gap: theme.spacing.sm },
+  note: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    fontSize: 12,
+    marginTop: theme.spacing.sm,
+  },
+
+  card: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.md,
+    gap: theme.spacing.md,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+  },
+  cardTitle: {
+    ...typography.headline,
+    fontSize: 17,
+    color: theme.colors.text,
+  },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  metaText: {
+    ...typography.body,
+    fontSize: 12,
+    color: theme.colors.textMuted,
+  },
+  staleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: theme.radius.pill,
+    backgroundColor: 'rgba(178, 59, 59, 0.08)',
+  },
+  staleText: {
+    ...typography.label,
+    fontSize: 12,
+    color: theme.colors.danger,
+  },
+
+  empty: { alignItems: 'center', marginTop: theme.spacing.xl, gap: theme.spacing.md },
+  emptyText: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+    fontSize: 14,
   },
 });

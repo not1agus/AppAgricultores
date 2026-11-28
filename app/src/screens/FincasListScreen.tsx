@@ -13,6 +13,7 @@ import {
 
 import { Button } from '@/components/Button';
 import { IconCircle, IconName } from '@/components/IconCircle';
+import { MiniStat } from '@/components/MiniStat';
 import { OfflineBadge } from '@/components/OfflineBadge';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
@@ -26,6 +27,7 @@ import { Finca, fincasService } from '@/services/fincas.service';
 import { PARCELA_STALE_DAYS } from '@/services/parcelaStats.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
+import { fmtDate } from '@/utils/date';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'FincasList'>;
 
@@ -54,10 +56,6 @@ function fmtEur(n: number): string {
   })} €`;
 }
 
-function fmtDate(iso: string): string {
-  const [y, m, d] = iso.slice(0, 10).split('-');
-  return y && m && d ? `${d}/${m}/${y}` : iso;
-}
 
 /** Runs `fetcher` once per finca in parallel; each result lands in its own slot. */
 function useFanOut<T>(
@@ -281,35 +279,6 @@ function FincaCard({
   );
 }
 
-function MiniStat({
-  icon,
-  label,
-  value,
-  loading,
-  alert,
-}: {
-  icon: IconName;
-  label: string;
-  value: string | null;
-  loading: boolean;
-  alert?: boolean;
-}): JSX.Element {
-  const color = alert ? theme.colors.danger : theme.colors.primary;
-  return (
-    <View style={styles.miniStat}>
-      <Icon name={icon} size={18} color={color} />
-      {loading ? (
-        <ActivityIndicator size="small" color={theme.colors.textMuted} />
-      ) : (
-        <Text style={[styles.miniValue, alert ? { color } : null]}>{value ?? '—'}</Text>
-      )}
-      <Text style={styles.miniLabel} numberOfLines={1}>
-        {label}
-      </Text>
-    </View>
-  );
-}
-
 function FooterItem({
   icon,
   label,
@@ -331,10 +300,7 @@ function FooterItem({
         {loading ? (
           <ActivityIndicator size="small" color={theme.colors.textMuted} style={styles.footerSpinner} />
         ) : (
-          <Text
-            style={[styles.footerValue, alert ? { color: theme.colors.danger } : null]}
-            numberOfLines={1}
-          >
+          <Text style={[styles.footerValue, alert ? { color: theme.colors.danger } : null]}>
             {value ?? '—'}
           </Text>
         )}
@@ -396,25 +362,6 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
     marginTop: theme.spacing.md,
   },
-  miniStat: {
-    flex: 1,
-    alignItems: 'center',
-    backgroundColor: theme.colors.surfaceLow,
-    borderRadius: theme.radius.sm,
-    paddingVertical: theme.spacing.sm,
-    gap: 2,
-  },
-  miniValue: {
-    ...typography.display,
-    fontSize: 18,
-    color: theme.colors.text,
-  },
-  miniLabel: {
-    ...typography.label,
-    fontSize: 11,
-    color: theme.colors.textMuted,
-  },
-
   footer: {
     flexDirection: 'row',
     gap: theme.spacing.md,

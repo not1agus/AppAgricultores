@@ -1,9 +1,10 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,7 +12,11 @@ import {
   View,
 } from 'react-native';
 
+import { IconCircle, IconName } from '@/components/IconCircle';
+import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
+import { SectionTitle } from '@/components/SectionTitle';
+import { FROST_BLUE, forecastIcon } from '@/components/weatherIcons';
 import type { MainStackParamList } from '@/navigation/types';
 import {
   AemetAlert,
@@ -101,58 +106,110 @@ function AlertBanner({ alert }: { alert: AemetAlert }): JSX.Element {
   const level = alert.level ?? 'amarillo';
   const c = ALERT_STYLES[level];
   return (
-    <View style={[styles.alertCard, { backgroundColor: c.bg, borderColor: c.border }]}>
-      <View style={styles.alertHeader}>
-        <View style={[styles.alertBadge, { backgroundColor: c.badge }]}>
-          <Text style={styles.alertBadgeText}>{LEVEL_LABELS[level]}</Text>
-        </View>
-        {alert.phenomenon ? (
-          <Text style={[styles.alertPhenomenon, { color: c.text }]}>
-            {alert.phenomenon}
-          </Text>
-        ) : null}
+    <View style={[styles.alertCard, { backgroundColor: c.bg }]}>
+      <View style={[styles.alertIcon, { backgroundColor: c.border }]}>
+        <Icon name="alert" size={20} color={c.text} />
       </View>
-      <Text style={[styles.alertTitle, { color: c.text }]}>{alert.title}</Text>
-      <Text style={[styles.alertMeta, { color: c.text }]}>
-        {alert.area} · {fmtAlertDate(alert.publishedAt)}
-      </Text>
+      <View style={styles.flex}>
+        <View style={styles.alertHeader}>
+          <View style={[styles.alertBadge, { backgroundColor: c.badge }]}>
+            <Text style={styles.alertBadgeText}>{LEVEL_LABELS[level]}</Text>
+          </View>
+          {alert.phenomenon ? (
+            <Text style={[styles.alertPhenomenon, { color: c.text }]} numberOfLines={1}>
+              {alert.phenomenon}
+            </Text>
+          ) : null}
+        </View>
+        <Text style={[styles.alertTitle, { color: c.text }]}>{alert.title}</Text>
+        <View style={styles.alertMetaRow}>
+          <Icon name="map-marker-outline" size={12} color={c.text} />
+          <Text style={[styles.alertMeta, { color: c.text }]}>
+            {alert.area} · {fmtAlertDate(alert.publishedAt)}
+          </Text>
+        </View>
+      </View>
     </View>
   );
 }
 
 function DayCard({ day }: { day: DailyForecast }): JSX.Element {
   const { dayName, dateStr, isToday } = fmtDay(day.date);
-  return (
-    <View style={[styles.dayCard, isToday && styles.dayCardToday]}>
+  const fg = isToday ? theme.colors.primaryText : theme.colors.text;
+  const muted = isToday ? 'rgba(255, 255, 255, 0.8)' : theme.colors.textMuted;
+  const iconColor = day.frostRisk ? FROST_BLUE : isToday ? theme.colors.primaryText : theme.colors.primary;
+  const content = (
+    <>
       <View style={styles.dayHeader}>
-        <View>
-          <Text style={[styles.dayName, isToday && styles.dayNameToday]}>{dayName}</Text>
-          <Text style={styles.dayDate}>{dateStr}</Text>
+        <View
+          style={[
+            styles.dayIcon,
+            { backgroundColor: isToday ? 'rgba(255, 255, 255, 0.16)' : 'rgba(62, 82, 25, 0.10)' },
+          ]}
+        >
+          <Icon name={forecastIcon(day)} size={22} color={iconColor} />
         </View>
-        {day.frostRisk ? (
-          <View style={styles.frostBadge}>
-            <Text style={styles.frostBadgeText}>❄ Helada</Text>
-          </View>
-        ) : null}
-        <Text style={styles.tempBig}>
-          {Math.round(day.tempMaxC)}° / {Math.round(day.tempMinC)}°
+        <View style={styles.flex}>
+          <Text style={[styles.dayName, { color: fg }]}>{dayName}</Text>
+          <Text style={[styles.dayDate, { color: muted }]}>{dateStr}</Text>
+        </View>
+        <Text style={[styles.tempBig, { color: fg }]}>
+          {Math.round(day.tempMaxC)}°
+          <Text style={[styles.tempMin, { color: muted }]}> / {Math.round(day.tempMinC)}°</Text>
         </Text>
       </View>
+      {day.frostRisk ? (
+        <View style={styles.frostBadge}>
+          <Icon name="snowflake" size={12} color="#1D4ED8" />
+          <Text style={styles.frostBadgeText}>Riesgo de helada</Text>
+        </View>
+      ) : null}
       <View style={styles.dayStats}>
-        <View style={styles.statItem}>
-          <Text style={styles.statLabel}>Precipitación</Text>
-          <Text style={styles.statValue}>{day.precipitationMm.toFixed(1)} mm</Text>
-        </View>
-        <View style={styles.statItem}>
-          <Text style={styles.statLabel}>Viento máx.</Text>
-          <Text style={styles.statValue}>{Math.round(day.windSpeedMaxKmh)} km/h</Text>
-        </View>
+        <Stat icon="water-outline" label="Lluvia" value={`${day.precipitationMm.toFixed(1)} mm`} fg={fg} muted={muted} />
+        <Stat icon="weather-windy" label="Viento máx." value={`${Math.round(day.windSpeedMaxKmh)} km/h`} fg={fg} muted={muted} />
         {day.et0Mm !== null ? (
-          <View style={styles.statItem}>
-            <Text style={styles.statLabel}>ET₀ (evapotrans.)</Text>
-            <Text style={styles.statValue}>{day.et0Mm.toFixed(1)} mm</Text>
-          </View>
+          <Stat icon="sprout-outline" label="ET₀" value={`${day.et0Mm.toFixed(1)} mm`} fg={fg} muted={muted} />
         ) : null}
+      </View>
+    </>
+  );
+
+  // DESIGN.md hero treatment for "today": the gradient card stands out
+  // without needing a border (No-Line rule).
+  if (isToday) {
+    return (
+      <LinearGradient
+        colors={[theme.colors.primary, theme.colors.primaryContainer]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.dayCard}
+      >
+        {content}
+      </LinearGradient>
+    );
+  }
+  return <View style={[styles.dayCard, styles.daySurface]}>{content}</View>;
+}
+
+function Stat({
+  icon,
+  label,
+  value,
+  fg,
+  muted,
+}: {
+  icon: IconName;
+  label: string;
+  value: string;
+  fg: string;
+  muted: string;
+}): JSX.Element {
+  return (
+    <View style={styles.statItem}>
+      <Icon name={icon} size={16} color={muted} />
+      <View>
+        <Text style={[styles.statLabel, { color: muted }]}>{label}</Text>
+        <Text style={[styles.statValue, { color: fg }]}>{value}</Text>
       </View>
     </View>
   );
@@ -249,10 +306,17 @@ export function WeatherScreen({ route }: Props): JSX.Element {
     return (
       <Screen>
         <View style={styles.center}>
+          <IconCircle name="wifi-off" tone="neutral" size={64} />
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable onPress={() => { setError(null); setLoading(true); void fetchAll(true).finally(() => setLoading(false)); }}>
-            <Text style={styles.retryText}>Reintentar</Text>
-          </Pressable>
+          <PillButton
+            icon="refresh"
+            label="Reintentar"
+            onPress={() => {
+              setError(null);
+              setLoading(true);
+              void fetchAll(true).finally(() => setLoading(false));
+            }}
+          />
         </View>
       </Screen>
     );
@@ -267,6 +331,7 @@ export function WeatherScreen({ route }: Props): JSX.Element {
     <Screen edges={['left', 'right', 'bottom']}>
       <ScrollView
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -275,18 +340,20 @@ export function WeatherScreen({ route }: Props): JSX.Element {
           />
         }
       >
-        {/* Alerts section */}
-        <Text style={styles.sectionTitle}>Alertas AEMET</Text>
+        <SectionTitle icon="alert-outline" title="Alertas AEMET" />
         {sortedAlerts.length === 0 ? (
           <View style={styles.noAlertsCard}>
-            <Text style={styles.noAlertsText}>✓ Sin alertas activas</Text>
-            {alertsFromCache ? (
-              <Text style={styles.cacheNote}>Datos en caché</Text>
-            ) : fetchedAt ? (
-              <Text style={styles.cacheNote}>
-                Actualizado {fmtAlertDate(fetchedAt.toISOString())}
-              </Text>
-            ) : null}
+            <Icon name="check-circle-outline" size={22} color={theme.colors.primary} />
+            <View style={styles.flex}>
+              <Text style={styles.noAlertsText}>Sin alertas activas</Text>
+              {alertsFromCache ? (
+                <Text style={styles.cacheNote}>Datos guardados · tira para actualizar</Text>
+              ) : fetchedAt ? (
+                <Text style={styles.cacheNote}>
+                  Actualizado {fmtAlertDate(fetchedAt.toISOString())}
+                </Text>
+              ) : null}
+            </View>
           </View>
         ) : (
           <>
@@ -294,24 +361,21 @@ export function WeatherScreen({ route }: Props): JSX.Element {
               <AlertBanner key={a.id} alert={a} />
             ))}
             {alertsFromCache ? (
-              <Text style={styles.cacheNote}>Alertas en caché · tira para actualizar</Text>
+              <Text style={styles.cacheNote}>Alertas guardadas · tira para actualizar</Text>
             ) : null}
           </>
         )}
 
-        {/* Forecast section */}
         {forecast && forecast.daily.length > 0 ? (
-          <>
-            <Text style={styles.sectionTitle}>Previsión 7 días</Text>
+          <View style={styles.section}>
+            <SectionTitle icon="weather-partly-cloudy" title="Previsión 7 días" />
             {fromCache ? (
-              <Text style={[styles.cacheNote, styles.cacheNoteTop]}>
-                Datos en caché · tira para actualizar
-              </Text>
+              <Text style={styles.cacheNote}>Datos guardados · tira para actualizar</Text>
             ) : null}
             {forecast.daily.map((day) => (
               <DayCard key={day.date} day={day} />
             ))}
-          </>
+          </View>
         ) : null}
       </ScrollView>
     </Screen>
@@ -325,58 +389,55 @@ const styles = StyleSheet.create({
     padding: theme.spacing.md,
     paddingBottom: theme.spacing.xl,
   },
+  flex: { flex: 1, minWidth: 0 },
+  section: { marginTop: theme.spacing.lg },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: theme.spacing.lg,
+    gap: theme.spacing.md,
   },
   errorText: {
+    ...typography.body,
     color: theme.colors.textMuted,
     textAlign: 'center',
-    marginBottom: theme.spacing.md,
-  },
-  retryText: {
-    color: theme.colors.primary,
-    fontWeight: '600',
-  },
-
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.sm,
-    marginTop: theme.spacing.md,
   },
   cacheNote: {
+    ...typography.body,
     fontSize: 11,
     color: theme.colors.textMuted,
-    textAlign: 'center',
     marginBottom: theme.spacing.sm,
-  },
-  cacheNoteTop: {
-    marginBottom: theme.spacing.xs,
-    marginTop: -theme.spacing.xs,
   },
 
   // Alerts
   noAlertsCard: {
-    backgroundColor: '#F0FDF4',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: 'rgba(62, 82, 25, 0.10)',
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
-    alignItems: 'center',
-    marginBottom: theme.spacing.sm,
   },
   noAlertsText: {
-    color: '#166534',
-    fontWeight: '600',
+    ...typography.headline,
+    color: theme.colors.primary,
     fontSize: 14,
   },
   alertCard: {
-    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.md,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.sm,
+  },
+  alertIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: theme.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   alertHeader: {
     flexDirection: 'row',
@@ -387,103 +448,97 @@ const styles = StyleSheet.create({
   alertBadge: {
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: theme.radius.pill,
   },
   alertBadgeText: {
     ...typography.label,
     color: '#fff',
-    fontWeight: '800',
     fontSize: 11,
     letterSpacing: 0.5,
   },
   alertPhenomenon: {
     ...typography.headline,
     fontSize: 12,
-    fontWeight: '600',
     flexShrink: 1,
   },
   alertTitle: {
-    ...typography.headline,
+    ...typography.bodyMedium,
     fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 2,
+    marginBottom: 4,
     lineHeight: 18,
   },
+  alertMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   alertMeta: {
     ...typography.body,
     fontSize: 11,
-    opacity: 0.75,
+    opacity: 0.8,
   },
 
   // Forecast day cards
   dayCard: {
-    backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
   },
-  dayCardToday: {
-    borderColor: theme.colors.primary,
-    borderWidth: 1.5,
-  },
+  daySurface: { backgroundColor: theme.colors.surface },
   dayHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing.sm,
+    gap: theme.spacing.md,
+  },
+  dayIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: theme.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dayName: {
     ...typography.headline,
-    fontSize: 15,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  dayNameToday: {
-    color: theme.colors.primary,
+    fontSize: 16,
   },
   dayDate: {
     ...typography.body,
     fontSize: 12,
-    color: theme.colors.textMuted,
     marginTop: 1,
   },
   tempBig: {
     ...typography.display,
-    fontSize: 18,
-    fontWeight: '800',
-    color: theme.colors.text,
+    fontSize: 24,
+  },
+  tempMin: {
+    ...typography.headline,
+    fontSize: 16,
   },
   frostBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
     backgroundColor: '#EFF6FF',
-    borderRadius: 4,
-    paddingHorizontal: theme.spacing.xs,
-    paddingVertical: 2,
+    borderRadius: theme.radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginTop: theme.spacing.sm,
   },
   frostBadgeText: {
+    ...typography.label,
     color: '#1D4ED8',
     fontSize: 11,
-    fontWeight: '700',
   },
   dayStats: {
     flexDirection: 'row',
-    gap: theme.spacing.md,
     flexWrap: 'wrap',
+    gap: theme.spacing.lg,
+    marginTop: theme.spacing.md,
   },
-  statItem: {
-    minWidth: 80,
-  },
+  statItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statLabel: {
     ...typography.label,
     fontSize: 11,
-    color: theme.colors.textMuted,
-    marginBottom: 1,
   },
   statValue: {
     ...typography.bodyMedium,
     fontSize: 13,
-    fontWeight: '600',
-    color: theme.colors.text,
   },
 });

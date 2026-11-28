@@ -1,6 +1,5 @@
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { BalanceHero } from '@/components/BalanceHero';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { ListRow } from '@/components/ListRow';
 import { ParcelaMap, ParcelaMapShape } from '@/components/ParcelaMap';
@@ -31,6 +31,7 @@ import {
 } from '@/services/plazoSeguridad.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
+import { fmtDate } from '@/utils/date';
 import { confirmDestructive } from '@/utils/confirm';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'FincaDetail'>;
@@ -513,41 +514,17 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
             </View>
           ) : visibleFinance ? (
             <>
-              {/* DESIGN.md: hero gradient primary → primaryContainer at 135°. */}
-              <LinearGradient
-                colors={[theme.colors.primary, theme.colors.primaryContainer]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.hero}
-              >
-                <Text style={styles.heroLabel}>
-                  Balance · {financePreset === 'year' ? 'año en curso' : 'histórico total'}
-                </Text>
-                <Text
-                  style={styles.heroValue}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.5}
-                >
-                  {fmtEur(visibleFinance.balance)}
-                </Text>
-                <View style={styles.heroSplit}>
-                  <HeroFigure
-                    icon="trending-up"
-                    label="Ingresos"
-                    value={fmtEur(visibleFinance.totalIngresos)}
-                  />
-                  <HeroFigure
-                    icon="trending-down"
-                    label="Gastos"
-                    value={fmtEur(visibleFinance.totalGastos)}
-                  />
-                </View>
-                <Text style={styles.heroHint}>
-                  {visibleFinance.campanas.length} campaña
-                  {visibleFinance.campanas.length === 1 ? '' : 's'}
-                </Text>
-              </LinearGradient>
+              <BalanceHero
+                label={`Balance · ${financePreset === 'year' ? 'año en curso' : 'histórico total'}`}
+                value={fmtEur(visibleFinance.balance)}
+                ingresos={fmtEur(visibleFinance.totalIngresos)}
+                gastos={fmtEur(visibleFinance.totalGastos)}
+                hint={
+                  visibleFinance.campanas.length === 1
+                    ? '1 campaña'
+                    : `${visibleFinance.campanas.length} campañas`
+                }
+              />
 
               {previewCampanas.map((cs) => {
                 const cBalance = cs.summary.balance;
@@ -556,7 +533,7 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
                     key={cs.campana.id}
                     icon="calendar-range"
                     title={cs.campana.name}
-                    meta={`${cs.campana.startDate} → ${cs.campana.endDate ?? 'en curso'} · ${cs.summary.count} mov.`}
+                    meta={`${fmtDate(cs.campana.startDate)} → ${cs.campana.endDate ? fmtDate(cs.campana.endDate) : 'en curso'} · ${cs.summary.count} mov.`}
                     below={
                       <Text
                         style={[
@@ -666,27 +643,6 @@ function forecastIcon(day: DailyForecast): IconName {
   if (day.frostRisk) return 'snowflake';
   if (day.precipitationMm >= 1) return 'weather-rainy';
   return 'thermometer';
-}
-
-function HeroFigure({
-  icon,
-  label,
-  value,
-}: {
-  icon: IconName;
-  label: string;
-  value: string;
-}): JSX.Element {
-  return (
-    <View style={styles.heroFigure}>
-      <View style={styles.heroFigureLabelRow}>
-        <Icon name={icon} size={14} color="rgba(255, 255, 255, 0.8)" />
-        <Text style={styles.heroFigureLabel}>{label}</Text>
-      </View>
-      {/* Sin truncar: una cifra cortada es peor que una que salta de línea. */}
-      <Text style={styles.heroFigureValue}>{value}</Text>
-    </View>
-  );
 }
 
 function LinkRow({
@@ -847,53 +803,6 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   emptyPanel: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
-
-  hero: {
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.lg,
-    marginBottom: theme.spacing.md,
-  },
-  heroLabel: {
-    ...typography.label,
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: 14,
-  },
-  heroValue: {
-    ...typography.display,
-    color: theme.colors.primaryText,
-    fontSize: 36,
-    marginTop: theme.spacing.xs,
-  },
-  heroSplit: {
-    flexDirection: 'row',
-    gap: theme.spacing.md,
-    marginTop: theme.spacing.md,
-    paddingTop: theme.spacing.md,
-  },
-  heroFigure: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: theme.radius.sm,
-    padding: theme.spacing.sm,
-  },
-  heroFigureLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  heroFigureLabel: {
-    ...typography.label,
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 12,
-  },
-  heroFigureValue: {
-    ...typography.headline,
-    color: theme.colors.primaryText,
-    fontSize: 15,
-    marginTop: 2,
-  },
-  heroHint: {
-    ...typography.body,
-    color: 'rgba(255, 255, 255, 0.75)',
-    fontSize: 12,
-    marginTop: theme.spacing.sm,
-  },
 
   campanaBalance: {
     ...typography.headline,

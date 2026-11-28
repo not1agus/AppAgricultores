@@ -17,10 +17,12 @@ import {
 import { ACTIVIDAD_ICONS } from '@/components/actividadIcons';
 import { CacheBanner } from '@/components/CacheBanner';
 import { CdeExportModal } from '@/components/CdeExportModal';
+import { Chip } from '@/components/Chip';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { OfflineBadge } from '@/components/OfflineBadge';
 import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
+import { SearchField } from '@/components/SearchField';
 import type { MainStackParamList } from '@/navigation/types';
 import {
   ACTIVIDAD_TYPE_LABELS,
@@ -449,29 +451,11 @@ export function ActividadesListScreen({
         ))}
       </ScrollView>
 
-      <View style={styles.search}>
-        <Icon name="magnify" size={20} color={theme.colors.textMuted} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Buscar por descripción, tipo o parcela"
-          placeholderTextColor={theme.colors.textMuted}
-          style={styles.searchInput}
-          autoCorrect={false}
-          autoCapitalize="none"
-          returnKeyType="search"
-        />
-        {query.length > 0 ? (
-          <Pressable
-            onPress={() => setQuery('')}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Limpiar búsqueda"
-          >
-            <Icon name="close-circle" size={18} color={theme.colors.textMuted} />
-          </Pressable>
-        ) : null}
-      </View>
+      <SearchField
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Buscar por descripción, tipo o parcela"
+      />
 
       {buckets.length > 0 ? (
         <View style={styles.breakdown}>
@@ -598,33 +582,6 @@ export function ActividadesListScreen({
   );
 }
 
-// ---------- Sub-components ----------
-
-function Chip({
-  icon,
-  label,
-  selected,
-  onPress,
-}: {
-  icon?: IconName;
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}): JSX.Element {
-  const fg = selected ? theme.colors.primaryText : theme.colors.text;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      style={[styles.chip, selected && styles.chipSelected]}
-    >
-      {icon ? <Icon name={icon} size={16} color={selected ? fg : theme.colors.primary} /> : null}
-      <Text style={[styles.chipText, { color: fg }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 // ---------- Styles ----------
 
 const styles = StyleSheet.create({
@@ -667,42 +624,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: theme.spacing.md,
   },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: theme.radius.pill,
-    backgroundColor: theme.colors.surface,
-  },
-  chipSelected: { backgroundColor: theme.colors.primary },
-  chipText: {
-    ...typography.label,
-    fontSize: 13,
-  },
-
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    height: 44,
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radius.pill,
-    backgroundColor: theme.colors.surface,
-    // DESIGN.md "ghost border" for inputs: outline_variant at 20% opacity.
-    borderWidth: 1,
-    borderColor: 'rgba(197, 200, 184, 0.2)',
-    marginBottom: theme.spacing.md,
-  },
-  searchInput: {
-    ...typography.body,
-    flex: 1,
-    height: '100%',
-    color: theme.colors.text,
-    fontSize: 14,
-  },
-
   breakdown: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.md,

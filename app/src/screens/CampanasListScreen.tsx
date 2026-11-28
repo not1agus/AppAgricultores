@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -5,15 +6,19 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { BalanceHero } from '@/components/BalanceHero';
+import { Chip } from '@/components/Chip';
+import { IconCircle, IconName } from '@/components/IconCircle';
+import { MiniStat } from '@/components/MiniStat';
+import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
+import { SearchField } from '@/components/SearchField';
 import type { MainStackParamList } from '@/navigation/types';
 import { Campana, campanasService } from '@/services/campanas.service';
 import {
@@ -22,6 +27,7 @@ import {
 } from '@/services/transacciones.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
+import { fmtDate } from '@/utils/date';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'CampanasList'>;
 
@@ -236,157 +242,149 @@ export function CampanasListScreen({ route, navigation }: Props): JSX.Element {
 
   const balancePartial =
     stats.totalBalanceCount > 0 && stats.totalBalanceCount < stats.total;
-  const balanceColor =
-    stats.totalBalance >= 0 ? theme.colors.primary : theme.colors.danger;
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Text style={styles.title}>Campañas</Text>
-        <Button
-          title="Nueva"
-          onPress={() => navigation.navigate('CreateCampana', { fincaId })}
-        />
-      </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      {rows.length > 0 ? (
-        <Card style={styles.aggregate}>
-          <View style={styles.aggregateRow}>
-            <AggregateCell label="Total" value={String(stats.total)} />
-            <AggregateCell
-              label="Activas"
-              value={String(stats.active)}
-              highlight={stats.active > 0}
-            />
-            <AggregateCell label="Cerradas" value={String(stats.closed)} />
-          </View>
-          <View style={styles.aggregateRow}>
-            <View style={styles.aggregateCell}>
-              <Text style={styles.aggregateLabel}>Balance total</Text>
-              {stats.totalBalanceCount === 0 ? (
-                <Text style={styles.aggregateValue}>—</Text>
-              ) : (
-                <Text style={[styles.aggregateValue, { color: balanceColor }]}>
-                  {fmtEur(stats.totalBalance)}
-                </Text>
-              )}
-            </View>
-            <View style={styles.aggregateCell}>
-              <Text style={styles.aggregateLabel}>Ingresos</Text>
-              <Text style={styles.aggregateValue}>
-                {fmtEur(stats.totalIngresos)}
-              </Text>
-            </View>
-            <View style={styles.aggregateCell}>
-              <Text style={styles.aggregateLabel}>Gastos</Text>
-              <Text style={styles.aggregateValue}>
-                {fmtEur(stats.totalGastos)}
-              </Text>
-            </View>
-          </View>
-          {balancePartial ? (
-            <Text style={styles.aggregateNote}>
-              {stats.total - stats.totalBalanceCount} de {stats.total} sin
-              resumen disponible — balance parcial
-            </Text>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {rows.length > 0 ? (
-        <View style={styles.controls}>
-          <View style={styles.searchRow}>
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Buscar por nombre"
-              placeholderTextColor={theme.colors.textMuted}
-              style={styles.searchInput}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            {search.length > 0 ? (
-              <Pressable
-                onPress={() => setSearch('')}
-                style={styles.searchClear}
-                hitSlop={8}
-              >
-                <Text style={styles.searchClearText}>×</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <View style={styles.chipRow}>
-            <BucketChip
-              label={`Todas · ${stats.total}`}
-              active={bucket === 'all'}
-              onPress={() => setBucket('all')}
-            />
-            <BucketChip
-              label={`Activas · ${stats.active}`}
-              active={bucket === 'active'}
-              onPress={() => setBucket('active')}
-            />
-            <BucketChip
-              label={`Próximas · ${stats.upcoming}`}
-              active={bucket === 'upcoming'}
-              onPress={() => setBucket('upcoming')}
-            />
-            <BucketChip
-              label={`Cerradas · ${stats.closed}`}
-              active={bucket === 'closed'}
-              onPress={() => setBucket('closed')}
-            />
-          </View>
-        </View>
-      ) : null}
-
       <FlatList
         data={visible}
         keyExtractor={(r) => r.campana.id}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        // Element, not component: keeps the search input focused while typing.
+        ListHeaderComponent={
+          <View>
+            <View style={styles.header}>
+              <View style={styles.flex}>
+                <Text style={styles.title}>Campañas</Text>
+                <Text style={styles.subtitle}>
+                  {stats.total === 1 ? '1 campaña' : `${stats.total} campañas`}
+                </Text>
+              </View>
+              <PillButton
+                icon="plus"
+                label="Nueva"
+                variant="primary"
+                onPress={() => navigation.navigate('CreateCampana', { fincaId })}
+              />
+            </View>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+
+            {rows.length > 0 ? (
+              <>
+                <BalanceHero
+                  label="Balance de todas las campañas"
+                  value={stats.totalBalanceCount === 0 ? null : fmtEur(stats.totalBalance)}
+                  ingresos={stats.totalBalanceCount === 0 ? null : fmtEur(stats.totalIngresos)}
+                  gastos={stats.totalBalanceCount === 0 ? null : fmtEur(stats.totalGastos)}
+                  hint={
+                    balancePartial
+                      ? `${stats.total - stats.totalBalanceCount} de ${stats.total} sin resumen disponible: balance parcial`
+                      : undefined
+                  }
+                />
+
+                <View style={styles.statsRow}>
+                  <MiniStat icon="play-circle-outline" label="Activas" value={String(stats.active)} />
+                  <MiniStat icon="calendar-clock" label="Próximas" value={String(stats.upcoming)} />
+                  <MiniStat icon="check-circle-outline" label="Cerradas" value={String(stats.closed)} />
+                </View>
+
+                <SearchField value={search} onChangeText={setSearch} placeholder="Buscar por nombre" />
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chipRow}
+                >
+                  <Chip
+                    label={`Todas · ${stats.total}`}
+                    selected={bucket === 'all'}
+                    onPress={() => setBucket('all')}
+                  />
+                  <Chip
+                    icon={BUCKET_ICON.active}
+                    label={`Activas · ${stats.active}`}
+                    selected={bucket === 'active'}
+                    onPress={() => setBucket('active')}
+                  />
+                  <Chip
+                    icon={BUCKET_ICON.upcoming}
+                    label={`Próximas · ${stats.upcoming}`}
+                    selected={bucket === 'upcoming'}
+                    onPress={() => setBucket('upcoming')}
+                  />
+                  <Chip
+                    icon={BUCKET_ICON.closed}
+                    label={`Cerradas · ${stats.closed}`}
+                    selected={bucket === 'closed'}
+                    onPress={() => setBucket('closed')}
+                  />
+                </ScrollView>
+              </>
+            ) : null}
+          </View>
+        }
         ListEmptyComponent={
-          emptyText ? <Text style={styles.empty}>{emptyText}</Text> : null
+          emptyText ? (
+            <View style={styles.empty}>
+              <IconCircle name="calendar-blank-outline" size={64} />
+              <Text style={styles.emptyText}>{emptyText}</Text>
+            </View>
+          ) : null
         }
         renderItem={({ item }) => {
           const s = item.summary;
-          const balance = s?.balance ?? 0;
-          const itemBalanceColor =
-            balance >= 0 ? theme.colors.primary : theme.colors.danger;
           const b = campanaBucket(item.campana, today);
           return (
-            <Card
+            <Pressable
               onPress={() =>
                 navigation.navigate('CampanaDetail', {
                   campanaId: item.campana.id,
                   campanaName: item.campana.name,
                 })
               }
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.card, pressed && styles.pressed]}
             >
-              <View style={styles.itemHeader}>
-                <Text style={styles.itemTitle}>{item.campana.name}</Text>
-                <Text style={[styles.bucketBadge, BUCKET_BADGE_STYLE[b]]}>
-                  {BUCKET_LABEL[b]}
-                </Text>
-              </View>
-              <Text style={styles.itemMeta}>
-                {item.campana.startDate} → {item.campana.endDate ?? 'en curso'}
-              </Text>
-              {s ? (
-                <View style={styles.balanceRow}>
-                  <Text style={styles.balanceLabel}>Balance:</Text>
-                  <Text style={[styles.balance, { color: itemBalanceColor }]}>
-                    {fmtEur(s.balance)}
+              <IconCircle name="calendar-range" tone={b === 'closed' ? 'neutral' : 'primary'} size={44} />
+              <View style={styles.flex}>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.cardTitle} numberOfLines={1}>
+                    {item.campana.name}
                   </Text>
-                  <Text style={styles.count}>· {s.count} mov.</Text>
+                  <View style={[styles.badge, BADGE_STYLE[b]]}>
+                    <Icon name={BUCKET_ICON[b]} size={12} color={BADGE_TEXT[b]} />
+                    <Text style={[styles.badgeText, { color: BADGE_TEXT[b] }]}>{BUCKET_LABEL[b]}</Text>
+                  </View>
                 </View>
-              ) : (
-                <Text style={styles.itemMeta}>Sin resumen disponible</Text>
-              )}
-            </Card>
+                <Text style={styles.cardMeta} numberOfLines={1}>
+                  {fmtDate(item.campana.startDate)} →{' '}
+                  {item.campana.endDate ? fmtDate(item.campana.endDate) : 'en curso'}
+                </Text>
+                {s ? (
+                  <View style={styles.balanceRow}>
+                    <Text
+                      style={[
+                        styles.balance,
+                        { color: s.balance >= 0 ? theme.colors.primary : theme.colors.danger },
+                      ]}
+                    >
+                      {fmtEur(s.balance)}
+                    </Text>
+                    <Text style={styles.count}>
+                      {s.count === 1 ? '1 movimiento' : `${s.count} movimientos`}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={styles.cardMeta}>Sin resumen disponible</Text>
+                )}
+              </View>
+              <Icon name="chevron-right" size={22} color={theme.colors.textMuted} />
+            </Pressable>
           );
         }}
       />
@@ -394,214 +392,124 @@ export function CampanasListScreen({ route, navigation }: Props): JSX.Element {
   );
 }
 
-function AggregateCell({
-  label,
-  value,
-  highlight,
-}: {
-  label: string;
-  value: string;
-  highlight?: boolean;
-}): JSX.Element {
-  return (
-    <View style={styles.aggregateCell}>
-      <Text style={styles.aggregateLabel}>{label}</Text>
-      <Text
-        style={[
-          styles.aggregateValue,
-          highlight ? { color: theme.colors.primary } : null,
-        ]}
-      >
-        {value}
-      </Text>
-    </View>
-  );
-}
+// ---------- Styles ----------
 
-function BucketChip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}): JSX.Element {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.chip, active ? styles.chipActive : null]}
-    >
-      <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
+const BUCKET_ICON: Record<Exclude<Bucket, 'all'>, IconName> = {
+  active: 'play-circle-outline',
+  upcoming: 'calendar-clock',
+  closed: 'check-circle-outline',
+};
 
-const BUCKET_BADGE_STYLE: Record<Exclude<Bucket, 'all'>, object> = {
-  active: {
-    color: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  upcoming: {
-    color: theme.colors.text,
-    borderColor: theme.colors.textMuted,
-  },
-  closed: {
-    color: theme.colors.textMuted,
-    borderColor: theme.colors.textMuted,
-  },
+const BADGE_STYLE: Record<Exclude<Bucket, 'all'>, { backgroundColor: string }> = {
+  active: { backgroundColor: 'rgba(62, 82, 25, 0.12)' },
+  upcoming: { backgroundColor: 'rgba(147, 75, 25, 0.12)' },
+  closed: { backgroundColor: theme.colors.surfaceLow },
+};
+
+const BADGE_TEXT: Record<Exclude<Bucket, 'all'>, string> = {
+  active: theme.colors.primary,
+  upcoming: theme.colors.secondary,
+  closed: theme.colors.textMuted,
 };
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.75 },
+  listContent: { gap: theme.spacing.sm, paddingBottom: theme.spacing.xl },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
     marginBottom: theme.spacing.md,
   },
   title: {
     ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: 26,
     color: theme.colors.text,
   },
-  separator: { height: theme.spacing.sm },
-  itemHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  itemTitle: {
-    ...typography.headline,
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.text,
-    flex: 1,
-  },
-  bucketBadge: {
-    ...typography.label,
-    fontSize: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    fontWeight: '700',
-    marginLeft: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.xs,
-    paddingVertical: 2,
-    borderRadius: 4,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  itemMeta: {
+  subtitle: {
+    ...typography.body,
     color: theme.colors.textMuted,
-    marginTop: theme.spacing.xs,
-  },
-  balanceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: theme.spacing.sm,
-  },
-  balanceLabel: {
-    color: theme.colors.textMuted,
-    marginRight: theme.spacing.xs,
-  },
-  balance: {
-    ...typography.headline,
-    fontWeight: '700',
-    fontSize: 16,
-  },
-  count: {
-    color: theme.colors.textMuted,
-    marginLeft: theme.spacing.sm,
-    fontSize: 12,
-  },
-  aggregate: {
-    marginBottom: theme.spacing.md,
-  },
-  aggregateRow: {
-    flexDirection: 'row',
-  },
-  aggregateCell: {
-    flex: 1,
-    paddingVertical: theme.spacing.xs,
-  },
-  aggregateLabel: {
-    ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  aggregateValue: {
-    ...typography.display,
-    fontSize: 18,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  aggregateNote: {
-    color: theme.colors.textMuted,
-    fontSize: 11,
-    marginTop: theme.spacing.xs,
-    fontStyle: 'italic',
-  },
-  controls: {
-    marginBottom: theme.spacing.md,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing.sm,
-    marginBottom: theme.spacing.sm,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: theme.spacing.sm,
-    color: theme.colors.text,
-    fontSize: 14,
-  },
-  searchClear: {
-    paddingHorizontal: theme.spacing.xs,
-  },
-  searchClearText: {
-    color: theme.colors.textMuted,
-    fontSize: 22,
-    fontWeight: '600',
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  chip: {
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.surface,
-    marginRight: theme.spacing.xs,
-    marginBottom: theme.spacing.xs,
-  },
-  chipActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  chipText: {
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  chipTextActive: {
-    color: theme.colors.surface,
-  },
-  empty: {
-    color: theme.colors.textMuted,
-    textAlign: 'center',
-    marginTop: theme.spacing.xl,
+    fontSize: 13,
+    marginTop: 2,
   },
   error: {
     color: theme.colors.danger,
     marginBottom: theme.spacing.md,
+  },
+
+  statsRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.md,
+  },
+  chipRow: {
+    gap: theme.spacing.xs,
+    alignItems: 'center',
+    paddingBottom: theme.spacing.md,
+  },
+
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  cardTitle: {
+    ...typography.headline,
+    flex: 1,
+    fontSize: 16,
+    color: theme.colors.text,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: theme.radius.pill,
+  },
+  badgeText: {
+    ...typography.label,
+    fontSize: 11,
+  },
+  cardMeta: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  balanceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+    marginTop: 4,
+  },
+  balance: {
+    ...typography.headline,
+    fontSize: 16,
+  },
+  count: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    fontSize: 12,
+  },
+
+  empty: { alignItems: 'center', marginTop: theme.spacing.lg, gap: theme.spacing.md },
+  emptyText: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+    fontSize: 14,
   },
 });

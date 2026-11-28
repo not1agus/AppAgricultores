@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -143,6 +145,13 @@ function confidenceLabel(c: number | null): {
   return { text: `Confianza OCR baja (${pct}%) — revisa todos los campos`, color: theme.colors.danger };
 }
 
+/** HEIC/HEIF es el formato nativo del iPhone: solo iOS sabe pintarlo, en web
+ * y Android el <Image> sale en blanco. Los tickets nuevos ya se suben en JPEG;
+ * esto cubre los antiguos. */
+function isHeicUrl(url: string): boolean {
+  return /\.hei[cf](?:[?#]|$)/i.test(url);
+}
+
 export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
   const { ticketId, fincaId } = route.params;
 
@@ -156,6 +165,7 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
   const [notes, setNotes] = useState('');
   const [campanas, setCampanas] = useState<Campana[]>([]);
   const [selectedCampanaId, setSelectedCampanaId] = useState<string | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
 
   const load = useCallback(async (): Promise<void> => {
     setError(null);
@@ -326,6 +336,8 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
   }
 
   const conf = confidenceLabel(ticket.ocrConfidence);
+  const heicUnsupported = isHeicUrl(ticket.imageUrl) && Platform.OS !== 'ios';
+  const showImage = !heicUnsupported && !imageFailed;
 
   /** "OCR: …" hint under a field, shown only when the OCR read something. */
   function renderOcrHint(field: keyof FormState, suffix = ''): JSX.Element | null {
@@ -368,7 +380,27 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
           <StatusPill status={ticket.status} />
         </View>
 
-        <Image source={{ uri: ticket.imageUrl }} style={styles.preview} />
+        {showImage ? (
+          <Image
+            source={{ uri: ticket.imageUrl }}
+            style={styles.preview}
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <View style={[styles.preview, styles.previewFallback]}>
+            <Icon name="image-off-outline" size={28} color={theme.colors.textMuted} />
+            <Text style={styles.previewFallbackText}>
+              {heicUnsupported
+                ? 'La foto se subió en formato HEIC (iPhone) y este dispositivo no puede mostrarla. Los datos del ticket no se pierden.'
+                : 'No se pudo cargar la foto del ticket.'}
+            </Text>
+            <PillButton
+              icon="download-outline"
+              label="Abrir original"
+              onPress={() => void Linking.openURL(ticket.imageUrl)}
+            />
+          </View>
+        )}
 
         {ticket.transaccionId ? (
           <View style={styles.confirmedBanner}>
@@ -668,6 +700,18 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     backgroundColor: theme.colors.surface,
     resizeMode: 'cover',
+  },
+  previewFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.sm,
+    padding: theme.spacing.md,
+  },
+  previewFallbackText: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    fontSize: 13,
+    textAlign: 'center',
   },
   confirmedBanner: {
     flexDirection: 'row',

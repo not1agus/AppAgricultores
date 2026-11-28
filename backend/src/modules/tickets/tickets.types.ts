@@ -67,7 +67,15 @@ export const createTicketSchema = z
   .object({
     fincaId: z.string().uuid(),
     campanaId: z.string().uuid().optional(),
-    imageUrl: z.string().url(),
+    imageUrl: z
+      .string()
+      .url()
+      // HEIC/HEIF (fotos de iPhone) no las decodifica el motor OCR ni la
+      // mayoría de navegadores. El cliente ya convierte a JPEG; esto es la
+      // red de seguridad para no crear tickets que nadie puede leer.
+      .refine((url) => !/\.hei[cf](?:[?#]|$)/i.test(url), {
+        message: 'Formato HEIC no soportado: sube la foto en JPEG o PNG',
+      }),
     // If false, skip OCR and create with status='manual'.
     runOcr: z.boolean().default(true),
     // Whether this ticket represents money going out (gasto) or in

@@ -1,19 +1,23 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { ACTIVIDAD_ICONS } from '@/components/actividadIcons';
+import { IconCircle } from '@/components/IconCircle';
+import { InfoRow } from '@/components/InfoRow';
+import { ListRow } from '@/components/ListRow';
+import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
+import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
 import {
   ACTIVIDAD_TYPE_LABELS,
@@ -32,6 +36,7 @@ import {
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 import { confirmDestructive } from '@/utils/confirm';
+import { fmtDate } from '@/utils/date';
 
 /** How many prior similar activities to show in the history mini-list.
  * Small cap so the detail screen stays a glance, not a scroll — the
@@ -235,414 +240,327 @@ export function ActividadDetailScreen({
   // *this* application's date + days. Returns null on non-fitosanitario rows.
   const plazo = computePlazoFromActividad(actividad);
 
+  const fito = actividad.fitosanitario;
+
   return (
     <Screen>
-      <ScrollView>
-        <Text style={styles.title}>
-          {ACTIVIDAD_TYPE_LABELS[actividad.type]}
-        </Text>
-        <Text style={styles.subtitle}>{actividad.performedAt}</Text>
-
-        <Card style={styles.card}>
-          {/* Parcela row is the main "exit ramp" out of this screen — the
-              user often wants to see what else has happened on the same
-              plot. Pressable renders only when we've actually resolved
-              the parcela; otherwise the fallback id is just an inert
-              label (no point navigating to a screen we couldn't load). */}
-          <Pressable
-            onPress={() => {
-              if (!parcela) return;
-              navigation.navigate('ParcelaDetail', {
-                parcelaId: parcela.id,
-                fincaId: route.params.fincaId,
-              });
-            }}
-            disabled={!parcela}
-            style={styles.row}
-            accessibilityRole={parcela ? 'button' : undefined}
-          >
-            <Text style={styles.label}>Parcela</Text>
-            <View style={styles.parcelaValueWrap}>
-              <Text style={styles.value}>
-                {parcela?.name ?? actividad.parcelaId}
-              </Text>
-              {parcela ? <Text style={styles.chevron}>›</Text> : null}
-            </View>
-          </Pressable>
-          <View style={styles.row}>
-            <Text style={styles.label}>Coste</Text>
-            <View style={styles.parcelaValueWrap}>
-              <Text style={styles.value}>{fmtEur(actividad.costEur)}</Text>
-              {costDelta !== null ? (
-                // Sign-aware delta. We render the % alongside the absolute
-                // because both views matter: "+45 €" vs "+18 %" — the
-                // grower interprets one or the other depending on whether
-                // the typical magnitude is small (e.g. abonado) or large
-                // (e.g. cosecha).
-                <Text
-                  style={[
-                    styles.deltaBadge,
-                    costDelta.absEur >= 0
-                      ? styles.deltaBadgeUp
-                      : styles.deltaBadgeDown,
-                  ]}
-                >
-                  {costDelta.absEur >= 0 ? '+' : ''}
-                  {fmtPctSigned(costDelta.pct)} % vs anterior
-                </Text>
-              ) : null}
-            </View>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        <View style={styles.header}>
+          <IconCircle name={ACTIVIDAD_ICONS[actividad.type]} size={56} />
+          <View style={styles.flex}>
+            <Text style={styles.title}>{ACTIVIDAD_TYPE_LABELS[actividad.type]}</Text>
+            <Text style={styles.subtitle}>{fmtDate(actividad.performedAt)}</Text>
           </View>
-          {actividad.campanaId ? (
-            <View style={styles.row}>
-              <Text style={styles.label}>Campaña</Text>
-              <Text style={styles.value}>
-                {campanaName ?? '—'}
-              </Text>
-            </View>
-          ) : null}
-          <View style={styles.row}>
-            <Text style={styles.label}>Registrada</Text>
-            <Text style={styles.value}>
-              {new Date(actividad.createdAt).toLocaleString('es-ES')}
-            </Text>
-          </View>
-        </Card>
+        </View>
 
-        {actividad.description ? (
-          <>
-            <Text style={styles.sectionTitle}>Notas</Text>
-            <Card>
-              <Text style={styles.notes}>{actividad.description}</Text>
-            </Card>
-          </>
-        ) : null}
-
-        {/* Cuaderno fitosanitario block (RD 1311/2012). Only present on
-            tratamiento_fitosanitario rows; the DB CHECK constraint guarantees
-            it. Optional fields are rendered as "—" so the inspector-style
-            layout stays predictable. */}
-        {actividad.fitosanitario ? (
-          <>
-            <Text style={styles.sectionTitle}>Cuaderno fitosanitario</Text>
-            <Card style={styles.card}>
-              <View style={styles.row}>
-                <Text style={styles.label}>Producto</Text>
-                <Text style={styles.value}>
-                  {actividad.fitosanitario.productoComercial}
-                </Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.label}>Nº registro</Text>
-                <Text style={styles.value}>
-                  {actividad.fitosanitario.numeroRegistro}
-                </Text>
-              </View>
-              {actividad.fitosanitario.materiaActiva ? (
-                <View style={styles.row}>
-                  <Text style={styles.label}>Materia activa</Text>
-                  <Text style={styles.value}>
-                    {actividad.fitosanitario.materiaActiva}
-                  </Text>
-                </View>
-              ) : null}
-              <View style={styles.row}>
-                <Text style={styles.label}>Dosis</Text>
-                <Text style={styles.value}>
-                  {actividad.fitosanitario.dosis.toLocaleString('es-ES', {
-                    maximumFractionDigits: 3,
-                  })}{' '}
-                  {actividad.fitosanitario.dosisUnidad}
-                </Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.label}>Plaga objetivo</Text>
-                <Text style={styles.value}>
-                  {actividad.fitosanitario.plagaObjetivo}
-                </Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.label}>Plazo de seguridad</Text>
-                <Text style={styles.value}>
-                  {actividad.fitosanitario.plazoSeguridadDias}{' '}
-                  {actividad.fitosanitario.plazoSeguridadDias === 1
-                    ? 'día'
-                    : 'días'}
-                </Text>
-              </View>
-              {plazo ? (
-                <View style={styles.row}>
-                  <Text style={styles.label}>Apta a recolectar</Text>
-                  <Text
+        <View style={styles.panel}>
+          {/* Parcela is the main exit ramp: only pressable once resolved. */}
+          <InfoRow
+            icon="map-marker-radius"
+            label="Parcela"
+            value={parcela?.name ?? actividad.parcelaId}
+            onPress={
+              parcela
+                ? () =>
+                    navigation.navigate('ParcelaDetail', {
+                      parcelaId: parcela.id,
+                      fincaId: route.params.fincaId,
+                    })
+                : undefined
+            }
+          />
+          <InfoRow
+            icon="cash-multiple"
+            label="Coste"
+            value={
+              <View style={styles.costValue}>
+                <Text style={styles.costText}>{fmtEur(actividad.costEur)}</Text>
+                {costDelta !== null ? (
+                  // Up = more expensive than last time (red, the cost-conscious
+                  // read); down = cheaper (green). % only: the comparison is rough.
+                  <View
                     style={[
-                      styles.value,
-                      plazo.activo ? styles.plazoActiveValue : styles.plazoOkValue,
+                      styles.deltaBadge,
+                      costDelta.absEur >= 0 ? styles.deltaUp : styles.deltaDown,
                     ]}
                   >
-                    {plazo.activo
-                      ? `desde el ${formatPlazoDateEs(plazo.expiraEl)}` +
-                        (plazo.diasRestantes <= 0
-                          ? ' (vence hoy)'
-                          : plazo.diasRestantes === 1
-                            ? ' (vence mañana)'
-                            : ` (faltan ${plazo.diasRestantes} días)`)
-                      : `desde el ${formatPlazoDateEs(plazo.expiraEl)} ✓`}
-                  </Text>
-                </View>
+                    <Icon
+                      name={costDelta.absEur >= 0 ? 'arrow-up' : 'arrow-down'}
+                      size={12}
+                      color={costDelta.absEur >= 0 ? theme.colors.danger : theme.colors.primary}
+                    />
+                    <Text
+                      style={[
+                        styles.deltaText,
+                        { color: costDelta.absEur >= 0 ? theme.colors.danger : theme.colors.primary },
+                      ]}
+                    >
+                      {fmtPctSigned(costDelta.pct)} % vs anterior
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            }
+          />
+          {actividad.campanaId ? (
+            <InfoRow icon="calendar-range" label="Campaña" value={campanaName ?? '—'} />
+          ) : null}
+          <InfoRow
+            icon="clock-outline"
+            label="Registrada"
+            value={new Date(actividad.createdAt).toLocaleString('es-ES')}
+          />
+        </View>
+
+        {actividad.description ? (
+          <View style={styles.section}>
+            <SectionTitle icon="text-box-outline" title="Notas" />
+            <View style={styles.panel}>
+              <Text style={styles.notes}>{actividad.description}</Text>
+            </View>
+          </View>
+        ) : null}
+
+        {/* Cuaderno fitosanitario (RD 1311/2012): only on tratamiento rows. */}
+        {fito ? (
+          <View style={styles.section}>
+            <SectionTitle icon="spray" title="Cuaderno fitosanitario" />
+
+            {plazo ? (
+              <View style={[styles.plazo, plazo.activo ? styles.plazoActive : styles.plazoOk]}>
+                <Icon
+                  name={plazo.activo ? 'timer-sand' : 'check-circle-outline'}
+                  size={20}
+                  color={plazo.activo ? PLAZO_ACTIVE_TEXT : theme.colors.primary}
+                />
+                <Text
+                  style={[
+                    styles.plazoText,
+                    { color: plazo.activo ? PLAZO_ACTIVE_TEXT : theme.colors.primary },
+                  ]}
+                >
+                  {plazo.activo
+                    ? `Apta para recolectar desde el ${formatPlazoDateEs(plazo.expiraEl)}` +
+                      (plazo.diasRestantes <= 0
+                        ? ' (vence hoy)'
+                        : plazo.diasRestantes === 1
+                          ? ' (vence mañana)'
+                          : ` (faltan ${plazo.diasRestantes} días)`)
+                    : `Apta para recolectar desde el ${formatPlazoDateEs(plazo.expiraEl)}`}
+                </Text>
+              </View>
+            ) : null}
+
+            <View style={styles.panel}>
+              <InfoRow label="Producto" value={fito.productoComercial} />
+              <InfoRow label="Nº registro" value={fito.numeroRegistro} />
+              {fito.materiaActiva ? <InfoRow label="Materia activa" value={fito.materiaActiva} /> : null}
+              <InfoRow
+                label="Dosis"
+                value={`${fito.dosis.toLocaleString('es-ES', { maximumFractionDigits: 3 })} ${fito.dosisUnidad}`}
+              />
+              <InfoRow label="Plaga objetivo" value={fito.plagaObjetivo} />
+              <InfoRow
+                label="Plazo de seguridad"
+                value={`${fito.plazoSeguridadDias} ${fito.plazoSeguridadDias === 1 ? 'día' : 'días'}`}
+              />
+              {fito.volumenCaldoLHa ? (
+                <InfoRow
+                  label="Volumen de caldo"
+                  value={`${fito.volumenCaldoLHa.toLocaleString('es-ES', { maximumFractionDigits: 0 })} L/ha`}
+                />
               ) : null}
-              {actividad.fitosanitario.volumenCaldoLHa ? (
-                <View style={styles.row}>
-                  <Text style={styles.label}>Volumen de caldo</Text>
-                  <Text style={styles.value}>
-                    {actividad.fitosanitario.volumenCaldoLHa.toLocaleString(
-                      'es-ES',
-                      { maximumFractionDigits: 0 },
-                    )}{' '}
-                    L/ha
-                  </Text>
-                </View>
+              {fito.operadorNombre || fito.operadorCarnet ? (
+                <InfoRow
+                  label="Operador"
+                  value={`${fito.operadorNombre ?? '—'}${fito.operadorCarnet ? ` · ${fito.operadorCarnet}` : ''}`}
+                />
               ) : null}
-              {actividad.fitosanitario.operadorNombre ||
-              actividad.fitosanitario.operadorCarnet ? (
-                <View style={styles.row}>
-                  <Text style={styles.label}>Operador</Text>
-                  <Text style={styles.value}>
-                    {actividad.fitosanitario.operadorNombre ?? '—'}
-                    {actividad.fitosanitario.operadorCarnet
-                      ? ` · ${actividad.fitosanitario.operadorCarnet}`
-                      : ''}
-                  </Text>
-                </View>
-              ) : null}
-              {cdeDetailRows(actividad.fitosanitario).map(([label, value]) => (
-                <View key={label} style={styles.row}>
-                  <Text style={styles.label}>{label}</Text>
-                  <Text style={styles.value}>{value}</Text>
-                </View>
+              {cdeDetailRows(fito).map(([label, value]) => (
+                <InfoRow key={label} label={label} value={value} />
               ))}
-            </Card>
-          </>
+            </View>
+          </View>
         ) : null}
 
         {actividad.photos.length > 0 ? (
-          <>
-            <Text style={styles.sectionTitle}>
-              Fotos ({actividad.photos.length})
-            </Text>
+          <View style={styles.section}>
+            <SectionTitle icon="image-multiple-outline" title={`Fotos (${actividad.photos.length})`} />
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              style={styles.photoRow}
+              contentContainerStyle={styles.photoRow}
             >
               {actividad.photos.map((uri) => (
-                <Image
-                  key={uri}
-                  source={{ uri }}
-                  style={styles.photo}
-                />
+                <Image key={uri} source={{ uri }} style={styles.photo} />
               ))}
             </ScrollView>
-          </>
+          </View>
         ) : null}
 
-        {/* Same-type history on this parcela. Shown only when there's
-            actually prior context — an activity that's the first of its
-            kind on the plot doesn't need an empty "Sin historial" stub
-            that just adds noise. */}
+        {/* Same-type history on this parcela — only when there's prior context. */}
         {history.length > 0 ? (
-          <>
-            <Text style={styles.sectionTitle}>
-              Historial en esta parcela ·{' '}
-              {ACTIVIDAD_TYPE_LABELS[actividad.type]}
-              {history.length > HISTORY_LIMIT
-                ? ` · ${HISTORY_LIMIT} de ${history.length}`
-                : ''}
-            </Text>
+          <View style={styles.section}>
+            <SectionTitle
+              icon="history"
+              title={`Historial en esta parcela${
+                history.length > HISTORY_LIMIT ? ` · ${HISTORY_LIMIT} de ${history.length}` : ''
+              }`}
+            />
             {history.slice(0, HISTORY_LIMIT).map((h) => (
-              <Card
+              <ListRow
                 key={h.id}
+                icon={ACTIVIDAD_ICONS[h.type]}
+                title={fmtDate(h.performedAt)}
+                meta={h.description ?? undefined}
+                right={<Text style={styles.historyCost}>{fmtEur(h.costEur)}</Text>}
                 onPress={() =>
                   navigation.navigate('ActividadDetail', {
                     actividadId: h.id,
                     fincaId: route.params.fincaId,
                   })
                 }
-                style={styles.historyCard}
-              >
-                <View style={styles.historyRow}>
-                  <View style={styles.historyMain}>
-                    <Text style={styles.historyDate}>{h.performedAt}</Text>
-                    {h.description ? (
-                      <Text style={styles.historyDesc} numberOfLines={1}>
-                        {h.description}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <Text style={styles.historyCost}>{fmtEur(h.costEur)}</Text>
-                </View>
-              </Card>
+              />
             ))}
-          </>
+          </View>
         ) : null}
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Button
-          title="Editar"
-          onPress={() =>
-            navigation.navigate('EditActividad', {
-              actividadId: actividad.id,
-              fincaId: route.params.fincaId,
-            })
-          }
-          disabled={deleting}
-          style={styles.edit}
-        />
-        <Button
-          title="Eliminar"
-          variant="ghost"
-          onPress={confirmDelete}
-          loading={deleting}
-          style={styles.delete}
-        />
+        <View style={styles.actions}>
+          <PillButton
+            icon="pencil-outline"
+            label="Editar"
+            variant="primary"
+            onPress={() =>
+              navigation.navigate('EditActividad', {
+                actividadId: actividad.id,
+                fincaId: route.params.fincaId,
+              })
+            }
+            disabled={deleting}
+            style={styles.flex}
+          />
+          <PillButton
+            icon="trash-can-outline"
+            label="Eliminar"
+            variant="danger"
+            onPress={confirmDelete}
+            loading={deleting}
+            style={styles.flex}
+          />
+        </View>
       </ScrollView>
     </Screen>
   );
 }
 
+// ---------- Styles ----------
+
+const PLAZO_ACTIVE_TEXT = '#5A4200';
+
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1, minWidth: 0 },
+  scroll: { paddingBottom: theme.spacing.xl },
+  section: { marginTop: theme.spacing.lg },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
   title: {
     ...typography.display,
     fontSize: 24,
-    fontWeight: '700',
     color: theme.colors.text,
   },
   subtitle: {
     ...typography.body,
     color: theme.colors.textMuted,
+    fontSize: 14,
     marginTop: 2,
-    marginBottom: theme.spacing.md,
   },
-  card: { marginBottom: theme.spacing.md },
-  row: {
+
+  panel: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+  },
+
+  costValue: {
+    flexShrink: 1,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: theme.spacing.xs,
+    justifyContent: 'flex-end',
+    flexWrap: 'wrap',
+    gap: 6,
   },
-  label: {
-    ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 13,
-  },
-  value: {
+  costText: {
     ...typography.bodyMedium,
     color: theme.colors.text,
     fontSize: 14,
-    fontWeight: '600',
-    flexShrink: 1,
-    textAlign: 'right',
-    marginLeft: theme.spacing.md,
-  },
-  // Yellow when the plazo is still active (no recolectar), green when
-  // already cumplido. Inline colours because this is the only screen using
-  // these tokens; we'll promote them if a third surface needs them.
-  plazoActiveValue: {
-    color: '#7A5C18',
-  },
-  plazoOkValue: {
-    color: theme.colors.primary,
-  },
-  parcelaValueWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-  },
-  chevron: {
-    color: theme.colors.textMuted,
-    fontSize: 20,
-    marginLeft: theme.spacing.xs,
   },
   deltaBadge: {
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginLeft: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.xs,
-    paddingVertical: 2,
-    borderRadius: 4,
-    overflow: 'hidden',
-    borderWidth: 1,
-  },
-  // Up = more expensive than last time. Painted red because that's the
-  // cost-conscious read; "more spent" is the thing the grower wants
-  // flagged. Down (cheaper than last time) is green.
-  deltaBadgeUp: {
-    color: theme.colors.danger,
-    borderColor: theme.colors.danger,
-  },
-  deltaBadgeDown: {
-    color: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  historyCard: {
-    marginBottom: theme.spacing.xs,
-    paddingVertical: theme.spacing.sm,
-  },
-  historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: theme.radius.pill,
   },
-  historyMain: {
-    flex: 1,
-    marginRight: theme.spacing.sm,
+  deltaUp: { backgroundColor: 'rgba(178, 59, 59, 0.10)' },
+  deltaDown: { backgroundColor: 'rgba(62, 82, 25, 0.10)' },
+  deltaText: {
+    ...typography.label,
+    fontSize: 11,
   },
-  historyDate: {
-    color: theme.colors.text,
-    fontWeight: '600',
-    fontSize: 14,
-  },
-  historyDesc: {
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  historyCost: {
-    color: theme.colors.text,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.sm,
-  },
+
   notes: {
+    ...typography.body,
     color: theme.colors.text,
     fontSize: 14,
     lineHeight: 20,
+    paddingVertical: 6,
   },
-  photoRow: {
-    marginBottom: theme.spacing.md,
+
+  plazo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
+  plazoActive: { backgroundColor: '#FEF6D8' },
+  plazoOk: { backgroundColor: 'rgba(62, 82, 25, 0.10)' },
+  plazoText: {
+    ...typography.bodyMedium,
+    flex: 1,
+    fontSize: 13,
+  },
+
+  photoRow: { gap: theme.spacing.sm },
   photo: {
     width: 160,
     height: 160,
     borderRadius: theme.radius.md,
     backgroundColor: theme.colors.surface,
-    marginRight: theme.spacing.sm,
     resizeMode: 'cover',
   },
-  edit: {
-    marginTop: theme.spacing.lg,
+
+  historyCost: {
+    ...typography.headline,
+    fontSize: 14,
+    color: theme.colors.text,
   },
-  delete: {
-    marginTop: theme.spacing.sm,
-    borderColor: theme.colors.danger,
+
+  actions: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.lg,
   },
   error: {
     color: theme.colors.danger,

@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useRef, useState } from 'react';
 import {
@@ -12,6 +13,7 @@ import {
   View,
 } from 'react-native';
 
+import { IconCircle, IconName } from '@/components/IconCircle';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import { ChatMessage, aiService } from '@/services/ai.service';
@@ -31,24 +33,28 @@ interface Message {
 
 // ─── Suggested prompts ────────────────────────────────────────────────────────
 
-const SUGGESTIONS = [
-  '¿Cuándo puedo cosechar tras el último tratamiento?',
-  '¿Qué campos son obligatorios en el CUE?',
-  'Revisa mis registros fitosanitarios recientes',
-  '¿Qué es el carnet ROPO y es obligatorio?',
+const SUGGESTIONS: Array<{ icon: IconName; text: string }> = [
+  { icon: 'timer-sand', text: '¿Cuándo puedo cosechar tras el último tratamiento?' },
+  { icon: 'clipboard-list-outline', text: '¿Qué campos son obligatorios en el CUE?' },
+  { icon: 'spray', text: 'Revisa mis registros fitosanitarios recientes' },
+  { icon: 'card-account-details-outline', text: '¿Qué es el carnet ROPO y es obligatorio?' },
 ];
 
 // ─── Components ───────────────────────────────────────────────────────────────
+
+function AiAvatar(): JSX.Element {
+  return (
+    <View style={styles.avatar}>
+      <Icon name="creation" size={16} color={theme.colors.primaryText} />
+    </View>
+  );
+}
 
 function MessageBubble({ msg }: { msg: Message }): JSX.Element {
   const isUser = msg.role === 'user';
   return (
     <View style={[styles.bubbleRow, isUser ? styles.bubbleRowUser : styles.bubbleRowModel]}>
-      {!isUser && (
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>IA</Text>
-        </View>
-      )}
+      {!isUser && <AiAvatar />}
       <View
         style={[
           styles.bubble,
@@ -56,9 +62,16 @@ function MessageBubble({ msg }: { msg: Message }): JSX.Element {
           msg.error && styles.bubbleError,
         ]}
       >
-        <Text style={[styles.bubbleText, isUser ? styles.bubbleTextUser : styles.bubbleTextModel]}>
-          {msg.text}
-        </Text>
+        {msg.error ? (
+          <View style={styles.errorRow}>
+            <Icon name="alert-circle-outline" size={16} color={theme.colors.danger} />
+            <Text style={[styles.bubbleText, styles.bubbleTextError]}>{msg.text}</Text>
+          </View>
+        ) : (
+          <Text style={[styles.bubbleText, isUser ? styles.bubbleTextUser : styles.bubbleTextModel]}>
+            {msg.text}
+          </Text>
+        )}
       </View>
     </View>
   );
@@ -119,6 +132,7 @@ export function AiAssistantScreen({ route }: Props): JSX.Element {
   }
 
   const showSuggestions = messages.length === 0;
+  const canSend = input.trim().length > 0 && !loading;
 
   return (
     <Screen edges={['left', 'right', 'bottom']}>
@@ -127,16 +141,18 @@ export function AiAssistantScreen({ route }: Props): JSX.Element {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={80}
       >
-        {/* Messages list */}
         <FlatList
           ref={flatListRef}
           data={messages}
           keyExtractor={(m) => m.id}
           renderItem={({ item }) => <MessageBubble msg={item} />}
           contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             showSuggestions ? (
               <View style={styles.welcomeWrap}>
+                <IconCircle name="creation" size={64} />
                 <Text style={styles.welcomeTitle}>Asistente CampoLivo</Text>
                 <Text style={styles.welcomeSub}>
                   Pregúntame sobre normativa fitosanitaria, el Cuaderno Digital
@@ -145,11 +161,14 @@ export function AiAssistantScreen({ route }: Props): JSX.Element {
                 <View style={styles.suggestionsWrap}>
                   {SUGGESTIONS.map((s) => (
                     <Pressable
-                      key={s}
-                      onPress={() => void send(s)}
-                      style={styles.suggestionChip}
+                      key={s.text}
+                      onPress={() => void send(s.text)}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
                     >
-                      <Text style={styles.suggestionText}>{s}</Text>
+                      <Icon name={s.icon} size={18} color={theme.colors.primary} />
+                      <Text style={styles.suggestionText}>{s.text}</Text>
+                      <Icon name="arrow-top-right" size={16} color={theme.colors.textMuted} />
                     </Pressable>
                   ))}
                 </View>
@@ -159,24 +178,22 @@ export function AiAssistantScreen({ route }: Props): JSX.Element {
           ListFooterComponent={
             loading ? (
               <View style={styles.typingRow}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>IA</Text>
-                </View>
+                <AiAvatar />
                 <View style={styles.typingBubble}>
-                  <ActivityIndicator size="small" color={theme.colors.textMuted} />
+                  <ActivityIndicator size="small" color={theme.colors.primary} />
+                  <Text style={styles.typingText}>Pensando…</Text>
                 </View>
               </View>
             ) : null
           }
         />
 
-        {/* Input bar */}
         <View style={styles.inputBar}>
           <TextInput
             style={styles.textInput}
             value={input}
             onChangeText={setInput}
-            placeholder="Escribe tu consulta..."
+            placeholder="Escribe tu consulta…"
             placeholderTextColor={theme.colors.textMuted}
             multiline
             maxLength={2000}
@@ -186,13 +203,12 @@ export function AiAssistantScreen({ route }: Props): JSX.Element {
           />
           <Pressable
             onPress={() => void send(input)}
-            disabled={!input.trim() || loading}
-            style={[
-              styles.sendBtn,
-              (!input.trim() || loading) && styles.sendBtnDisabled,
-            ]}
+            disabled={!canSend}
+            accessibilityRole="button"
+            accessibilityLabel="Enviar"
+            style={[styles.sendBtn, !canSend && styles.sendBtnDisabled]}
           >
-            <Text style={styles.sendBtnText}>↑</Text>
+            <Icon name="send" size={20} color={theme.colors.primaryText} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -204,6 +220,7 @@ export function AiAssistantScreen({ route }: Props): JSX.Element {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  pressed: { opacity: 0.75 },
 
   list: {
     paddingHorizontal: theme.spacing.md,
@@ -214,13 +231,14 @@ const styles = StyleSheet.create({
 
   // Welcome / suggestions
   welcomeWrap: {
+    alignItems: 'center',
     marginBottom: theme.spacing.lg,
   },
   welcomeTitle: {
     ...typography.display,
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 22,
     color: theme.colors.text,
+    marginTop: theme.spacing.md,
     marginBottom: theme.spacing.xs,
   },
   welcomeSub: {
@@ -228,22 +246,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: theme.colors.textMuted,
     lineHeight: 20,
-    marginBottom: theme.spacing.md,
+    textAlign: 'center',
+    marginBottom: theme.spacing.lg,
   },
-  suggestionsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs },
-  suggestionChip: {
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-    borderRadius: 999,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 6,
-    backgroundColor: theme.colors.primary + '12',
+  suggestionsWrap: { alignSelf: 'stretch', gap: theme.spacing.sm },
+  suggestion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: 12,
   },
   suggestionText: {
-    ...typography.label,
-    fontSize: 13,
-    color: theme.colors.primary,
-    fontWeight: '500',
+    ...typography.bodyMedium,
+    flex: 1,
+    fontSize: 14,
+    color: theme.colors.text,
   },
 
   // Bubbles
@@ -251,57 +271,61 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginBottom: theme.spacing.sm,
     alignItems: 'flex-end',
+    gap: theme.spacing.xs,
   },
   bubbleRowUser: { justifyContent: 'flex-end' },
   bubbleRowModel: { justifyContent: 'flex-start' },
   avatar: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: theme.spacing.xs,
     flexShrink: 0,
   },
-  avatarText: { fontSize: 10, fontWeight: '800', color: theme.colors.primaryText },
   bubble: {
-    maxWidth: '78%',
-    borderRadius: 16,
+    maxWidth: '80%',
+    borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
+    paddingVertical: 10,
   },
   bubbleUser: {
     backgroundColor: theme.colors.primary,
-    borderBottomRightRadius: 4,
+    borderBottomRightRadius: 6,
   },
   bubbleModel: {
     backgroundColor: theme.colors.surface,
-    borderBottomLeftRadius: 4,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderBottomLeftRadius: 6,
   },
-  bubbleError: { borderColor: theme.colors.danger, borderWidth: 1 },
+  bubbleError: { backgroundColor: 'rgba(178, 59, 59, 0.08)' },
+  errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   bubbleText: { ...typography.body, fontSize: 14, lineHeight: 20 },
   bubbleTextUser: { color: theme.colors.primaryText },
   bubbleTextModel: { color: theme.colors.text },
+  bubbleTextError: { color: theme.colors.danger, flexShrink: 1 },
 
   // Typing indicator
   typingRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: theme.spacing.xs,
     marginBottom: theme.spacing.sm,
   },
   typingBubble: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    borderBottomLeftRadius: 4,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    minWidth: 60,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    borderBottomLeftRadius: 6,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: 10,
+  },
+  typingText: {
+    ...typography.body,
+    fontSize: 13,
+    color: theme.colors.textMuted,
   },
 
   // Input bar
@@ -310,17 +334,17 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.surfaceLow,
     gap: theme.spacing.sm,
   },
   textInput: {
+    ...typography.body,
     flex: 1,
     backgroundColor: theme.colors.surface,
+    // DESIGN.md "ghost border" for inputs: outline_variant at 20% opacity.
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 20,
+    borderColor: 'rgba(197, 200, 184, 0.2)',
+    borderRadius: theme.radius.lg,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 10,
     fontSize: 15,
@@ -328,19 +352,13 @@ const styles = StyleSheet.create({
     maxHeight: 120,
   },
   sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   sendBtnDisabled: { opacity: 0.4 },
-  sendBtnText: {
-    color: theme.colors.primaryText,
-    fontSize: 20,
-    fontWeight: '700',
-    marginTop: -2,
-  },
 });

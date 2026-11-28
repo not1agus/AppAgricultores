@@ -1,21 +1,24 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { BalanceHero } from '@/components/BalanceHero';
+import { Chip } from '@/components/Chip';
+import { IconCircle, IconName } from '@/components/IconCircle';
+import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
+import { SearchField } from '@/components/SearchField';
+import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
 import { Campana, campanasService } from '@/services/campanas.service';
 import { cancelCampanaNotifications } from '@/services/notifications.service';
@@ -29,6 +32,7 @@ import { exportTransaccionesCsv } from '@/services/transaccionesExport.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 import { confirmDestructive } from '@/utils/confirm';
+import { fmtDate } from '@/utils/date';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'CampanaDetail'>;
 
@@ -361,225 +365,207 @@ export function CampanaDetailScreen({
     );
   }
 
-  const balanceColor =
-    (displaySummary?.balance ?? 0) >= 0
-      ? theme.colors.primary
-      : theme.colors.danger;
-
   const isFiltered = period !== 'all' || normalisedQuery.length > 0;
 
-  return (
-    <Screen>
+  // Header/footer scroll with the list. Passed as elements (not components)
+  // so the search input keeps focus while typing.
+  const listHeader = (
+    <View>
       {campana ? (
-        <View style={styles.headerRow}>
-          <Text style={styles.dates}>
-            {campana.startDate} → {campana.endDate ?? 'en curso'}
-          </Text>
-          <View style={styles.headerActions}>
-            <Button
-              title="Editar"
-              variant="ghost"
-              onPress={() =>
-                navigation.navigate('EditCampana', { campanaId: campana.id })
-              }
-              disabled={deleting}
-            />
-            <View style={{ width: theme.spacing.xs }} />
-            <Button
-              title="Eliminar"
-              variant="ghost"
-              onPress={confirmDelete}
-              loading={deleting}
-            />
+        <View style={styles.header}>
+          <Text style={styles.title}>{campana.name}</Text>
+          <View style={styles.dateTag}>
+            <Icon name="calendar-range" size={14} color={theme.colors.primary} />
+            <Text style={styles.dateTagText}>
+              {fmtDate(campana.startDate)} →{' '}
+              {campana.endDate ? fmtDate(campana.endDate) : 'en curso'}
+            </Text>
           </View>
         </View>
       ) : null}
+
+      <BalanceHero
+        label={isFiltered ? 'Balance · filtro activo' : 'Balance de la campaña'}
+        value={displaySummary ? fmtEur(displaySummary.balance) : null}
+        ingresos={displaySummary ? fmtEur(displaySummary.totalIngresos) : null}
+        gastos={displaySummary ? fmtEur(displaySummary.totalGastos) : null}
+        hint={
+          isFiltered
+            ? `${searchedTx.length} de ${tx.length} movimientos`
+            : tx.length === 1
+              ? '1 movimiento'
+              : `${tx.length} movimientos`
+        }
+      />
 
       <Text style={styles.filterLabel}>Periodo</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterRow}
+        contentContainerStyle={styles.chipRow}
       >
-        {PERIOD_PRESETS.map((p) => {
-          const selected = period === p;
-          return (
-            <Text
-              key={p}
-              onPress={() => setPeriod(p)}
-              style={[styles.chip, selected && styles.chipSelected]}
-            >
-              {PERIOD_LABELS[p]}
-            </Text>
-          );
-        })}
+        {PERIOD_PRESETS.map((p) => (
+          <Chip
+            key={p}
+            label={PERIOD_LABELS[p]}
+            selected={period === p}
+            onPress={() => setPeriod(p)}
+          />
+        ))}
       </ScrollView>
 
-      <View style={styles.searchWrap}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Buscar por categoría o descripción"
-          placeholderTextColor={theme.colors.textMuted}
-          style={styles.searchInput}
-          autoCorrect={false}
-          autoCapitalize="none"
-          returnKeyType="search"
-        />
-        {query.length > 0 ? (
-          <Pressable
-            onPress={() => setQuery('')}
-            style={styles.searchClear}
-            hitSlop={8}
-            accessibilityLabel="Limpiar búsqueda"
-          >
-            <Text style={styles.searchClearText}>×</Text>
-          </Pressable>
-        ) : null}
-      </View>
-
-      <Card style={styles.summary}>
-        <View style={styles.summaryRow}>
-          <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>Ingresos</Text>
-            <Text style={styles.summaryValue}>
-              {fmtEur(displaySummary?.totalIngresos ?? 0)}
-            </Text>
-          </View>
-          <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>Gastos</Text>
-            <Text style={styles.summaryValue}>
-              {fmtEur(displaySummary?.totalGastos ?? 0)}
-            </Text>
-          </View>
-          <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>Balance</Text>
-            <Text style={[styles.summaryValue, { color: balanceColor }]}>
-              {fmtEur(displaySummary?.balance ?? 0)}
-            </Text>
-          </View>
-        </View>
-        {isFiltered ? (
-          <Text style={styles.summaryNote}>
-            Totales del filtro activo · {searchedTx.length} de {tx.length}{' '}
-            movimientos
-          </Text>
-        ) : null}
-      </Card>
+      <SearchField
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Buscar por categoría o descripción"
+      />
 
       {buckets.length > 0 ? (
-        <Card style={styles.breakdown}>
-          <Text
+        <View style={styles.breakdown}>
+          <Pressable
             onPress={() => setBreakdownExpanded((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: breakdownExpanded }}
             style={styles.breakdownHeader}
           >
-            Por categoría · {buckets.length}{' '}
-            {breakdownExpanded ? '▾' : '▸'}
-          </Text>
-          {breakdownExpanded ? (
-            <View style={styles.breakdownList}>
-              {buckets.map((b) => {
-                const color =
-                  b.kind === 'ingreso'
-                    ? theme.colors.primary
-                    : theme.colors.danger;
+            <Icon name="chart-bar" size={18} color={theme.colors.primary} />
+            <Text style={[styles.breakdownTitle, styles.flex]}>
+              Por categoría · {buckets.length}
+            </Text>
+            <Icon
+              name={breakdownExpanded ? 'chevron-up' : 'chevron-down'}
+              size={22}
+              color={theme.colors.textMuted}
+            />
+          </Pressable>
+          {breakdownExpanded
+            ? buckets.map((b) => {
+                const color = b.kind === 'ingreso' ? theme.colors.primary : theme.colors.danger;
                 return (
                   <View key={b.key} style={styles.bucketRow}>
-                    <View style={styles.bucketHeader}>
-                      <Text style={styles.bucketCategory} numberOfLines={1}>
-                        {b.category}
-                      </Text>
-                      <Text style={[styles.bucketAmount, { color }]}>
-                        {b.kind === 'ingreso' ? '+' : '−'} {fmtEur(b.total)}
+                    <Icon
+                      name={b.kind === 'ingreso' ? 'trending-up' : 'trending-down'}
+                      size={18}
+                      color={color}
+                    />
+                    <View style={styles.flex}>
+                      <View style={styles.bucketHeader}>
+                        <Text style={styles.bucketCategory} numberOfLines={1}>
+                          {b.category}
+                        </Text>
+                        <Text style={[styles.bucketAmount, { color }]}>
+                          {b.kind === 'ingreso' ? '+' : '−'} {fmtEur(b.total)}
+                        </Text>
+                      </View>
+                      <View style={styles.barTrack}>
+                        <View
+                          style={[
+                            styles.barFill,
+                            { width: `${Math.max(2, b.share * 100)}%`, backgroundColor: color },
+                          ]}
+                        />
+                      </View>
+                      <Text style={styles.bucketMeta}>
+                        {Math.round(b.share * 100)}% del{' '}
+                        {b.kind === 'ingreso' ? 'mayor ingreso' : 'mayor gasto'} · {b.count} mov.
                       </Text>
                     </View>
-                    <View style={styles.barTrack}>
-                      <View
-                        style={[
-                          styles.barFill,
-                          {
-                            width: `${Math.max(2, b.share * 100)}%`,
-                            backgroundColor: color,
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.bucketMeta}>
-                      {Math.round(b.share * 100)}% del{' '}
-                      {b.kind === 'ingreso' ? 'mayor ingreso' : 'mayor gasto'}{' '}
-                      · {b.count} mov.
-                    </Text>
                   </View>
                 );
-              })}
-            </View>
-          ) : null}
-        </Card>
+              })
+            : null}
+        </View>
       ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Movimientos</Text>
-        <View style={styles.sectionActions}>
-          <Button
-            title="Nuevo"
-            variant="ghost"
-            onPress={() =>
-              navigation.navigate('CreateTransaccion', { campanaId })
-            }
-            disabled={deleting}
-          />
-          <View style={{ width: theme.spacing.xs }} />
-          <Button
-            title="Exportar"
-            variant="ghost"
-            onPress={handleExport}
-            loading={exporting}
-            disabled={sortedTx.length === 0 || deleting}
-          />
+        <View style={styles.flex}>
+          <SectionTitle icon="swap-vertical" title="Movimientos" />
         </View>
+        <PillButton
+          icon="plus"
+          label="Nuevo"
+          onPress={() => navigation.navigate('CreateTransaccion', { campanaId })}
+          disabled={deleting}
+        />
+        <PillButton
+          icon="file-delimited-outline"
+          label="CSV"
+          onPress={handleExport}
+          loading={exporting}
+          disabled={sortedTx.length === 0 || deleting}
+        />
       </View>
+
       {sortedTx.length > 0 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.sortRow}
+          contentContainerStyle={styles.chipRow}
         >
-          {SORT_PRESETS.map((s) => {
-            const selected = sort === s;
-            return (
-              <Text
-                key={s}
-                onPress={() => setSort(s)}
-                style={[styles.sortChip, selected && styles.sortChipSelected]}
-              >
-                {SORT_LABELS[s]}
-              </Text>
-            );
-          })}
+          {SORT_PRESETS.map((s) => (
+            <Chip
+              key={s}
+              icon={SORT_ICONS[s]}
+              label={SORT_LABELS[s]}
+              selected={sort === s}
+              onPress={() => setSort(s)}
+            />
+          ))}
         </ScrollView>
       ) : null}
+    </View>
+  );
+
+  return (
+    <Screen>
       <FlatList
         data={sortedTx}
         keyExtractor={(t) => t.id}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListHeaderComponent={listHeader}
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            {normalisedQuery.length > 0
-              ? `Sin coincidencias para "${query.trim()}".`
-              : isFiltered
-                ? 'Sin movimientos en el periodo seleccionado.'
-                : 'Sin movimientos. Confirma tickets de almazara para que aparezcan aquí como gastos.'}
-          </Text>
+          <View style={styles.empty}>
+            <IconCircle name="swap-vertical" size={64} />
+            <Text style={styles.emptyText}>
+              {normalisedQuery.length > 0
+                ? `Sin coincidencias para "${query.trim()}".`
+                : isFiltered
+                  ? 'Sin movimientos en el periodo seleccionado.'
+                  : 'Sin movimientos. Confirma tickets de almazara para que aparezcan aquí como gastos.'}
+            </Text>
+          </View>
+        }
+        ListFooterComponent={
+          campana ? (
+            <View style={styles.footer}>
+              <PillButton
+                icon="pencil-outline"
+                label="Editar campaña"
+                onPress={() => navigation.navigate('EditCampana', { campanaId: campana.id })}
+                disabled={deleting}
+                style={styles.flex}
+              />
+              <PillButton
+                icon="trash-can-outline"
+                label="Eliminar"
+                variant="danger"
+                onPress={confirmDelete}
+                loading={deleting}
+                style={styles.flex}
+              />
+            </View>
+          ) : null
         }
         renderItem={({ item }) => {
-          const sign = item.kind === 'ingreso' ? '+' : '−';
-          const color =
-            item.kind === 'ingreso' ? theme.colors.primary : theme.colors.danger;
+          const ingreso = item.kind === 'ingreso';
+          const color = ingreso ? theme.colors.primary : theme.colors.danger;
           return (
             <Pressable
               onPress={() =>
@@ -589,21 +575,24 @@ export function CampanaDetailScreen({
               }
               accessibilityRole="button"
               accessibilityLabel={`Editar movimiento ${item.category}`}
+              style={({ pressed }) => [styles.txCard, pressed && styles.pressed]}
             >
-              <Card>
-                <View style={styles.txRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.txCategory}>{item.category}</Text>
-                    <Text style={styles.txMeta}>
-                      {item.occurredAt}
-                      {item.description ? ` · ${item.description}` : ''}
-                    </Text>
-                  </View>
-                  <Text style={[styles.txAmount, { color }]}>
-                    {sign} {fmtEur(item.amountEur)}
-                  </Text>
-                </View>
-              </Card>
+              <IconCircle
+                name={ingreso ? 'trending-up' : 'trending-down'}
+                tone={ingreso ? 'primary' : 'danger'}
+              />
+              <View style={styles.flex}>
+                <Text style={styles.txCategory} numberOfLines={1}>
+                  {item.category}
+                </Text>
+                <Text style={styles.txMeta} numberOfLines={1}>
+                  {fmtDate(item.occurredAt)}
+                  {item.description ? ` · ${item.description}` : ''}
+                </Text>
+              </View>
+              <Text style={[styles.txAmount, { color }]}>
+                {ingreso ? '+' : '−'} {fmtEur(item.amountEur)}
+              </Text>
             </Pressable>
           );
         }}
@@ -612,212 +601,153 @@ export function CampanaDetailScreen({
   );
 }
 
+// ---------- Styles ----------
+
+const SORT_ICONS: Record<SortPreset, IconName> = {
+  date_desc: 'sort-calendar-descending',
+  date_asc: 'sort-calendar-ascending',
+  amount_desc: 'sort-numeric-descending',
+};
+
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  headerRow: {
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.75 },
+  listContent: { gap: theme.spacing.sm, paddingBottom: theme.spacing.xl },
+
+  header: { marginBottom: theme.spacing.md },
+  title: {
+    ...typography.display,
+    fontSize: 26,
+    color: theme.colors.text,
+  },
+  dateTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing.sm,
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginTop: theme.spacing.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: theme.radius.pill,
+    backgroundColor: 'rgba(62, 82, 25, 0.10)',
   },
-  dates: {
-    color: theme.colors.textMuted,
-    fontSize: 13,
-    flexShrink: 1,
+  dateTagText: {
+    ...typography.label,
+    fontSize: 12,
+    color: theme.colors.primary,
   },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
+
   filterLabel: {
     ...typography.label,
     color: theme.colors.textMuted,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: 12,
     marginBottom: theme.spacing.xs,
   },
-  filterRow: {
-    paddingBottom: theme.spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    color: theme.colors.text,
-    marginRight: theme.spacing.xs,
-    fontSize: 13,
-    overflow: 'hidden',
-  },
-  chipSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-    color: theme.colors.primaryText,
-  },
-  searchWrap: {
-    position: 'relative',
-    marginBottom: theme.spacing.md,
-  },
-  searchInput: {
-    height: 40,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: theme.spacing.md,
-    paddingRight: 36,
-    color: theme.colors.text,
-    fontSize: 14,
-  },
-  searchClear: {
-    position: 'absolute',
-    right: theme.spacing.sm,
-    top: 0,
-    bottom: 0,
-    width: 28,
+  chipRow: {
+    gap: theme.spacing.xs,
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingBottom: theme.spacing.md,
   },
-  searchClearText: {
-    color: theme.colors.textMuted,
-    fontSize: 22,
-    lineHeight: 22,
-  },
-  summary: { marginBottom: theme.spacing.md },
-  summaryRow: { flexDirection: 'row' },
-  summaryCol: { flex: 1 },
-  summaryLabel: {
-    ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    marginBottom: 2,
-  },
-  summaryValue: {
-    ...typography.headline,
-    fontSize: 16,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  summaryNote: {
-    color: theme.colors.textMuted,
-    fontSize: 11,
-    marginTop: theme.spacing.sm,
-    fontStyle: 'italic',
-  },
+
   breakdown: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
     marginBottom: theme.spacing.md,
   },
   breakdownHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  breakdownTitle: {
     ...typography.headline,
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
     color: theme.colors.text,
   },
-  breakdownList: {
-    marginTop: theme.spacing.sm,
-  },
   bucketRow: {
-    marginTop: theme.spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.md,
   },
   bucketHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: theme.spacing.sm,
   },
   bucketCategory: {
+    ...typography.bodyMedium,
     flex: 1,
     fontSize: 14,
     color: theme.colors.text,
-    fontWeight: '500',
-    marginRight: theme.spacing.sm,
   },
   bucketAmount: {
+    ...typography.headline,
     fontSize: 14,
-    fontWeight: '700',
   },
   barTrack: {
-    height: 10,
-    backgroundColor: theme.colors.border,
-    borderRadius: 5,
-    marginTop: theme.spacing.xs,
+    height: 6,
+    backgroundColor: theme.colors.surfaceLow,
+    borderRadius: theme.radius.pill,
+    marginTop: 6,
     overflow: 'hidden',
   },
   barFill: {
     height: '100%',
-    borderRadius: 5,
-    minWidth: 6,
+    borderRadius: theme.radius.pill,
   },
   bucketMeta: {
+    ...typography.body,
     color: theme.colors.textMuted,
     fontSize: 11,
-    marginTop: 2,
+    marginTop: 4,
   },
-  sortRow: {
-    paddingBottom: theme.spacing.sm,
-  },
-  sortChip: {
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    color: theme.colors.textMuted,
-    marginRight: theme.spacing.xs,
-    fontSize: 12,
-    overflow: 'hidden',
-  },
-  sortChipSelected: {
-    borderColor: theme.colors.primary,
-    color: theme.colors.primary,
-    fontWeight: '600',
-  },
+
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: theme.spacing.xs,
     marginBottom: theme.spacing.sm,
   },
-  sectionActions: {
+
+  txCard: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  sectionTitle: {
-    ...typography.headline,
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.sm,
-  },
-  separator: { height: theme.spacing.sm },
-  txRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
   },
   txCategory: {
     ...typography.headline,
     fontSize: 15,
-    fontWeight: '600',
     color: theme.colors.text,
   },
   txMeta: {
     ...typography.body,
     color: theme.colors.textMuted,
-    marginTop: theme.spacing.xs,
     fontSize: 12,
+    marginTop: 2,
   },
   txAmount: {
     ...typography.headline,
-    fontWeight: '700',
-    fontSize: 16,
-    marginLeft: theme.spacing.sm,
+    fontSize: 15,
   },
-  empty: {
+
+  empty: { alignItems: 'center', marginTop: theme.spacing.lg, gap: theme.spacing.md },
+  emptyText: {
+    ...typography.body,
     color: theme.colors.textMuted,
     textAlign: 'center',
-    marginTop: theme.spacing.xl,
+    fontSize: 14,
+  },
+  footer: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.lg,
   },
   error: {
     color: theme.colors.danger,

@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -8,13 +9,15 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Chip } from '@/components/Chip';
+import { IconCircle, IconName } from '@/components/IconCircle';
+import { MiniStat } from '@/components/MiniStat';
+import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
+import { SearchField } from '@/components/SearchField';
 import { StatusPill } from '@/components/StatusPill';
 import type { MainStackParamList } from '@/navigation/types';
 import { Ticket, ticketsService } from '@/services/tickets.service';
@@ -62,17 +65,6 @@ function fmtEur(n: number): string {
 function ticketTotal(t: Ticket): number | null {
   const fields = t.corrected ?? t.parsed;
   return fields?.totalEur ?? null;
-}
-
-function summaryLine(ticket: Ticket): string {
-  const fields = ticket.corrected ?? ticket.parsed ?? {};
-  const parts: string[] = [];
-  if (fields.almazara) parts.push(fields.almazara);
-  if (fields.fecha) parts.push(fmtDate(fields.fecha));
-  if (fields.totalEur !== null && fields.totalEur !== undefined) {
-    parts.push(`${fields.totalEur.toFixed(2)} €`);
-  }
-  return parts.length > 0 ? parts.join(' · ') : 'Sin datos todavía';
 }
 
 interface TicketsStats {
@@ -195,291 +187,284 @@ export function TicketsListScreen({ route, navigation }: Props): JSX.Element {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Text style={styles.title}>Tickets</Text>
-        <Button
-          title="Escanear"
-          onPress={() => navigation.navigate('TicketScan', { fincaId })}
-        />
-      </View>
-
-      {tickets.length > 0 ? (
-        <Card style={styles.statsCard}>
-          <View style={styles.statsRow}>
-            <StatCol label="Total" value={String(stats.total)} />
-            <StatCol
-              label="Por revisar"
-              value={String(stats.reviewCount)}
-              highlight={stats.reviewCount > 0}
-            />
-            <StatCol
-              label="Confirmados"
-              value={String(stats.confirmedCount)}
-            />
-          </View>
-          <View style={styles.statsRow}>
-            <View style={styles.totalCol}>
-              <Text style={styles.statLabel}>Total facturado (confirmados)</Text>
-              <Text style={styles.totalValue}>
-                {fmtEur(stats.confirmedTotalEur)}
-              </Text>
-              {sumIsPartial ? (
-                <Text style={styles.statsNote}>
-                  {stats.confirmedCount - stats.confirmedWithTotalCount} sin
-                  importe registrado — total parcial
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        </Card>
-      ) : null}
-
-      {tickets.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.bucketRow}
-        >
-          {BUCKET_PRESETS.map((b) => {
-            const selected = bucket === b;
-            // Show count next to each chip so the user picks knowingly —
-            // tapping "Por revisar (0)" only to land on an empty state is
-            // a small but real annoyance.
-            const count =
-              b === 'all'
-                ? stats.total
-                : b === 'review'
-                  ? stats.reviewCount
-                  : stats.confirmedCount;
-            return (
-              <Text
-                key={b}
-                onPress={() => setBucket(b)}
-                style={[styles.chip, selected && styles.chipSelected]}
-              >
-                {BUCKET_LABELS[b]} · {count}
-              </Text>
-            );
-          })}
-        </ScrollView>
-      ) : null}
-
-      {tickets.length > 0 ? (
-        <View style={styles.searchWrap}>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Buscar por almazara, fecha o notas"
-            placeholderTextColor={theme.colors.textMuted}
-            style={styles.searchInput}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {query.length > 0 ? (
-            <Pressable
-              onPress={() => setQuery('')}
-              style={styles.searchClear}
-              hitSlop={8}
-              accessibilityLabel="Limpiar búsqueda"
-            >
-              <Text style={styles.searchClearText}>×</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
       <FlatList
         data={visibleTickets}
         keyExtractor={(t) => t.id}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
-        ListEmptyComponent={
-          <Text style={styles.empty}>
-            {tickets.length === 0
-              ? 'Aún no hay tickets. Pulsa «Escanear» para capturar el primero.'
-              : normalisedQuery.length > 0
-                ? `Sin coincidencias para "${query.trim()}".`
-                : isFiltered
-                  ? 'Sin tickets en este filtro.'
-                  : 'Sin tickets.'}
-          </Text>
-        }
-        renderItem={({ item }) => (
-          <Card
-            onPress={() =>
-              navigation.navigate('TicketDetail', {
-                ticketId: item.id,
-                fincaId,
-              })
-            }
-          >
-            <View style={styles.row}>
-              <Text style={styles.itemTitle}>{summaryLine(item)}</Text>
-              <StatusPill status={item.status} />
+        // Element, not component: keeps the search input focused while typing.
+        ListHeaderComponent={
+          <View>
+            <View style={styles.header}>
+              <View style={styles.flex}>
+                <Text style={styles.title}>Tickets</Text>
+                <Text style={styles.subtitle}>De almazara, leídos con OCR</Text>
+              </View>
+              <PillButton
+                icon="camera-outline"
+                label="Escanear"
+                variant="primary"
+                onPress={() => navigation.navigate('TicketScan', { fincaId })}
+              />
             </View>
-            {item.transaccionId ? (
-              <Text style={styles.itemMeta}>Confirmado como transacción</Text>
+
+            {tickets.length > 0 ? (
+              <>
+                <View style={styles.statsRow}>
+                  <MiniStat icon="receipt-text-outline" label="Total" value={String(stats.total)} />
+                  <MiniStat
+                    icon="clipboard-alert-outline"
+                    label="Por revisar"
+                    value={String(stats.reviewCount)}
+                    alert={stats.reviewCount > 0}
+                  />
+                  <MiniStat
+                    icon="check-decagram-outline"
+                    label="Confirmados"
+                    value={String(stats.confirmedCount)}
+                  />
+                </View>
+
+                <View style={styles.totalCard}>
+                  <IconCircle name="cash-check" />
+                  <View style={styles.flex}>
+                    <Text style={styles.totalLabel}>Total facturado (confirmados)</Text>
+                    <Text style={styles.totalValue}>{fmtEur(stats.confirmedTotalEur)}</Text>
+                    {sumIsPartial ? (
+                      <Text style={styles.note}>
+                        {stats.confirmedCount - stats.confirmedWithTotalCount} sin importe
+                        registrado: total parcial
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chipRow}
+                >
+                  {BUCKET_PRESETS.map((b) => {
+                    // Count next to each chip so the user picks knowingly.
+                    const count =
+                      b === 'all'
+                        ? stats.total
+                        : b === 'review'
+                          ? stats.reviewCount
+                          : stats.confirmedCount;
+                    return (
+                      <Chip
+                        key={b}
+                        icon={BUCKET_ICON[b]}
+                        label={`${BUCKET_LABELS[b]} · ${count}`}
+                        selected={bucket === b}
+                        onPress={() => setBucket(b)}
+                      />
+                    );
+                  })}
+                </ScrollView>
+
+                <SearchField
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Buscar por almazara, fecha o notas"
+                />
+              </>
             ) : null}
-          </Card>
-        )}
+
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <IconCircle name="receipt-text-outline" size={64} />
+            <Text style={styles.emptyText}>
+              {tickets.length === 0
+                ? 'Aún no hay tickets. Pulsa «Escanear» para capturar el primero.'
+                : normalisedQuery.length > 0
+                  ? `Sin coincidencias para "${query.trim()}".`
+                  : isFiltered
+                    ? 'Sin tickets en este filtro.'
+                    : 'Sin tickets.'}
+            </Text>
+          </View>
+        }
+        renderItem={({ item }) => {
+          const fields = item.corrected ?? item.parsed;
+          const confirmed = item.transaccionId !== null;
+          const total = ticketTotal(item);
+          return (
+            <Pressable
+              onPress={() =>
+                navigation.navigate('TicketDetail', {
+                  ticketId: item.id,
+                  fincaId,
+                })
+              }
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+            >
+              <IconCircle
+                name={confirmed ? 'check-decagram-outline' : 'receipt-text-clock-outline'}
+                tone={confirmed ? 'primary' : 'warning'}
+                size={44}
+              />
+              <View style={styles.flex}>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.cardTitle} numberOfLines={1}>
+                    {fields?.almazara?.trim() || 'Almazara sin leer'}
+                  </Text>
+                  <StatusPill status={item.status} />
+                </View>
+                <Text style={styles.cardMeta} numberOfLines={1}>
+                  {fields?.fecha ? fmtDate(fields.fecha) : 'Fecha sin leer'}
+                </Text>
+                <View style={styles.amountRow}>
+                  {total !== null ? (
+                    <Text style={styles.amount}>{fmtEur(total)}</Text>
+                  ) : (
+                    <Text style={styles.cardMeta}>Importe sin leer</Text>
+                  )}
+                  {confirmed ? (
+                    <View style={styles.confirmedRow}>
+                      <Icon name="check-circle" size={14} color={theme.colors.primary} />
+                      <Text style={styles.confirmedText}>Transacción creada</Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+              <Icon name="chevron-right" size={22} color={theme.colors.textMuted} />
+            </Pressable>
+          );
+        }}
       />
     </Screen>
   );
 }
 
-function StatCol({
-  label,
-  value,
-  highlight,
-}: {
-  label: string;
-  value: string;
-  highlight?: boolean;
-}): JSX.Element {
-  return (
-    <View style={styles.statCol}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text
-        style={[
-          styles.statValue,
-          highlight ? { color: theme.colors.danger } : null,
-        ]}
-      >
-        {value}
-      </Text>
-    </View>
-  );
-}
+// ---------- Styles ----------
+
+const BUCKET_ICON: Record<StatusBucket, IconName> = {
+  all: 'receipt-text-outline',
+  review: 'clipboard-alert-outline',
+  confirmed: 'check-decagram-outline',
+};
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.75 },
+  listContent: { gap: theme.spacing.sm, paddingBottom: theme.spacing.xl },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
     marginBottom: theme.spacing.md,
   },
   title: {
     ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: 26,
     color: theme.colors.text,
   },
-  statsCard: {
-    marginBottom: theme.spacing.md,
+  subtitle: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    fontSize: 13,
+    marginTop: 2,
   },
+
   statsRow: {
     flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
   },
-  statCol: {
-    flex: 1,
-  },
-  totalCol: {
-    flex: 1,
-    marginTop: theme.spacing.sm,
-  },
-  statLabel: {
-    ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  statValue: {
-    ...typography.display,
-    fontSize: 18,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  totalValue: {
-    ...typography.headline,
-    fontSize: 16,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  statsNote: {
-    color: theme.colors.textMuted,
-    fontSize: 11,
-    marginTop: theme.spacing.xs,
-    fontStyle: 'italic',
-  },
-  bucketRow: {
-    paddingBottom: theme.spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    color: theme.colors.text,
-    marginRight: theme.spacing.xs,
-    fontSize: 13,
-    overflow: 'hidden',
-  },
-  chipSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-    color: theme.colors.primaryText,
-  },
-  searchWrap: {
-    position: 'relative',
-    marginBottom: theme.spacing.md,
-  },
-  searchInput: {
-    height: 40,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: theme.spacing.md,
-    paddingRight: 36,
-    color: theme.colors.text,
-    fontSize: 14,
-  },
-  searchClear: {
-    position: 'absolute',
-    right: theme.spacing.sm,
-    top: 0,
-    bottom: 0,
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchClearText: {
-    color: theme.colors.textMuted,
-    fontSize: 22,
-    lineHeight: 22,
-  },
-  row: {
+  totalCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.md,
   },
-  separator: { height: theme.spacing.sm },
-  itemTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
-    color: theme.colors.text,
-    marginRight: theme.spacing.sm,
-  },
-  itemMeta: {
+  totalLabel: {
+    ...typography.label,
     color: theme.colors.textMuted,
-    marginTop: theme.spacing.xs,
     fontSize: 12,
   },
-  empty: {
+  totalValue: {
+    ...typography.display,
+    color: theme.colors.text,
+    fontSize: 24,
+    marginTop: 2,
+  },
+  note: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  chipRow: {
+    gap: theme.spacing.xs,
+    alignItems: 'center',
+    paddingBottom: theme.spacing.md,
+  },
+
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  cardTitle: {
+    ...typography.headline,
+    flex: 1,
+    fontSize: 16,
+    color: theme.colors.text,
+  },
+  cardMeta: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  amountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+    marginTop: 4,
+  },
+  amount: {
+    ...typography.headline,
+    fontSize: 16,
+    color: theme.colors.text,
+  },
+  confirmedRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  confirmedText: {
+    ...typography.label,
+    fontSize: 12,
+    color: theme.colors.primary,
+  },
+
+  empty: { alignItems: 'center', marginTop: theme.spacing.lg, gap: theme.spacing.md },
+  emptyText: {
+    ...typography.body,
     color: theme.colors.textMuted,
     textAlign: 'center',
-    marginTop: theme.spacing.xl,
+    fontSize: 14,
   },
   error: {
     color: theme.colors.danger,

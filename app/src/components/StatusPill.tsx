@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { TicketStatus } from '@/services/tickets.service';
 import { theme } from '@/theme';
+import { typography } from '@/typography';
 
 const LABEL: Record<TicketStatus, string> = {
   pending: 'Pendiente',
@@ -12,8 +13,8 @@ const LABEL: Record<TicketStatus, string> = {
 };
 
 const COLOR: Record<TicketStatus, string> = {
-  pending: '#8A8F83',
-  processing: '#C08A2E',
+  pending: '#6B7066',
+  processing: '#8A5F12',
   done: theme.colors.primary,
   failed: theme.colors.danger,
   manual: '#5C6655',
@@ -23,10 +24,13 @@ interface StatusPillProps {
   status: TicketStatus;
 }
 
+/** Estado del ticket: texto del color del estado sobre un fondo suave del mismo tono. */
 export function StatusPill({ status }: StatusPillProps): JSX.Element {
+  const color = COLOR[status];
   return (
-    <View style={[styles.pill, { backgroundColor: COLOR[status] }]}>
-      <Text style={styles.text}>{LABEL[status]}</Text>
+    // `${hex}1F` = same colour at ~12% opacity (tonal pill, DESIGN.md No-Line).
+    <View style={[styles.pill, { backgroundColor: `${color}1F` }]}>
+      <Text style={[styles.text, { color }]}>{LABEL[status]}</Text>
     </View>
   );
 }
@@ -36,11 +40,10 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingHorizontal: 10,
     paddingVertical: 3,
-    borderRadius: 999,
+    borderRadius: theme.radius.pill,
   },
   text: {
-    color: '#fff',
+    ...typography.label,
     fontSize: 12,
-    fontWeight: '600',
   },
 });

@@ -1,8 +1,8 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -11,9 +11,11 @@ import {
   View,
 } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Chip } from '@/components/Chip';
+import { IconCircle } from '@/components/IconCircle';
+import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
+import { SectionTitle } from '@/components/SectionTitle';
 import { StatusPill } from '@/components/StatusPill';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
@@ -25,6 +27,7 @@ import {
 } from '@/services/tickets.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
+import { confirmDestructive } from '@/utils/confirm';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'TicketDetail'>;
 
@@ -239,19 +242,19 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
     }
   }
 
-  function confirmDelete(): void {
+  // confirmDestructive instead of a multi-button Alert.alert: on the web
+  // build Alert only shows a single OK, so "Eliminar" never fired there.
+  async function confirmDelete(): Promise<void> {
     if (!ticket || deleting || busy) return;
     const hasTx = ticket.transaccionId !== null;
-    Alert.alert(
-      'Eliminar ticket',
-      hasTx
+    const ok = await confirmDestructive({
+      title: 'Eliminar ticket',
+      message: hasTx
         ? 'Este ticket ya está confirmado como transacción. Al borrar el ticket se elimina la foto y el OCR, pero la transacción asociada se mantiene.'
         : '¿Seguro que quieres eliminar este ticket? Esta acción no se puede deshacer.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Eliminar', style: 'destructive', onPress: () => { void doDelete(); } },
-      ],
-    );
+      confirmLabel: 'Eliminar',
+    });
+    if (ok) void doDelete();
   }
 
   async function doDelete(): Promise<void> {
@@ -324,276 +327,310 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
 
   const conf = confidenceLabel(ticket.ocrConfidence);
 
+  /** "OCR: …" hint under a field, shown only when the OCR read something. */
+  function renderOcrHint(field: keyof FormState, suffix = ''): JSX.Element | null {
+    const v = parsedHint(field);
+    if (!v) return null;
+    return (
+      <View style={styles.ocrHint}>
+        <Icon name="text-recognition" size={12} color={theme.colors.textMuted} />
+        <Text style={styles.ocrHintText}>
+          OCR: {v}
+          {suffix}
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <Screen>
-      <ScrollView keyboardShouldPersistTaps="handled">
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
+      >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Ticket</Text>
+          <IconCircle name="receipt-text-outline" size={48} />
+          <View style={styles.flex}>
+            <Text style={styles.title}>Ticket</Text>
+            {ticket.status === 'done' || ticket.status === 'failed' ? (
+              <View style={styles.confidenceRow}>
+                <Icon
+                  name={conf.color === theme.colors.primary ? 'shield-check-outline' : 'shield-alert-outline'}
+                  size={14}
+                  color={conf.color}
+                />
+                <Text style={[styles.confidence, { color: conf.color }]}>{conf.text}</Text>
+              </View>
+            ) : null}
+          </View>
           <StatusPill status={ticket.status} />
         </View>
 
-        {/* Image */}
         <Image source={{ uri: ticket.imageUrl }} style={styles.preview} />
 
-        {/* OCR confidence */}
-        {ticket.status === 'done' || ticket.status === 'failed' ? (
-          <Text style={[styles.confidence, { color: conf.color }]}>{conf.text}</Text>
-        ) : null}
-
-        {/* Already confirmed banner */}
         {ticket.transaccionId ? (
-          <Card style={styles.banner}>
-            <Text style={styles.bannerText}>
-              Este ticket ya está confirmado y vinculado a una transacción.
+          <View style={styles.confirmedBanner}>
+            <Icon name="check-decagram-outline" size={22} color={theme.colors.primary} />
+            <Text style={[styles.confirmedText, styles.flex]}>
+              Ya confirmado y vinculado a una transacción.
             </Text>
-            <Button
-              title="Ver transacción"
-              variant="ghost"
+            <PillButton
+              icon="open-in-new"
+              label="Ver"
               onPress={() =>
                 navigation.navigate('EditTransaccion', {
                   transaccionId: ticket.transaccionId as string,
                 })
               }
-              style={styles.bannerAction}
             />
-          </Card>
-        ) : null}
-
-        {/* ── Identificación ─────────────────────────────── */}
-        <Text style={styles.sectionTitle}>Identificación</Text>
-        <TextField
-          label="Nº ticket"
-          value={form.numeroTicket}
-          onChangeText={(v) => setForm({ ...form, numeroTicket: v })}
-          autoCapitalize="characters"
-        />
-        {parsedHint('numeroTicket') ? (
-          <Text style={styles.ocrHint}>OCR: {parsedHint('numeroTicket')}</Text>
-        ) : null}
-        <TextField
-          label="Almazara"
-          value={form.almazara}
-          onChangeText={(v) => setForm({ ...form, almazara: v })}
-        />
-        {parsedHint('almazara') ? (
-          <Text style={styles.ocrHint}>OCR: {parsedHint('almazara')}</Text>
-        ) : null}
-        <TextField
-          label="Fecha (YYYY-MM-DD)"
-          value={form.fecha}
-          onChangeText={(v) => setForm({ ...form, fecha: v })}
-          autoCapitalize="none"
-        />
-        {parsedHint('fecha') ? (
-          <Text style={styles.ocrHint}>OCR: {parsedHint('fecha')}</Text>
-        ) : null}
-
-        {/* ── Producción ─────────────────────────────────── */}
-        <Text style={styles.sectionTitle}>Producción</Text>
-        <TextField
-          label="Kg aceituna"
-          value={form.kgAceituna}
-          onChangeText={(v) => setForm({ ...form, kgAceituna: v })}
-          keyboardType="decimal-pad"
-        />
-        {parsedHint('kgAceituna') ? (
-          <Text style={styles.ocrHint}>OCR: {parsedHint('kgAceituna')} kg</Text>
-        ) : null}
-        <TextField
-          label="Kg aceite"
-          value={form.kgAceite}
-          onChangeText={(v) => setForm({ ...form, kgAceite: v })}
-          keyboardType="decimal-pad"
-        />
-        {parsedHint('kgAceite') ? (
-          <Text style={styles.ocrHint}>OCR: {parsedHint('kgAceite')} kg</Text>
-        ) : null}
-        <TextField
-          label="Rendimiento (%)"
-          value={form.rendimientoPct}
-          onChangeText={(v) => setForm({ ...form, rendimientoPct: v })}
-          keyboardType="decimal-pad"
-        />
-        {computedRendimiento !== null ? (
-          <View style={styles.rendimientoHintWrap}>
-            {enteredRendimiento === null ? (
-              <Pressable
-                onPress={autofillRendimiento}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel="Usar rendimiento calculado"
-              >
-                <Text style={styles.rendimientoHintLink}>
-                  Calculado: {fmtPctEs(computedRendimiento)} % · pulsar para rellenar
-                </Text>
-              </Pressable>
-            ) : rendimientoMismatch ? (
-              <Text style={styles.rendimientoHintWarn}>
-                Calculado: {fmtPctEs(computedRendimiento)} % — no coincide con el introducido.
-              </Text>
-            ) : (
-              <Text style={styles.rendimientoHintText}>
-                Calculado: {fmtPctEs(computedRendimiento)} % (coincide).
-              </Text>
-            )}
           </View>
         ) : null}
-        <TextField
-          label="Calidad"
-          value={form.calidad}
-          onChangeText={(v) => setForm({ ...form, calidad: v })}
-        />
-        {parsedHint('calidad') ? (
-          <Text style={styles.ocrHint}>OCR: {parsedHint('calidad')}</Text>
-        ) : null}
-        <TextField
-          label="Variedad"
-          value={form.variedad}
-          onChangeText={(v) => setForm({ ...form, variedad: v })}
-        />
-        {parsedHint('variedad') ? (
-          <Text style={styles.ocrHint}>OCR: {parsedHint('variedad')}</Text>
-        ) : null}
 
-        {/* Lavada boolean */}
-        <Text style={styles.fieldLabel}>Lavada</Text>
-        <View style={styles.chips}>
-          {([true, false, null] as Array<boolean | null>).map((v) => {
-            const label = v === null ? 'Sin datos' : v ? 'Sí' : 'No';
-            const selected = form.lavada === v;
-            return (
-              <Text
-                key={label}
-                onPress={() => setForm({ ...form, lavada: v })}
-                style={[styles.chip, selected && styles.chipSelected]}
-              >
-                {label}
-              </Text>
-            );
-          })}
+        {/* ── Identificación ── */}
+        <View style={styles.section}>
+          <SectionTitle icon="barcode" title="Identificación" />
+          <View style={styles.panel}>
+            <TextField
+              label="Nº ticket"
+              value={form.numeroTicket}
+              onChangeText={(v) => setForm({ ...form, numeroTicket: v })}
+              autoCapitalize="characters"
+            />
+            {renderOcrHint('numeroTicket')}
+            <TextField
+              label="Almazara"
+              value={form.almazara}
+              onChangeText={(v) => setForm({ ...form, almazara: v })}
+            />
+            {renderOcrHint('almazara')}
+            <TextField
+              label="Fecha (AAAA-MM-DD)"
+              value={form.fecha}
+              onChangeText={(v) => setForm({ ...form, fecha: v })}
+              autoCapitalize="none"
+            />
+            {renderOcrHint('fecha')}
+          </View>
         </View>
-        {ticket.parsed?.lavada !== undefined && ticket.parsed.lavada !== null ? (
-          <Text style={styles.ocrHint}>OCR: {ticket.parsed.lavada ? 'Sí' : 'No'}</Text>
-        ) : null}
 
-        {/* ── Económico ──────────────────────────────────── */}
-        <Text style={styles.sectionTitle}>Económico</Text>
-        <TextField
-          label="Total (€)"
-          value={form.totalEur}
-          onChangeText={(v) => setForm({ ...form, totalEur: v })}
-          keyboardType="decimal-pad"
-        />
-        {parsedHint('totalEur') ? (
-          <Text style={styles.ocrHint}>OCR: {parsedHint('totalEur')} €</Text>
-        ) : null}
-        <TextField
-          label="Precio/kg (€)"
-          value={form.precioUnitarioEur}
-          onChangeText={(v) => setForm({ ...form, precioUnitarioEur: v })}
-          keyboardType="decimal-pad"
-        />
-        {parsedHint('precioUnitarioEur') ? (
-          <Text style={styles.ocrHint}>OCR: {parsedHint('precioUnitarioEur')} €/kg</Text>
-        ) : null}
+        {/* ── Producción ── */}
+        <View style={styles.section}>
+          <SectionTitle icon="scale-balance" title="Producción" />
+          <View style={styles.panel}>
+            <TextField
+              label="Kg aceituna"
+              value={form.kgAceituna}
+              onChangeText={(v) => setForm({ ...form, kgAceituna: v })}
+              keyboardType="decimal-pad"
+            />
+            {renderOcrHint('kgAceituna', ' kg')}
+            <TextField
+              label="Kg aceite"
+              value={form.kgAceite}
+              onChangeText={(v) => setForm({ ...form, kgAceite: v })}
+              keyboardType="decimal-pad"
+            />
+            {renderOcrHint('kgAceite', ' kg')}
+            <TextField
+              label="Rendimiento (%)"
+              value={form.rendimientoPct}
+              onChangeText={(v) => setForm({ ...form, rendimientoPct: v })}
+              keyboardType="decimal-pad"
+            />
+            {computedRendimiento !== null ? (
+              <View style={styles.rendimientoHint}>
+                {enteredRendimiento === null ? (
+                  <Pressable
+                    onPress={autofillRendimiento}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel="Usar rendimiento calculado"
+                    style={styles.rendimientoRow}
+                  >
+                    <Icon name="calculator-variant-outline" size={14} color={theme.colors.primary} />
+                    <Text style={styles.rendimientoLink}>
+                      Calculado: {fmtPctEs(computedRendimiento)} % · pulsa para rellenar
+                    </Text>
+                  </Pressable>
+                ) : rendimientoMismatch ? (
+                  <View style={styles.rendimientoRow}>
+                    <Icon name="alert-outline" size={14} color={theme.colors.danger} />
+                    <Text style={styles.rendimientoWarn}>
+                      Calculado: {fmtPctEs(computedRendimiento)} %, no coincide con el introducido.
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={styles.rendimientoRow}>
+                    <Icon name="check" size={14} color={theme.colors.primary} />
+                    <Text style={styles.rendimientoOk}>
+                      Calculado: {fmtPctEs(computedRendimiento)} % (coincide).
+                    </Text>
+                  </View>
+                )}
+              </View>
+            ) : null}
+            <TextField
+              label="Calidad"
+              value={form.calidad}
+              onChangeText={(v) => setForm({ ...form, calidad: v })}
+            />
+            {renderOcrHint('calidad')}
+            <TextField
+              label="Variedad"
+              value={form.variedad}
+              onChangeText={(v) => setForm({ ...form, variedad: v })}
+            />
+            {renderOcrHint('variedad')}
 
-        {/* ── Horarios ───────────────────────────────────── */}
-        <Text style={styles.sectionTitle}>Horarios</Text>
-        <TextField
-          label="Hora entrada"
-          value={form.horaInicio}
-          onChangeText={(v) => setForm({ ...form, horaInicio: v })}
-          autoCapitalize="none"
-        />
-        <TextField
-          label="Hora salida"
-          value={form.horaFinal}
-          onChangeText={(v) => setForm({ ...form, horaFinal: v })}
-          autoCapitalize="none"
-        />
-        <TextField
-          label="Duración"
-          value={form.duracion}
-          onChangeText={(v) => setForm({ ...form, duracion: v })}
-          autoCapitalize="none"
-        />
+            <Text style={styles.fieldLabel}>Lavada</Text>
+            <View style={styles.chips}>
+              {([true, false, null] as Array<boolean | null>).map((v) => {
+                const label = v === null ? 'Sin datos' : v ? 'Sí' : 'No';
+                return (
+                  <Chip
+                    key={label}
+                    label={label}
+                    selected={form.lavada === v}
+                    onPress={() => setForm({ ...form, lavada: v })}
+                    onCard
+                  />
+                );
+              })}
+            </View>
+            {ticket.parsed?.lavada !== undefined && ticket.parsed.lavada !== null ? (
+              <View style={styles.ocrHint}>
+                <Icon name="text-recognition" size={12} color={theme.colors.textMuted} />
+                <Text style={styles.ocrHintText}>OCR: {ticket.parsed.lavada ? 'Sí' : 'No'}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
 
-        {/* ── Notas ──────────────────────────────────────── */}
-        <Text style={styles.sectionTitle}>Notas</Text>
-        <TextField
-          label="Notas (opcionales)"
-          value={notes}
-          onChangeText={setNotes}
-          multiline
-        />
+        {/* ── Económico ── */}
+        <View style={styles.section}>
+          <SectionTitle icon="cash-multiple" title="Económico" />
+          <View style={styles.panel}>
+            <TextField
+              label="Total (€)"
+              value={form.totalEur}
+              onChangeText={(v) => setForm({ ...form, totalEur: v })}
+              keyboardType="decimal-pad"
+            />
+            {renderOcrHint('totalEur', ' €')}
+            <TextField
+              label="Precio/kg (€)"
+              value={form.precioUnitarioEur}
+              onChangeText={(v) => setForm({ ...form, precioUnitarioEur: v })}
+              keyboardType="decimal-pad"
+            />
+            {renderOcrHint('precioUnitarioEur', ' €/kg')}
+          </View>
+        </View>
 
-        {/* Actions */}
+        {/* ── Horarios ── */}
+        <View style={styles.section}>
+          <SectionTitle icon="clock-outline" title="Horarios" />
+          <View style={styles.panel}>
+            <TextField
+              label="Hora entrada"
+              value={form.horaInicio}
+              onChangeText={(v) => setForm({ ...form, horaInicio: v })}
+              autoCapitalize="none"
+            />
+            <TextField
+              label="Hora salida"
+              value={form.horaFinal}
+              onChangeText={(v) => setForm({ ...form, horaFinal: v })}
+              autoCapitalize="none"
+            />
+            <TextField
+              label="Duración"
+              value={form.duracion}
+              onChangeText={(v) => setForm({ ...form, duracion: v })}
+              autoCapitalize="none"
+            />
+          </View>
+        </View>
+
+        {/* ── Notas ── */}
+        <View style={styles.section}>
+          <SectionTitle icon="text-box-outline" title="Notas" />
+          <View style={styles.panel}>
+            <TextField
+              label="Notas (opcionales)"
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+            />
+          </View>
+        </View>
+
         <View style={styles.actionsRow}>
-          <Button
-            title="Guardar"
-            variant="ghost"
+          <PillButton
+            icon="content-save-outline"
+            label="Guardar"
             onPress={saveCorrections}
             disabled={busy}
             style={styles.flex}
           />
-          <View style={{ width: theme.spacing.sm }} />
-          <Button
-            title="Reescanear"
-            variant="ghost"
+          <PillButton
+            icon="refresh"
+            label="Reescanear"
             onPress={rescan}
             disabled={busy}
             style={styles.flex}
           />
         </View>
 
-        {/* ── Campaña ────────────────────────────────────── */}
-        <Text style={styles.sectionTitle}>Campaña</Text>
-        {campanas.length === 0 ? (
-          <Text style={styles.empty}>
-            No hay campañas en esta finca. Crea una para poder confirmar el ticket.
-          </Text>
-        ) : (
-          <View style={styles.chips}>
-            {campanas.map((c) => {
-              const selected = c.id === selectedCampanaId;
-              return (
-                <Text
+        {/* ── Campaña ── */}
+        <View style={styles.section}>
+          <SectionTitle icon="calendar-range" title="Campaña" />
+          {campanas.length === 0 ? (
+            <Text style={styles.empty}>
+              No hay campañas en esta finca. Crea una para poder confirmar el ticket.
+            </Text>
+          ) : (
+            <View style={styles.chips}>
+              {campanas.map((c) => (
+                <Chip
                   key={c.id}
+                  label={c.name}
+                  selected={c.id === selectedCampanaId}
                   onPress={() => setSelectedCampanaId(c.id)}
-                  style={[styles.chip, selected && styles.chipSelected]}
-                >
-                  {c.name}
-                </Text>
-              );
-            })}
-          </View>
-        )}
+                />
+              ))}
+            </View>
+          )}
+        </View>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Button
-          title={ticket.transaccionId ? 'Ya confirmado' : 'Confirmar como gasto'}
+        <PillButton
+          icon={ticket.transaccionId ? 'check-decagram-outline' : 'check-bold'}
+          label={ticket.transaccionId ? 'Ya confirmado' : 'Confirmar como gasto'}
+          variant="primary"
           onPress={confirm}
           loading={busy}
           disabled={!canConfirm || busy}
           style={styles.confirm}
         />
 
-        {/* Raw OCR text */}
         {ticket.ocrRawText ? (
-          <>
-            <Text style={styles.sectionTitle}>Texto OCR bruto</Text>
-            <Card>
+          <View style={styles.section}>
+            <SectionTitle icon="text-recognition" title="Texto OCR bruto" />
+            <View style={styles.panel}>
               <Text style={styles.rawText}>{ticket.ocrRawText}</Text>
-            </Card>
-          </>
+            </View>
+          </View>
         ) : null}
 
-        <Button
-          title="Eliminar ticket"
-          variant="ghost"
-          onPress={confirmDelete}
+        <PillButton
+          icon="trash-can-outline"
+          label="Eliminar ticket"
+          variant="danger"
+          onPress={() => void confirmDelete()}
           loading={deleting}
           disabled={busy}
           style={styles.delete}
@@ -605,113 +642,117 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1, minWidth: 0 },
+  scroll: { paddingBottom: theme.spacing.xl },
+  section: { marginTop: theme.spacing.lg },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing.sm,
+    gap: theme.spacing.md,
+    marginBottom: theme.spacing.md,
   },
   title: {
     ...typography.display,
     fontSize: 24,
-    fontWeight: '700',
     color: theme.colors.text,
+  },
+  confidenceRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  confidence: {
+    ...typography.label,
+    fontSize: 12,
   },
   preview: {
     width: '100%',
     height: 220,
     borderRadius: theme.radius.md,
     backgroundColor: theme.colors.surface,
-    marginBottom: theme.spacing.sm,
     resizeMode: 'cover',
   },
-  confidence: {
-    ...typography.label,
-    fontSize: 12,
-    marginBottom: theme.spacing.md,
-  },
-  banner: { marginBottom: theme.spacing.md },
-  bannerText: { color: theme.colors.text },
-  bannerAction: { marginTop: theme.spacing.sm, alignSelf: 'flex-start' },
-  sectionTitle: {
-    ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    fontWeight: '700',
+  confirmedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: 'rgba(62, 82, 25, 0.10)',
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
     marginTop: theme.spacing.md,
-    marginBottom: theme.spacing.xs,
+  },
+  confirmedText: {
+    ...typography.bodyMedium,
+    color: theme.colors.primary,
+    fontSize: 13,
+  },
+
+  panel: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    paddingBottom: theme.spacing.xs,
   },
   fieldLabel: {
     ...typography.label,
     color: theme.colors.textMuted,
     fontSize: 12,
-    marginTop: theme.spacing.sm,
+    marginTop: theme.spacing.xs,
     marginBottom: theme.spacing.xs,
   },
   ocrHint: {
-    ...typography.label,
-    fontSize: 11,
-    color: theme.colors.textMuted,
-    marginTop: -theme.spacing.sm,
-    marginBottom: theme.spacing.xs,
-    paddingHorizontal: 2,
-  },
-  rendimientoHintWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     marginTop: -theme.spacing.sm,
     marginBottom: theme.spacing.sm,
     paddingHorizontal: 2,
   },
-  rendimientoHintText: {
+  ocrHintText: {
     ...typography.label,
+    fontSize: 11,
+    color: theme.colors.textMuted,
+  },
+  rendimientoHint: {
+    marginTop: -theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
+    paddingHorizontal: 2,
+  },
+  rendimientoRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  rendimientoOk: {
+    ...typography.label,
+    flexShrink: 1,
     color: theme.colors.textMuted,
     fontSize: 12,
   },
-  rendimientoHintLink: {
+  rendimientoLink: {
     ...typography.label,
+    flexShrink: 1,
     color: theme.colors.primary,
     fontSize: 12,
-    fontWeight: '600',
   },
-  rendimientoHintWarn: {
+  rendimientoWarn: {
     ...typography.label,
+    flexShrink: 1,
     color: theme.colors.danger,
     fontSize: 12,
-    fontWeight: '600',
   },
-  actionsRow: { flexDirection: 'row', marginTop: theme.spacing.sm },
-  flex: { flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: theme.spacing.xs },
-  chip: {
-    ...typography.label,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    color: theme.colors.text,
-    marginRight: theme.spacing.xs,
-    marginBottom: theme.spacing.xs,
-    overflow: 'hidden',
-    fontSize: 13,
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs,
+    marginBottom: theme.spacing.sm,
   },
-  chipSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-    color: theme.colors.primaryText,
+
+  actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.lg },
+  confirm: { marginTop: theme.spacing.lg, paddingVertical: 14 },
+  empty: {
+    ...typography.body,
+    color: theme.colors.textMuted,
   },
-  confirm: { marginTop: theme.spacing.md },
-  empty: { color: theme.colors.textMuted },
   error: { color: theme.colors.danger, marginTop: theme.spacing.sm },
   rawText: {
     fontFamily: 'Courier',
     fontSize: 12,
     color: theme.colors.text,
+    paddingBottom: theme.spacing.sm,
   },
-  delete: {
-    marginTop: theme.spacing.lg,
-    borderColor: theme.colors.danger,
-  },
+  delete: { marginTop: theme.spacing.lg },
 });

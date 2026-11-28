@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -11,11 +12,14 @@ import {
   View,
 } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { ACTIVIDAD_ICONS } from '@/components/actividadIcons';
+import { IconCircle, IconName } from '@/components/IconCircle';
+import { MiniStat } from '@/components/MiniStat';
 import { ParcelaMap } from '@/components/ParcelaMap';
+import { PillButton } from '@/components/PillButton';
 import { PlazoSeguridadBanner } from '@/components/PlazoSeguridadBanner';
 import { Screen } from '@/components/Screen';
+import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
 import {
   ACTIVIDAD_TYPE_LABELS,
@@ -34,6 +38,7 @@ import type { SigpacReference } from '@/services/sigpac.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 import { confirmDestructive } from '@/utils/confirm';
+import { fmtDate } from '@/utils/date';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'ParcelaDetail'>;
 
@@ -300,40 +305,46 @@ export function ParcelaDetailScreen({
 
   return (
     <Screen>
-      <ScrollView>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <Text style={styles.title}>{parcela.name}</Text>
+        <View style={styles.tagsRow}>
+          <Tag icon="identifier" text={formatSigpacRef(parcela.sigpacRef)} />
+          <Tag
+            icon="ruler-square"
+            text={parcela.areaHa !== null ? fmtHa(parcela.areaHa) : 'Superficie desconocida'}
+          />
+        </View>
 
-        {/* Map sits at the top — for a grower the visual answer to "which
-            plot is this?" beats every label below. ParcelaMap renders its
-            own empty state when geometry is null, so we don't need a
-            conditional wrapper here. */}
-        <ParcelaMap
-          shapes={
-            parcela.geometry
-              ? [{ geometry: parcela.geometry, label: parcela.name }]
-              : null
-          }
-        />
+        {/* Map first: for a grower the visual answer to "which plot is
+            this?" beats every label. ParcelaMap renders its own empty state. */}
+        <View style={styles.map}>
+          <ParcelaMap
+            shapes={
+              parcela.geometry
+                ? [{ geometry: parcela.geometry, label: parcela.name }]
+                : null
+            }
+          />
+        </View>
 
         {centroid ? (
-          <Pressable
-            onPress={() => void openInMaps(centroid.lat, centroid.lng, parcela.name)}
-            style={({ pressed }) => [
-              styles.mapsLink,
-              pressed ? styles.mapsLinkPressed : null,
-            ]}
-            accessibilityRole="button"
-          >
-            <Text style={styles.mapsLinkText}>
-              Abrir en Maps · cómo llegar
-            </Text>
-          </Pressable>
+          <View style={styles.mapActions}>
+            <PillButton
+              icon="directions"
+              label="Cómo llegar"
+              onPress={() => void openInMaps(centroid.lat, centroid.lng, parcela.name)}
+            />
+            <View style={styles.coords}>
+              <Icon name="crosshairs-gps" size={14} color={theme.colors.textMuted} />
+              <Text style={styles.coordsText}>
+                {centroid.lat.toFixed(5)}, {centroid.lng.toFixed(5)}
+              </Text>
+            </View>
+          </View>
         ) : null}
 
-        {/* Plazo de seguridad — sits above the metadata card so a grower
-            opening the parcela mid-PHI sees the warning before any other
-            info. Tap drops them into the offending tratamiento detail to
-            verify the plazo and product. */}
+        {/* Plazo de seguridad above everything else so a grower opening the
+            parcela mid-PHI sees the warning first. Tap opens the tratamiento. */}
         <PlazoSeguridadBanner
           status={activePlazo}
           onPress={(s) =>
@@ -344,34 +355,13 @@ export function ParcelaDetailScreen({
           }
         />
 
-        <Card style={styles.card}>
-          <View style={styles.row}>
-            <Text style={styles.label}>Referencia SIGPAC</Text>
-            <Text style={styles.value}>{formatSigpacRef(parcela.sigpacRef)}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>Superficie</Text>
-            <Text style={styles.value}>
-              {parcela.areaHa !== null
-                ? `${parcela.areaHa.toFixed(2)} ha`
-                : '—'}
-            </Text>
-          </View>
-          {centroid ? (
-            <View style={styles.row}>
-              <Text style={styles.label}>Centroide</Text>
-              <Text style={styles.value}>
-                {centroid.lat.toFixed(5)}, {centroid.lng.toFixed(5)}
-              </Text>
-            </View>
-          ) : null}
-        </Card>
-
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Actividades</Text>
-          <Button
-            title="Nueva"
-            variant="ghost"
+          <View style={styles.flex}>
+            <SectionTitle icon="notebook-outline" title="Actividades" />
+          </View>
+          <PillButton
+            icon="plus"
+            label="Nueva"
             onPress={() =>
               navigation.navigate('CreateActividad', {
                 fincaId,
@@ -383,87 +373,55 @@ export function ParcelaDetailScreen({
         </View>
 
         {actividadesLoading ? (
-          <Card style={styles.card}>
+          <View style={styles.panel}>
             <ActivityIndicator color={theme.colors.primary} />
-          </Card>
+          </View>
         ) : actividadesError ? (
-          <Card style={styles.card}>
+          <View style={styles.panel}>
             <Text style={styles.error}>{actividadesError}</Text>
-          </Card>
+          </View>
         ) : actividades.length === 0 ? (
-          <Card style={styles.card}>
-            <Text style={styles.muted}>
-              Sin actividades registradas en esta parcela. Pulsa "Nueva" para
+          <View style={[styles.panel, styles.emptyPanel]}>
+            <IconCircle name="notebook-outline" />
+            <Text style={[styles.muted, styles.flex]}>
+              Sin actividades registradas en esta parcela. Pulsa «Nueva» para
               registrar la primera (poda, tratamiento, abonado…).
             </Text>
-          </Card>
+          </View>
         ) : (
           <>
-            <Card style={styles.card}>
-              <View style={styles.statsRow}>
-                <View style={styles.statCol}>
-                  <Text style={styles.label}>Total</Text>
-                  <Text style={styles.value}>{actividades.length}</Text>
-                </View>
-                <View style={styles.statCol}>
-                  <Text style={styles.label}>Última</Text>
-                  <Text style={styles.value}>
-                    {lastActividad
-                      ? formatRelativeDate(lastActividad.performedAt)
-                      : '—'}
-                  </Text>
-                </View>
-              </View>
-              {lastActividad ? (
-                <Text style={styles.lastTypeNote}>
-                  {ACTIVIDAD_TYPE_LABELS[lastActividad.type]} ·{' '}
-                  {lastActividad.performedAt}
-                </Text>
-              ) : null}
-            </Card>
+            <View style={styles.statsRow}>
+              <MiniStat icon="counter" label="Total" value={String(actividades.length)} />
+              <MiniStat
+                icon="calendar-check-outline"
+                label={lastActividad ? ACTIVIDAD_TYPE_LABELS[lastActividad.type] : 'Última'}
+                value={lastActividad ? formatRelativeDate(lastActividad.performedAt) : null}
+                compact
+              />
+            </View>
 
-            {/* Costes por hectárea — only shown when at least one row in
-                the 12m window has a cost. Without that, the card would
-                say "0 €/ha" which reads as a misleading insight rather
-                than a missing-data state. */}
+            {/* Costes por hectárea — only when at least one row in the 12m
+                window has a cost; otherwise "0 €/ha" would read as a
+                misleading insight rather than missing data. */}
             {metrics12m.activityCountWithCost > 0 ? (
-              <Card style={styles.card}>
-                <Text style={styles.label}>Costes · últimos 12 meses</Text>
-                <View style={styles.metricsHeadlineRow}>
-                  <Text style={styles.metricsHeadline}>
-                    {metrics12m.costEurPerHa !== null
-                      ? `${metrics12m.costEurPerHa.toLocaleString('es-ES', {
-                          minimumFractionDigits: 0,
-                          maximumFractionDigits: 0,
-                        })} €/ha`
-                      : `${metrics12m.totalCostEur.toLocaleString('es-ES', {
-                          minimumFractionDigits: 0,
-                          maximumFractionDigits: 0,
-                        })} €`}
-                  </Text>
-                  <Text style={styles.metricsHeadlineSub}>
-                    {metrics12m.costEurPerHa !== null
-                      ? `${metrics12m.totalCostEur.toLocaleString('es-ES', {
-                          minimumFractionDigits: 0,
-                          maximumFractionDigits: 0,
-                        })} € totales`
-                      : 'Sin superficie definida'}
-                  </Text>
+              <View style={styles.panel}>
+                <View style={styles.panelHeader}>
+                  <IconCircle name="cash-multiple" />
+                  <View style={styles.flex}>
+                    <Text style={styles.panelLabel}>Costes · últimos 12 meses</Text>
+                    <Text style={styles.metricsHeadline}>
+                      {metrics12m.costEurPerHa !== null
+                        ? `${fmtInt(metrics12m.costEurPerHa)} €/ha`
+                        : `${fmtInt(metrics12m.totalCostEur)} €`}
+                    </Text>
+                    <Text style={styles.muted}>
+                      {metrics12m.costEurPerHa !== null
+                        ? `${fmtInt(metrics12m.totalCostEur)} € totales`
+                        : 'Sin superficie definida'}
+                    </Text>
+                  </View>
                 </View>
-                <Text style={styles.metricsNote}>
-                  {metrics12m.activityCountWithCost} de{' '}
-                  {metrics12m.activityCount} actividades con coste registrado
-                  {metrics12m.fitosanitarioCostEur > 0
-                    ? ` · tratamientos: ${metrics12m.fitosanitarioCostEur.toLocaleString(
-                        'es-ES',
-                        { minimumFractionDigits: 0, maximumFractionDigits: 0 },
-                      )} €`
-                    : ''}
-                </Text>
 
-                {/* Top-3 desglose by type — keeps the card glanceable.
-                    Each row shows total €, share %, and €/ha when area
-                    is known. */}
                 {metrics12m.byType.slice(0, 3).map((b) => {
                   const eurPerHaByType =
                     parcela.areaHa && parcela.areaHa > 0
@@ -471,49 +429,59 @@ export function ParcelaDetailScreen({
                       : null;
                   return (
                     <View key={b.type} style={styles.metricsRow}>
-                      <Text style={styles.metricsRowLabel} numberOfLines={1}>
-                        {b.label}
-                      </Text>
-                      <Text style={styles.metricsRowValue}>
-                        {b.totalCostEur.toLocaleString('es-ES', {
-                          minimumFractionDigits: 0,
-                          maximumFractionDigits: 0,
-                        })}{' '}
-                        € · {Math.round(b.share * 100)}%
-                        {eurPerHaByType !== null
-                          ? ` · ${eurPerHaByType.toLocaleString('es-ES', {
-                              minimumFractionDigits: 0,
-                              maximumFractionDigits: 0,
-                            })} €/ha`
-                          : ''}
-                      </Text>
+                      <Icon name={ACTIVIDAD_ICONS[b.type]} size={18} color={theme.colors.primary} />
+                      <View style={styles.flex}>
+                        <View style={styles.metricsRowHeader}>
+                          <Text style={styles.metricsRowLabel} numberOfLines={1}>
+                            {b.label}
+                          </Text>
+                          <Text style={styles.metricsRowValue}>
+                            {fmtInt(b.totalCostEur)} €
+                            {eurPerHaByType !== null ? ` · ${fmtInt(eurPerHaByType)} €/ha` : ''}
+                          </Text>
+                        </View>
+                        <View style={styles.barTrack}>
+                          <View
+                            style={[styles.barFill, { width: `${Math.max(2, b.share * 100)}%` }]}
+                          />
+                        </View>
+                      </View>
                     </View>
                   );
                 })}
 
+                <Text style={styles.note}>
+                  {metrics12m.activityCountWithCost} de {metrics12m.activityCount} actividades
+                  con coste registrado
+                  {metrics12m.fitosanitarioCostEur > 0
+                    ? ` · tratamientos: ${fmtInt(metrics12m.fitosanitarioCostEur)} €`
+                    : ''}
+                </Text>
                 {parcela.areaHa === null ? (
-                  <Text style={styles.metricsHint}>
-                    Define la superficie de la parcela para ver el coste por
-                    hectárea.
+                  <Text style={styles.note}>
+                    Define la superficie de la parcela para ver el coste por hectárea.
                   </Text>
                 ) : null}
-              </Card>
+              </View>
             ) : null}
 
             {typeBuckets.length > 0 ? (
-              <Card style={styles.card}>
-                <Text style={styles.label}>Últimos 12 meses · por tipo</Text>
+              <View style={styles.panel}>
+                <Text style={styles.panelLabel}>Últimos 12 meses · por tipo</Text>
                 <View style={styles.typeChipsRow}>
                   {typeBuckets.map((b) => (
-                    <Text key={b.type} style={styles.typeChip}>
-                      {ACTIVIDAD_TYPE_LABELS[b.type]} · {b.count}
-                    </Text>
+                    <View key={b.type} style={styles.typeChip}>
+                      <Icon name={ACTIVIDAD_ICONS[b.type]} size={14} color={theme.colors.primary} />
+                      <Text style={styles.typeChipText}>
+                        {ACTIVIDAD_TYPE_LABELS[b.type]} · {b.count}
+                      </Text>
+                    </View>
                   ))}
                 </View>
-              </Card>
+              </View>
             ) : null}
 
-            {recentActividades.map((a, idx) => {
+            {recentActividades.map((a) => {
               const cost = fmtEur(a.costEur);
               return (
                 <Pressable
@@ -525,41 +493,42 @@ export function ParcelaDetailScreen({
                     })
                   }
                   accessibilityRole="button"
-                  accessibilityLabel={`Ver actividad ${ACTIVIDAD_TYPE_LABELS[a.type]} del ${a.performedAt}`}
-                  style={idx > 0 ? styles.actCardSpacer : undefined}
+                  accessibilityLabel={`Ver actividad ${ACTIVIDAD_TYPE_LABELS[a.type]} del ${fmtDate(a.performedAt)}`}
+                  style={({ pressed }) => [styles.actCard, pressed && styles.pressed]}
                 >
-                  <Card>
-                    <View style={styles.actRow}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.actType}>
-                          {ACTIVIDAD_TYPE_LABELS[a.type]}
-                        </Text>
-                        <Text style={styles.actMeta}>
-                          {a.performedAt} · {formatRelativeDate(a.performedAt)}
-                          {a.photos.length > 0
-                            ? ` · ${a.photos.length} foto${a.photos.length === 1 ? '' : 's'}`
-                            : ''}
-                        </Text>
-                        {a.description ? (
-                          <Text style={styles.actDesc} numberOfLines={2}>
-                            {a.description}
-                          </Text>
-                        ) : null}
-                      </View>
-                      {cost ? (
-                        <Text style={styles.actCost}>{cost}</Text>
+                  <IconCircle name={ACTIVIDAD_ICONS[a.type]} />
+                  <View style={styles.flex}>
+                    <View style={styles.actHeader}>
+                      <Text style={styles.actType} numberOfLines={1}>
+                        {ACTIVIDAD_TYPE_LABELS[a.type]}
+                      </Text>
+                      {cost ? <Text style={styles.actCost}>{cost}</Text> : null}
+                    </View>
+                    <View style={styles.actMetaRow}>
+                      <Text style={styles.actMeta}>
+                        {fmtDate(a.performedAt)} · {formatRelativeDate(a.performedAt)}
+                      </Text>
+                      {a.photos.length > 0 ? (
+                        <View style={styles.photos}>
+                          <Icon name="image-outline" size={13} color={theme.colors.textMuted} />
+                          <Text style={styles.actMeta}>{a.photos.length}</Text>
+                        </View>
                       ) : null}
                     </View>
-                  </Card>
+                    {a.description ? (
+                      <Text style={styles.actDesc} numberOfLines={2}>
+                        {a.description}
+                      </Text>
+                    ) : null}
+                  </View>
                 </Pressable>
               );
             })}
 
             {actividades.length > RECENT_LIMIT ? (
               <Text style={styles.moreHint}>
-                Mostrando las {RECENT_LIMIT} más recientes de{' '}
-                {actividades.length}. Abre el cuaderno de campo para ver el
-                histórico completo.
+                Mostrando las {RECENT_LIMIT} más recientes de {actividades.length}. Abre el
+                cuaderno de campo para ver el histórico completo.
               </Text>
             ) : null}
           </>
@@ -567,92 +536,181 @@ export function ParcelaDetailScreen({
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Button
-          title="Editar parcela"
-          variant="ghost"
-          onPress={() =>
-            navigation.navigate('EditParcela', { parcelaId: parcela.id })
-          }
-          disabled={deleting}
-          style={styles.edit}
-        />
-        <Button
-          title="Eliminar parcela"
-          variant="ghost"
-          onPress={confirmDelete}
-          loading={deleting}
-          style={styles.delete}
-        />
+        <View style={styles.ownerActions}>
+          <PillButton
+            icon="pencil-outline"
+            label="Editar parcela"
+            onPress={() => navigation.navigate('EditParcela', { parcelaId: parcela.id })}
+            disabled={deleting}
+            style={styles.flex}
+          />
+          <PillButton
+            icon="trash-can-outline"
+            label="Eliminar"
+            variant="danger"
+            onPress={confirmDelete}
+            loading={deleting}
+            style={styles.flex}
+          />
+        </View>
       </ScrollView>
     </Screen>
   );
 }
 
+// ---------- Sub-components ----------
+
+function Tag({ icon, text }: { icon: IconName; text: string }): JSX.Element {
+  return (
+    <View style={styles.tag}>
+      <Icon name={icon} size={14} color={theme.colors.primary} />
+      <Text style={styles.tagText} numberOfLines={1}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+function fmtInt(n: number): string {
+  return n.toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
+function fmtHa(n: number): string {
+  return `${n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha`;
+}
+
+// ---------- Styles ----------
+
+const PRIMARY_SOFT = 'rgba(62, 82, 25, 0.10)';
+
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.75 },
+  scroll: { paddingBottom: theme.spacing.xl },
+
   title: {
     ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: 28,
     color: theme.colors.text,
-    marginBottom: theme.spacing.md,
   },
-  card: { marginBottom: theme.spacing.md },
-  mapsLink: {
-    alignSelf: 'flex-start',
-    marginTop: -theme.spacing.xs,
-    marginBottom: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.sm,
-  },
-  mapsLinkPressed: {
-    opacity: 0.7,
-  },
-  mapsLinkText: {
-    color: theme.colors.primary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  row: {
+  tagsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs,
+    marginTop: theme.spacing.sm,
+    marginBottom: theme.spacing.md,
+  },
+  tag: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: theme.spacing.xs,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: theme.radius.pill,
+    backgroundColor: PRIMARY_SOFT,
   },
-  label: {
+  tagText: {
     ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 13,
+    fontSize: 12,
+    color: theme.colors.primary,
   },
-  value: {
-    ...typography.bodyMedium,
-    color: theme.colors.text,
-    fontSize: 14,
-    fontWeight: '600',
+
+  map: {
+    borderRadius: theme.radius.md,
+    overflow: 'hidden',
+    marginBottom: theme.spacing.sm,
+  },
+  mapActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
+  },
+  coords: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+  },
+  coordsText: {
+    ...typography.body,
     flexShrink: 1,
+    fontSize: 12,
+    color: theme.colors.textMuted,
     textAlign: 'right',
-    marginLeft: theme.spacing.md,
   },
+
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
     marginBottom: theme.spacing.sm,
-    marginTop: theme.spacing.sm,
   },
-  sectionTitle: {
-    ...typography.headline,
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.text,
-  },
+
   statsRow: {
     flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
   },
-  statCol: {
+  panel: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+  },
+  emptyPanel: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
+  panelHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
+  panelLabel: {
+    ...typography.label,
+    color: theme.colors.textMuted,
+    fontSize: 12,
+  },
+  metricsHeadline: {
+    ...typography.display,
+    fontSize: 24,
+    color: theme.colors.text,
+    marginTop: 2,
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.md,
+  },
+  metricsRowHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  metricsRowLabel: {
+    ...typography.bodyMedium,
     flex: 1,
+    fontSize: 13,
+    color: theme.colors.text,
   },
-  lastTypeNote: {
+  metricsRowValue: {
+    ...typography.headline,
+    fontSize: 13,
+    color: theme.colors.text,
+  },
+  barTrack: {
+    height: 6,
+    backgroundColor: theme.colors.surfaceLow,
+    borderRadius: theme.radius.pill,
+    marginTop: 6,
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: '100%',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.primary,
+  },
+  note: {
+    ...typography.body,
     color: theme.colors.textMuted,
     fontSize: 12,
     marginTop: theme.spacing.sm,
@@ -660,113 +718,84 @@ const styles = StyleSheet.create({
   typeChipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    gap: theme.spacing.xs,
     marginTop: theme.spacing.sm,
-  },
-  metricsHeadlineRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    marginTop: theme.spacing.xs,
-  },
-  metricsHeadline: {
-    ...typography.display,
-    fontSize: 22,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  metricsHeadlineSub: {
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    marginLeft: theme.spacing.sm,
-    flexShrink: 1,
-  },
-  metricsNote: {
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    marginTop: theme.spacing.xs,
-    fontStyle: 'italic',
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: theme.spacing.sm,
-  },
-  metricsRowLabel: {
-    color: theme.colors.text,
-    fontSize: 13,
-    fontWeight: '600',
-    flexShrink: 1,
-    marginRight: theme.spacing.sm,
-  },
-  metricsRowValue: {
-    color: theme.colors.text,
-    fontSize: 13,
-    flexShrink: 0,
-  },
-  metricsHint: {
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    marginTop: theme.spacing.sm,
-    fontStyle: 'italic',
   },
   typeChip: {
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    color: theme.colors.text,
-    marginRight: theme.spacing.xs,
-    marginTop: theme.spacing.xs,
-    fontSize: 12,
-    overflow: 'hidden',
-  },
-  actCardSpacer: {
-    marginTop: theme.spacing.xs,
-  },
-  actRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surfaceLow,
   },
-  actType: {
-    fontSize: 15,
-    fontWeight: '600',
+  typeChipText: {
+    ...typography.label,
+    fontSize: 12,
     color: theme.colors.text,
   },
-  actMeta: {
-    color: theme.colors.textMuted,
+
+  actCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+  },
+  actHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  actType: {
+    ...typography.headline,
+    flex: 1,
+    fontSize: 15,
+    color: theme.colors.text,
+  },
+  actCost: {
+    ...typography.headline,
+    fontSize: 14,
+    color: theme.colors.text,
+  },
+  actMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
     marginTop: 2,
+  },
+  actMeta: {
+    ...typography.body,
+    color: theme.colors.textMuted,
     fontSize: 12,
   },
+  photos: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   actDesc: {
+    ...typography.body,
     color: theme.colors.text,
     marginTop: theme.spacing.xs,
     fontSize: 13,
   },
-  actCost: {
-    fontWeight: '700',
-    fontSize: 14,
-    color: theme.colors.text,
-    marginLeft: theme.spacing.sm,
-  },
   moreHint: {
+    ...typography.body,
     color: theme.colors.textMuted,
     fontSize: 12,
-    fontStyle: 'italic',
-    marginTop: theme.spacing.sm,
-    marginBottom: theme.spacing.sm,
+    marginVertical: theme.spacing.sm,
     textAlign: 'center',
   },
   muted: {
+    ...typography.body,
     color: theme.colors.textMuted,
     fontSize: 13,
   },
-  edit: {
+
+  ownerActions: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
     marginTop: theme.spacing.lg,
-  },
-  delete: {
-    marginTop: theme.spacing.sm,
-    borderColor: theme.colors.danger,
   },
   error: {
     color: theme.colors.danger,

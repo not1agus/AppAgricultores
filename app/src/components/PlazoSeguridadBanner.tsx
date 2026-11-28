@@ -1,10 +1,14 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { IconCircle } from '@/components/IconCircle';
 import {
   PlazoStatus,
   formatPlazoDateEs,
 } from '@/services/plazoSeguridad.service';
 import { theme } from '@/theme';
+import { typography } from '@/typography';
+import { fmtDate } from '@/utils/date';
 
 // Yellow "no recolectar" warning banner for parcelas with an active plazo
 // de seguridad. Sits at the top of ParcelaDetailScreen, right under the
@@ -39,18 +43,17 @@ export function PlazoSeguridadBanner({ status, onPress }: Props): JSX.Element | 
 
   const body = (
     <View style={styles.row}>
-      <View style={styles.iconWrap}>
-        <Text style={styles.icon}>⚠</Text>
-      </View>
+      <IconCircle name="timer-sand" tone="warning" />
       <View style={{ flex: 1 }}>
         <Text style={styles.title}>No recolectar · plazo de seguridad activo</Text>
         <Text style={styles.line}>
           Hasta el {formatPlazoDateEs(status.expiraEl)} ({tail}).
         </Text>
         <Text style={styles.meta}>
-          Tratamiento: {status.productoComercial} · {status.performedAt}
+          Tratamiento: {status.productoComercial} · {fmtDate(status.performedAt)}
         </Text>
       </View>
+      {onPress ? <MaterialCommunityIcons name="chevron-right" size={22} color={WARN_TEXT} /> : null}
     </View>
   );
 
@@ -96,10 +99,9 @@ const WARN_TEXT = '#5A4200';
 const WARN_TEXT_MUTED = '#7A5C18';
 
 const styles = StyleSheet.create({
+  // No-Line (DESIGN.md): the warm background alone marks the banner.
   banner: {
     backgroundColor: WARN_BG,
-    borderColor: WARN_BORDER,
-    borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.md,
@@ -109,28 +111,22 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  iconWrap: {
-    marginRight: theme.spacing.sm,
-    marginTop: 1,
-  },
-  icon: {
-    fontSize: 18,
-    color: WARN_BORDER,
+    alignItems: 'center',
+    gap: theme.spacing.md,
   },
   title: {
+    ...typography.headline,
     color: WARN_TEXT,
-    fontWeight: '700',
     fontSize: 14,
     marginBottom: 2,
   },
   line: {
+    ...typography.bodyMedium,
     color: WARN_TEXT,
     fontSize: 13,
-    fontWeight: '600',
   },
   meta: {
+    ...typography.body,
     color: WARN_TEXT_MUTED,
     fontSize: 12,
     marginTop: 2,

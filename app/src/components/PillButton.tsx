@@ -7,7 +7,8 @@ import { typography } from '@/typography';
 
 /**
  * Botón redondeado con icono. `primary` = verde sólido (acción principal de la
- * pantalla); `tonal` = fondo verde suave (acciones secundarias).
+ * pantalla); `tonal` = fondo verde suave (acciones secundarias); `danger` =
+ * rojo suave (acciones destructivas como eliminar).
  */
 export function PillButton({
   icon,
@@ -21,13 +22,18 @@ export function PillButton({
   icon: IconName;
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'tonal';
+  variant?: 'primary' | 'tonal' | 'danger';
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
 }): JSX.Element {
   const inactive = disabled || loading;
-  const fg = variant === 'primary' ? theme.colors.primaryText : theme.colors.primary;
+  const fg =
+    variant === 'primary'
+      ? theme.colors.primaryText
+      : variant === 'danger'
+        ? theme.colors.danger
+        : theme.colors.primary;
   return (
     <Pressable
       onPress={onPress}
@@ -36,7 +42,7 @@ export function PillButton({
       accessibilityState={{ disabled: inactive, busy: loading }}
       style={({ pressed }) => [
         styles.base,
-        variant === 'primary' ? styles.primary : styles.tonal,
+        styles[variant],
         disabled && styles.disabled,
         pressed && styles.pressed,
         style,
@@ -66,6 +72,7 @@ const styles = StyleSheet.create({
   },
   primary: { backgroundColor: theme.colors.primary },
   tonal: { backgroundColor: 'rgba(62, 82, 25, 0.10)' },
+  danger: { backgroundColor: 'rgba(178, 59, 59, 0.08)' },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.75 },
   label: {

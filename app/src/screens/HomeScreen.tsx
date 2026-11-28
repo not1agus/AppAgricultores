@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 
+import { ACTIVIDAD_ICONS } from '@/components/actividadIcons';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { ListRow } from '@/components/ListRow';
 import { OfflineBadge } from '@/components/OfflineBadge';
@@ -511,16 +512,6 @@ export function HomeScreen({ navigation }: Props): JSX.Element {
 }
 
 // ---------- Sub-components ----------
-
-const ACTIVIDAD_ICONS: Record<string, IconName> = {
-  tratamiento_fitosanitario: 'spray',
-  riego: 'water',
-  poda: 'content-cut',
-  cosecha: 'basket',
-  abonado: 'sack',
-  siembra: 'seed',
-  laboreo: 'tractor',
-};
 
 function StatTile({
   icon,

@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -13,9 +14,9 @@ import {
   View,
 } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { ACTIVIDAD_ICONS } from '@/components/actividadIcons';
 import { CdeExportModal } from '@/components/CdeExportModal';
+import { IconCircle, IconName } from '@/components/IconCircle';
 import { OfflineBadge } from '@/components/OfflineBadge';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
@@ -352,47 +353,59 @@ export function ActividadesListScreen({
     );
   }
 
-  return (
-    <Screen>
-      {fromCache && cachedAt ? (
-        <View style={styles.cacheBanner}>
-          <Text style={styles.cacheBannerText}>
-            Sin conexión · Datos guardados {formatCacheAge(cachedAt)}
+  const emptyText =
+    parcelas.length === 0
+      ? 'Esta finca aún no tiene parcelas. Añade parcelas para registrar actividades.'
+      : normalisedQuery.length > 0
+        ? `Sin coincidencias para "${query.trim()}".`
+        : period !== 'all' || typeFilter !== null
+          ? 'Sin actividades para los filtros seleccionados.'
+          : 'Sin actividades registradas. Toca «Nueva» para añadir una.';
+
+  // Header scrolls with the list so filters don't eat the screen on phones.
+  // Passed as an element (not a component) so the search input keeps focus.
+  const listHeader = (
+    <View>
+      <View style={styles.header}>
+        <View style={styles.flex}>
+          <Text style={styles.title}>Cuaderno</Text>
+          <Text style={styles.subtitle}>
+            {searchedActividades.length === 1
+              ? '1 actividad'
+              : `${searchedActividades.length} actividades`}
           </Text>
         </View>
-      ) : null}
-      <OfflineBadge compact />
-      <View style={styles.header}>
-        <Text style={styles.title}>Cuaderno</Text>
-        <View style={styles.headerActions}>
-          <Button
-            title="PDF"
-            variant="ghost"
-            onPress={handleExportPdf}
-            loading={exportingPdf}
-            disabled={searchedActividades.length === 0}
-          />
-          <View style={{ width: theme.spacing.xs }} />
-          <Button
-            title="CSV"
-            variant="ghost"
-            onPress={handleExport}
-            loading={exporting}
-            disabled={searchedActividades.length === 0}
-          />
-          <View style={{ width: theme.spacing.xs }} />
-          <Button
-            title="CDE"
-            variant="ghost"
-            onPress={() => setCdeOpen(true)}
-            disabled={fitoIds.length === 0}
-          />
-          <View style={{ width: theme.spacing.xs }} />
-          <Button
-            title="Nueva"
-            onPress={() => navigation.navigate('CreateActividad', { fincaId })}
-          />
-        </View>
+        <Pressable
+          onPress={() => navigation.navigate('CreateActividad', { fincaId })}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.newButton, pressed && styles.pressed]}
+        >
+          <Icon name="plus" size={20} color={theme.colors.primaryText} />
+          <Text style={styles.newButtonText}>Nueva</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.exportRow}>
+        <ExportButton
+          icon="file-pdf-box"
+          label="PDF"
+          onPress={handleExportPdf}
+          loading={exportingPdf}
+          disabled={searchedActividades.length === 0}
+        />
+        <ExportButton
+          icon="file-delimited-outline"
+          label="CSV"
+          onPress={handleExport}
+          loading={exporting}
+          disabled={searchedActividades.length === 0}
+        />
+        <ExportButton
+          icon="file-send-outline"
+          label="CDE"
+          onPress={() => setCdeOpen(true)}
+          disabled={fitoIds.length === 0}
+        />
       </View>
 
       <Text style={styles.filterLabel}>Periodo</Text>
@@ -401,18 +414,14 @@ export function ActividadesListScreen({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterRow}
       >
-        {PERIOD_PRESETS.map((p) => {
-          const selected = period === p;
-          return (
-            <Text
-              key={p}
-              onPress={() => setPeriod(p)}
-              style={[styles.chip, selected && styles.chipSelected]}
-            >
-              {PERIOD_LABELS[p]}
-            </Text>
-          );
-        })}
+        {PERIOD_PRESETS.map((p) => (
+          <Chip
+            key={p}
+            label={PERIOD_LABELS[p]}
+            selected={period === p}
+            onPress={() => setPeriod(p)}
+          />
+        ))}
       </ScrollView>
 
       <Text style={styles.filterLabel}>Tipo</Text>
@@ -421,27 +430,25 @@ export function ActividadesListScreen({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterRow}
       >
-        <Text
+        <Chip
+          icon="view-grid-outline"
+          label="Todos"
+          selected={typeFilter === null}
           onPress={() => setTypeFilter(null)}
-          style={[styles.chip, typeFilter === null && styles.chipSelected]}
-        >
-          Todos
-        </Text>
-        {ACTIVIDAD_TYPES.map((t) => {
-          const selected = typeFilter === t;
-          return (
-            <Text
-              key={t}
-              onPress={() => setTypeFilter(t)}
-              style={[styles.chip, selected && styles.chipSelected]}
-            >
-              {ACTIVIDAD_TYPE_LABELS[t]}
-            </Text>
-          );
-        })}
+        />
+        {ACTIVIDAD_TYPES.map((t) => (
+          <Chip
+            key={t}
+            icon={ACTIVIDAD_ICONS[t]}
+            label={ACTIVIDAD_TYPE_LABELS[t]}
+            selected={typeFilter === t}
+            onPress={() => setTypeFilter(t)}
+          />
+        ))}
       </ScrollView>
 
-      <View style={styles.searchWrap}>
+      <View style={styles.search}>
+        <Icon name="magnify" size={20} color={theme.colors.textMuted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -455,49 +462,53 @@ export function ActividadesListScreen({
         {query.length > 0 ? (
           <Pressable
             onPress={() => setQuery('')}
-            style={styles.searchClear}
             hitSlop={8}
+            accessibilityRole="button"
             accessibilityLabel="Limpiar búsqueda"
           >
-            <Text style={styles.searchClearText}>×</Text>
+            <Icon name="close-circle" size={18} color={theme.colors.textMuted} />
           </Pressable>
         ) : null}
       </View>
 
       {buckets.length > 0 ? (
-        <Card style={styles.breakdown}>
-          <Text
+        <View style={styles.breakdown}>
+          <Pressable
             onPress={() => setBreakdownExpanded((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: breakdownExpanded }}
             style={styles.breakdownHeader}
           >
-            Por tipo · {searchedActividades.length} act. ·{' '}
-            {fmtEurAbs(totalCost)}{' '}
-            {breakdownExpanded ? '▾' : '▸'}
-          </Text>
-          {breakdownExpanded ? (
-            <View style={styles.breakdownList}>
-              {buckets.map((b) => {
-                const cost = fmtEurAbs(b.totalCost);
-                // "0 €" is meaningless when the whole bucket has no
-                // recorded cost — swap to "sin coste" for clarity.
-                const costLabel =
-                  b.costedCount === 0 ? 'sin coste' : cost;
-                return (
-                  <View key={b.type} style={styles.bucketRow}>
+            <Icon name="chart-bar" size={18} color={theme.colors.primary} />
+            <View style={styles.flex}>
+              <Text style={styles.breakdownTitle}>Por tipo de labor</Text>
+              <Text style={styles.breakdownMeta}>
+                {searchedActividades.length} act. · {fmtEurAbs(totalCost)}
+              </Text>
+            </View>
+            <Icon
+              name={breakdownExpanded ? 'chevron-up' : 'chevron-down'}
+              size={22}
+              color={theme.colors.textMuted}
+            />
+          </Pressable>
+          {breakdownExpanded
+            ? buckets.map((b) => (
+                <View key={b.type} style={styles.bucketRow}>
+                  <Icon name={ACTIVIDAD_ICONS[b.type]} size={18} color={theme.colors.primary} />
+                  <View style={styles.flex}>
                     <View style={styles.bucketHeader}>
                       <Text style={styles.bucketCategory} numberOfLines={1}>
                         {ACTIVIDAD_TYPE_LABELS[b.type]}
                       </Text>
-                      <Text style={styles.bucketAmount}>{costLabel}</Text>
+                      {/* "0 €" is meaningless when no activity in the bucket had a cost. */}
+                      <Text style={styles.bucketAmount}>
+                        {b.costedCount === 0 ? 'sin coste' : fmtEurAbs(b.totalCost)}
+                      </Text>
                     </View>
                     <View style={styles.barTrack}>
                       <View
-                        style={[
-                          styles.barFill,
-                          {
-                            width: `${Math.max(2, b.share * 100)}%`,
-                          },
-                        ]}
+                        style={[styles.barFill, { width: `${Math.max(2, b.share * 100)}%` }]}
                       />
                     </View>
                     <Text style={styles.bucketMeta}>
@@ -507,61 +518,77 @@ export function ActividadesListScreen({
                         : ''}
                     </Text>
                   </View>
-                );
-              })}
-            </View>
-          ) : null}
-        </Card>
+                </View>
+              ))
+            : null}
+        </View>
       ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
+    </View>
+  );
+
+  return (
+    <Screen>
+      {fromCache && cachedAt ? (
+        <View style={styles.cacheBanner}>
+          <Icon name="wifi-off" size={16} color="#7A5000" />
+          <Text style={styles.cacheBannerText}>
+            Sin conexión · Datos guardados {formatCacheAge(cachedAt)}
+          </Text>
+        </View>
+      ) : null}
+      <OfflineBadge compact />
 
       <FlatList
         data={searchedActividades}
         keyExtractor={(a) => a.id}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListHeaderComponent={listHeader}
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            {parcelas.length === 0
-              ? 'Esta finca aún no tiene parcelas. Añade parcelas para registrar actividades.'
-              : normalisedQuery.length > 0
-                ? `Sin coincidencias para "${query.trim()}".`
-                : period !== 'all' || typeFilter !== null
-                  ? 'Sin actividades para los filtros seleccionados.'
-                  : 'Sin actividades registradas. Toca «Nueva» para añadir una.'}
-          </Text>
+          <View style={styles.empty}>
+            <IconCircle name="notebook-outline" size={64} />
+            <Text style={styles.emptyText}>{emptyText}</Text>
+          </View>
         }
         renderItem={({ item }) => {
           const parcela = parcelasById.get(item.parcelaId);
           const cost = fmtEur(item.costEur);
           return (
-            <Card
+            <Pressable
               onPress={() =>
                 navigation.navigate('ActividadDetail', {
                   actividadId: item.id,
                   fincaId,
                 })
               }
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.item, pressed && styles.pressed]}
             >
-              <View style={styles.itemHeader}>
-                <Text style={styles.itemTitle}>
-                  {ACTIVIDAD_TYPE_LABELS[item.type]}
+              <IconCircle name={ACTIVIDAD_ICONS[item.type]} />
+              <View style={styles.flex}>
+                <View style={styles.itemHeader}>
+                  <Text style={styles.itemTitle} numberOfLines={1}>
+                    {ACTIVIDAD_TYPE_LABELS[item.type]}
+                  </Text>
+                  <Text style={styles.itemDate}>{fmtDate(item.performedAt)}</Text>
+                </View>
+                <Text style={styles.itemMeta} numberOfLines={1}>
+                  {parcela?.name ?? 'Parcela desconocida'}
+                  {cost ? ` · ${cost}` : ''}
                 </Text>
-                <Text style={styles.itemDate}>{fmtDate(item.performedAt)}</Text>
+                {item.description ? (
+                  <Text style={styles.itemDesc} numberOfLines={2}>
+                    {item.description}
+                  </Text>
+                ) : null}
               </View>
-              <Text style={styles.itemMeta}>
-                {parcela?.name ?? 'Parcela desconocida'}
-                {cost ? ` · ${cost}` : ''}
-              </Text>
-              {item.description ? (
-                <Text style={styles.itemDesc} numberOfLines={2}>
-                  {item.description}
-                </Text>
-              ) : null}
-            </Card>
+            </Pressable>
           );
         }}
       />
@@ -576,110 +603,224 @@ export function ActividadesListScreen({
   );
 }
 
+// ---------- Sub-components ----------
+
+function Chip({
+  icon,
+  label,
+  selected,
+  onPress,
+}: {
+  icon?: IconName;
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}): JSX.Element {
+  const fg = selected ? theme.colors.primaryText : theme.colors.text;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={[styles.chip, selected && styles.chipSelected]}
+    >
+      {icon ? <Icon name={icon} size={16} color={selected ? fg : theme.colors.primary} /> : null}
+      <Text style={[styles.chipText, { color: fg }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function ExportButton({
+  icon,
+  label,
+  onPress,
+  loading,
+  disabled,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  loading?: boolean;
+  disabled?: boolean;
+}): JSX.Element {
+  const inactive = disabled || loading;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={inactive}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!inactive, busy: !!loading }}
+      style={({ pressed }) => [
+        styles.exportButton,
+        disabled && styles.disabled,
+        pressed && styles.pressed,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={theme.colors.primary} />
+      ) : (
+        <Icon name={icon} size={18} color={theme.colors.primary} />
+      )}
+      <Text style={styles.exportText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// ---------- Styles ----------
+
+const PRIMARY_SOFT = 'rgba(62, 82, 25, 0.10)';
+
 const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.75 },
+  disabled: { opacity: 0.4 },
+  listContent: { gap: theme.spacing.sm, paddingBottom: theme.spacing.xl },
+
   cacheBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
     backgroundColor: '#FFF3CD',
-    borderColor: '#D08A2A',
-    borderWidth: 1,
     borderRadius: theme.radius.sm,
     paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 6,
+    paddingVertical: 8,
     marginBottom: theme.spacing.sm,
   },
   cacheBannerText: {
+    ...typography.bodyMedium,
     color: '#7A5000',
     fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
   },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
     marginBottom: theme.spacing.md,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
   title: {
     ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: 26,
     color: theme.colors.text,
   },
+  subtitle: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    fontSize: 13,
+    marginTop: 2,
+  },
+  newButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.radius.pill,
+    paddingVertical: 10,
+    paddingLeft: 12,
+    paddingRight: 16,
+  },
+  newButtonText: {
+    ...typography.headline,
+    fontSize: 15,
+    color: theme.colors.primaryText,
+  },
+
+  exportRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
+  },
+  exportButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: theme.radius.pill,
+    backgroundColor: PRIMARY_SOFT,
+  },
+  exportText: {
+    ...typography.headline,
+    fontSize: 14,
+    color: theme.colors.primary,
+  },
+
   filterLabel: {
     ...typography.label,
     color: theme.colors.textMuted,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: 12,
     marginBottom: theme.spacing.xs,
   },
   filterRow: {
-    paddingBottom: theme.spacing.sm,
+    gap: theme.spacing.xs,
+    alignItems: 'center',
+    paddingBottom: theme.spacing.md,
   },
   chip: {
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.surface,
-    color: theme.colors.text,
-    marginRight: theme.spacing.xs,
+  },
+  chipSelected: { backgroundColor: theme.colors.primary },
+  chipText: {
+    ...typography.label,
     fontSize: 13,
-    overflow: 'hidden',
   },
-  chipSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-    color: theme.colors.primaryText,
-  },
-  searchWrap: {
-    position: 'relative',
+
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    height: 44,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surface,
+    // DESIGN.md "ghost border" for inputs: outline_variant at 20% opacity.
+    borderWidth: 1,
+    borderColor: 'rgba(197, 200, 184, 0.2)',
     marginBottom: theme.spacing.md,
   },
   searchInput: {
-    height: 40,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: theme.spacing.md,
-    paddingRight: 36,
+    ...typography.body,
+    flex: 1,
+    height: '100%',
     color: theme.colors.text,
     fontSize: 14,
   },
-  searchClear: {
-    position: 'absolute',
-    right: theme.spacing.sm,
-    top: 0,
-    bottom: 0,
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchClearText: {
-    color: theme.colors.textMuted,
-    fontSize: 22,
-    lineHeight: 22,
-  },
+
   breakdown: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
     marginBottom: theme.spacing.md,
   },
   breakdownHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  breakdownTitle: {
     ...typography.headline,
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
     color: theme.colors.text,
   },
-  breakdownList: {
-    marginTop: theme.spacing.sm,
+  breakdownMeta: {
+    ...typography.body,
+    fontSize: 12,
+    color: theme.colors.textMuted,
   },
   bucketRow: {
-    marginTop: theme.spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.md,
   },
   bucketHeader: {
     flexDirection: 'row',
@@ -691,64 +832,75 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: theme.colors.text,
-    fontWeight: '500',
     marginRight: theme.spacing.sm,
   },
   bucketAmount: {
     ...typography.headline,
     fontSize: 14,
-    fontWeight: '700',
     color: theme.colors.text,
   },
   barTrack: {
-    height: 4,
-    backgroundColor: theme.colors.border,
-    borderRadius: 2,
-    marginTop: theme.spacing.xs,
+    height: 6,
+    backgroundColor: theme.colors.surfaceLow,
+    borderRadius: theme.radius.pill,
+    marginTop: 6,
     overflow: 'hidden',
   },
   barFill: {
     height: '100%',
-    borderRadius: 2,
+    borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.primary,
   },
   bucketMeta: {
+    ...typography.body,
     color: theme.colors.textMuted,
     fontSize: 11,
-    marginTop: 2,
+    marginTop: 4,
   },
-  separator: { height: theme.spacing.sm },
+
+  item: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+  },
   itemHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: theme.spacing.sm,
   },
   itemTitle: {
     ...typography.headline,
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.text,
     flex: 1,
+    fontSize: 15,
+    color: theme.colors.text,
   },
   itemDate: {
+    ...typography.body,
     color: theme.colors.textMuted,
     fontSize: 12,
-    marginLeft: theme.spacing.sm,
   },
   itemMeta: {
+    ...typography.body,
     color: theme.colors.textMuted,
-    marginTop: theme.spacing.xs,
+    marginTop: 2,
     fontSize: 13,
   },
   itemDesc: {
+    ...typography.body,
     color: theme.colors.text,
     marginTop: theme.spacing.xs,
     fontSize: 13,
   },
-  empty: {
+
+  empty: { alignItems: 'center', marginTop: theme.spacing.lg, gap: theme.spacing.md },
+  emptyText: {
+    ...typography.body,
     color: theme.colors.textMuted,
     textAlign: 'center',
-    marginTop: theme.spacing.xl,
+    fontSize: 14,
   },
   error: {
     color: theme.colors.danger,

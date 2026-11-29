@@ -1,10 +1,9 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { ErrorBox } from '@/components/ErrorBox';
 import type { IconName } from '@/components/IconCircle';
 import { theme } from '@/theme';
-import { typography } from '@/typography';
 
 /**
  * Pie de formulario: el error (si hay) y los botones Cancelar / acción
@@ -32,12 +31,7 @@ export function FormActions({
 }): JSX.Element {
   return (
     <View>
-      {error ? (
-        <View style={styles.error}>
-          <MaterialCommunityIcons name="alert-circle-outline" size={18} color={theme.colors.danger} />
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
+      {error ? <ErrorBox message={error} /> : null}
       <View style={styles.actions}>
         <Button
           title="Cancelar"
@@ -61,21 +55,6 @@ export function FormActions({
 }
 
 const styles = StyleSheet.create({
-  error: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: theme.spacing.sm,
-    backgroundColor: 'rgba(178, 59, 59, 0.08)',
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-    marginBottom: theme.spacing.md,
-  },
-  errorText: {
-    ...typography.bodyMedium,
-    flex: 1,
-    color: theme.colors.danger,
-    fontSize: 13,
-  },
   actions: {
     flexDirection: 'row',
     gap: theme.spacing.sm,

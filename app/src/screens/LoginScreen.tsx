@@ -1,9 +1,11 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AuthHeader } from '@/components/AuthHeader';
 import { Button } from '@/components/Button';
+import { ErrorBox } from '@/components/ErrorBox';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import type { AuthStackParamList } from '@/navigation/types';
@@ -40,106 +42,78 @@ export function LoginScreen(): JSX.Element {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <View style={styles.brandMark}>
-          <Text style={styles.brandLetter}>O</Text>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <AuthHeader title="CampoLivo" subtitle="Cuaderno de campo y almazara" />
+
+        <View style={styles.panel}>
+          <TextField
+            label="Email"
+            icon="email-outline"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+          />
+          <TextField
+            label="Contraseña"
+            icon="lock-outline"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            textContentType="password"
+          />
         </View>
-        <Text style={styles.title}>CampoLivo</Text>
-        <Text style={styles.subtitle}>Cuaderno de campo y almazara</Text>
-      </View>
 
-      <TextField
-        label="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        textContentType="emailAddress"
-      />
-      <TextField
-        label="Contraseña"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoCapitalize="none"
-        textContentType="password"
-      />
+        {error ? <ErrorBox message={error} /> : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+        <Button
+          title="Entrar"
+          icon="login"
+          onPress={() => void onSubmit()}
+          loading={submitting}
+          disabled={!canSubmit}
+        />
 
-      <Button
-        title="Entrar"
-        onPress={onSubmit}
-        loading={submitting}
-        disabled={!canSubmit}
-      />
-
-      <Pressable
-        onPress={() => {
-          clearError();
-          navigation.navigate('SignUp');
-        }}
-        style={styles.signUpLink}
-      >
-        <Text style={styles.signUpText}>
-          ¿Aún no tienes cuenta?{' '}
-          <Text style={styles.signUpAction}>Crear una</Text>
-        </Text>
-      </Pressable>
+        <Pressable
+          onPress={() => {
+            clearError();
+            navigation.navigate('SignUp');
+          }}
+          accessibilityRole="link"
+          style={styles.link}
+        >
+          <Text style={styles.linkText}>
+            ¿Aún no tienes cuenta? <Text style={styles.linkAction}>Crear una</Text>
+          </Text>
+        </Pressable>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    marginTop: theme.spacing.xl * 2,
-    marginBottom: theme.spacing.xl,
-    alignItems: 'center',
-  },
-  brandMark: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+  scroll: { paddingBottom: theme.spacing.xl },
+  panel: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.md,
+    paddingBottom: theme.spacing.xs,
     marginBottom: theme.spacing.md,
   },
-  brandLetter: {
-    ...typography.display,
-    fontSize: 32,
-    fontWeight: '800',
-    color: theme.colors.primaryText,
-  },
-  title: {
-    ...typography.display,
-    fontSize: 34,
-    fontWeight: '800',
-    color: theme.colors.text,
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    ...typography.body,
-    fontSize: 15,
-    color: theme.colors.textMuted,
-    marginTop: theme.spacing.xs,
-    textAlign: 'center',
-  },
-  error: {
-    color: theme.colors.danger,
-    marginBottom: theme.spacing.md,
-  },
-  signUpLink: {
+  link: {
     marginTop: theme.spacing.lg,
     alignItems: 'center',
   },
-  signUpText: {
+  linkText: {
+    ...typography.body,
     color: theme.colors.textMuted,
     fontSize: 14,
   },
-  signUpAction: {
+  linkAction: {
+    ...typography.bodyMedium,
     color: theme.colors.primary,
-    fontWeight: '600',
   },
 });

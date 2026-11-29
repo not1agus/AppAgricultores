@@ -1,9 +1,21 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { Button } from '@/components/Button';
+import { ErrorBox } from '@/components/ErrorBox';
+import { FormHeader } from '@/components/FormHeader';
+import { IconCircle, IconName } from '@/components/IconCircle';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import { uploadTicketImage } from '@/services/storage.service';
@@ -79,156 +91,230 @@ export function TicketScanScreen({ route, navigation }: Props): JSX.Element {
   if (kind === null) {
     return (
       <Screen>
-        <Text style={styles.title}>Escanear ticket</Text>
-        <Text style={styles.subtitle}>
-          ¿Este ticket es un gasto o un ingreso?
-        </Text>
-        <Button
-          title="Gasto (pago a la almazara, suministros…)"
-          onPress={() => setKind('gasto')}
-          style={styles.kindButton}
+        <FormHeader
+          icon="camera-outline"
+          title="Escanear ticket"
+          subtitle="¿Este ticket es un gasto o un ingreso?"
         />
-        <Button
-          title="Ingreso (venta de aceite, liquidación…)"
+        <KindCard
+          icon="trending-down"
+          title="Gasto"
+          detail="Pago a la almazara, suministros…"
+          color={theme.colors.danger}
+          onPress={() => setKind('gasto')}
+        />
+        <KindCard
+          icon="trending-up"
+          title="Ingreso"
+          detail="Venta de aceite, liquidación…"
+          color={theme.colors.primary}
           onPress={() => setKind('ingreso')}
-          variant="ghost"
-          style={styles.kindButton}
         />
       </Screen>
     );
   }
 
+  const isGasto = kind === 'gasto';
+
   return (
     <Screen>
-      <View style={styles.headerRow}>
-        <Text style={styles.title}>Escanear ticket</Text>
-        <Text
-          style={[
-            styles.kindBadge,
-            kind === 'gasto' ? styles.kindBadgeGasto : styles.kindBadgeIngreso,
-          ]}
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <FormHeader
+          icon="camera-outline"
+          title="Escanear ticket"
+          subtitle="El OCR corre en el servidor; podrás corregir los datos antes de confirmar."
+        />
+
+        <Pressable
           onPress={() => {
             // Let the user go back to the gasto/ingreso choice.
             setKind(null);
             setLocalUri(null);
           }}
+          accessibilityRole="button"
+          style={[styles.kindBadge, { backgroundColor: isGasto ? DANGER_SOFT : PRIMARY_SOFT }]}
         >
-          {kind === 'gasto' ? 'Gasto' : 'Ingreso'} · cambiar
-        </Text>
-      </View>
-      <Text style={styles.subtitle}>
-        Captura o selecciona una foto del ticket de almazara. El OCR corre en
-        el servidor; podrás corregir los datos antes de confirmar.
-      </Text>
+          <Icon
+            name={isGasto ? 'trending-down' : 'trending-up'}
+            size={16}
+            color={isGasto ? theme.colors.danger : theme.colors.primary}
+          />
+          <Text style={[styles.kindBadgeText, { color: isGasto ? theme.colors.danger : theme.colors.primary }]}>
+            {isGasto ? 'Gasto' : 'Ingreso'} · cambiar
+          </Text>
+        </Pressable>
 
-      {localUri ? (
-        <Image source={{ uri: localUri }} style={styles.preview} />
-      ) : (
-        <View style={styles.previewPlaceholder}>
-          <Text style={styles.placeholderText}>Sin imagen seleccionada</Text>
+        {localUri ? (
+          <Image source={{ uri: localUri }} style={styles.preview} />
+        ) : (
+          <View style={styles.previewPlaceholder}>
+            <IconCircle name="receipt-text-outline" size={64} />
+            <Text style={styles.placeholderText}>
+              Haz una foto del ticket o elígela de la galería
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.pickRow}>
+          <Button
+            title="Cámara"
+            icon="camera-outline"
+            onPress={() => void handlePick('camera')}
+            variant="ghost"
+            disabled={busy}
+            style={styles.flex}
+          />
+          <Button
+            title="Galería"
+            icon="image-outline"
+            onPress={() => void handlePick('library')}
+            variant="ghost"
+            disabled={busy}
+            style={styles.flex}
+          />
         </View>
-      )}
 
-      <View style={styles.pickRow}>
+        {error ? (
+          <View style={styles.errorWrap}>
+            <ErrorBox message={error} />
+          </View>
+        ) : null}
+        {stage ? (
+          <View style={styles.stage}>
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+            <Text style={styles.stageText}>{stage}</Text>
+          </View>
+        ) : null}
+
         <Button
-          title="Cámara"
-          onPress={() => void handlePick('camera')}
-          variant="ghost"
-          disabled={busy}
-          style={styles.flex}
+          title="Subir y procesar"
+          icon="cloud-upload-outline"
+          onPress={() => void handleUpload()}
+          loading={busy}
+          disabled={!localUri}
+          style={styles.submit}
         />
-        <View style={{ width: theme.spacing.sm }} />
-        <Button
-          title="Galería"
-          onPress={() => void handlePick('library')}
-          variant="ghost"
-          disabled={busy}
-          style={styles.flex}
-        />
-      </View>
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {stage ? <Text style={styles.stage}>{stage}</Text> : null}
-
-      <Button
-        title="Subir y procesar"
-        onPress={handleUpload}
-        loading={busy}
-        disabled={!localUri}
-        style={styles.submit}
-      />
+      </ScrollView>
     </Screen>
   );
 }
 
+function KindCard({
+  icon,
+  title,
+  detail,
+  color,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  detail: string;
+  color: string;
+  onPress: () => void;
+}): JSX.Element {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.kindCard, pressed && styles.pressed]}
+    >
+      <View style={[styles.kindIcon, { backgroundColor: color === theme.colors.danger ? DANGER_SOFT : PRIMARY_SOFT }]}>
+        <Icon name={icon} size={26} color={color} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={[styles.kindTitle, { color }]}>{title}</Text>
+        <Text style={styles.kindDetail}>{detail}</Text>
+      </View>
+      <Icon name="chevron-right" size={24} color={theme.colors.textMuted} />
+    </Pressable>
+  );
+}
+
+const PRIMARY_SOFT = 'rgba(62, 82, 25, 0.10)';
+const DANGER_SOFT = 'rgba(178, 59, 59, 0.10)';
+
 const styles = StyleSheet.create({
-  title: {
-    ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  headerRow: {
+  scroll: { paddingBottom: theme.spacing.xl },
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.75 },
+
+  kindCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  kindButton: {
-    marginTop: theme.spacing.md,
-  },
-  kindBadge: {
-    fontSize: 12,
-    fontWeight: '700',
-    overflow: 'hidden',
-    borderRadius: 999,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 4,
-    color: theme.colors.primaryText,
-  },
-  kindBadgeGasto: {
-    backgroundColor: theme.colors.danger,
-  },
-  kindBadgeIngreso: {
-    backgroundColor: theme.colors.primary,
-  },
-  subtitle: {
-    ...typography.body,
-    color: theme.colors.textMuted,
-    marginTop: theme.spacing.xs,
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.lg,
     marginBottom: theme.spacing.md,
   },
+  kindIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: theme.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kindTitle: {
+    ...typography.display,
+    fontSize: 20,
+  },
+  kindDetail: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    fontSize: 13,
+    marginTop: 2,
+  },
+
+  kindBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: theme.radius.pill,
+    marginBottom: theme.spacing.md,
+  },
+  kindBadgeText: {
+    ...typography.label,
+    fontSize: 13,
+  },
+
   preview: {
     width: '100%',
-    height: 260,
-    borderRadius: theme.radius.md,
+    height: 280,
+    borderRadius: theme.radius.lg,
     backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
     marginBottom: theme.spacing.md,
     resizeMode: 'cover',
   },
   previewPlaceholder: {
     width: '100%',
-    height: 260,
-    borderRadius: theme.radius.md,
+    height: 280,
+    borderRadius: theme.radius.lg,
     backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: theme.spacing.md,
+    padding: theme.spacing.lg,
     marginBottom: theme.spacing.md,
   },
-  placeholderText: { color: theme.colors.textMuted },
-  pickRow: { flexDirection: 'row' },
-  flex: { flex: 1 },
-  submit: { marginTop: theme.spacing.md },
-  error: {
-    color: theme.colors.danger,
-    marginTop: theme.spacing.sm,
-  },
-  stage: {
+  placeholderText: {
+    ...typography.body,
     color: theme.colors.textMuted,
-    marginTop: theme.spacing.sm,
+    textAlign: 'center',
+  },
+  pickRow: { flexDirection: 'row', gap: theme.spacing.sm },
+  submit: { marginTop: theme.spacing.md },
+  errorWrap: { marginTop: theme.spacing.md },
+  stage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.md,
+  },
+  stageText: {
+    ...typography.body,
+    color: theme.colors.textMuted,
   },
 });

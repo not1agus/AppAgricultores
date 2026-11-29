@@ -1,5 +1,9 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Chip } from '@/components/Chip';
+import { FormSection } from '@/components/FormSection';
 
 import { TextField } from '@/components/TextField';
 import {
@@ -11,6 +15,7 @@ import {
   NIF_RE,
 } from '@/services/actividades.service';
 import { theme } from '@/theme';
+import { typography } from '@/typography';
 
 // String-form mirror of Fitosanitario: every field is a TextField string so
 // validation lives in one place (parseFitosanitarioDraft). Units start empty
@@ -262,17 +267,17 @@ function Chips<T extends string>({
   disabled?: boolean;
 }): JSX.Element {
   return (
-    <View>
+    <View style={styles.chipsWrap}>
       <Text style={styles.unitLabel}>{label}</Text>
       <View style={styles.chipsRow}>
         {options.map((u) => (
-          <Text
+          <Chip
             key={u}
+            label={u}
+            selected={u === selected}
             onPress={() => !disabled && onSelect(u)}
-            style={[styles.unitChip, u === selected && styles.unitChipSelected]}
-          >
-            {u}
-          </Text>
+            onCard
+          />
         ))}
       </View>
     </View>
@@ -307,187 +312,183 @@ export function FitosanitarioFields({
     />
   );
 
-  const multiline = { multiline: true, style: styles.multiline } as const;
+  const multiline = { multiline: true } as const;
   const areaText =
     parcelaAreaHa != null ? String(parcelaAreaHa).replace('.', ',') : null;
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.sectionTitle}>Cuaderno fitosanitario</Text>
-      <Text style={styles.sectionHint}>
-        * = obligatorio para guardar. CDE = obligatorio para exportar al
-        Cuaderno Digital de Explotación (RD 1311/2012 y Orden APA/204/2023).
-        Puedes guardar sin los datos CDE y completarlos después.
-      </Text>
-
-      {field('productoComercial', 'Producto comercial *', {
-        placeholder: 'Nombre que figura en la etiqueta',
-      })}
-      {field('numeroRegistro', 'Nº de registro del producto *', {
-        autoCapitalize: 'characters',
-        placeholder: 'Registro de Productos Fitosanitarios',
-      })}
-      {field('materiaActiva', 'Materia activa — CDE', {
-        placeholder: 'Según la etiqueta',
-      })}
-
-      <View style={styles.row}>
-        <View style={styles.dosisField}>
-          {field('dosis', 'Dosis *', { keyboardType: 'decimal-pad' })}
-        </View>
-        <View style={styles.dosisUnitField}>
-          <Chips
-            label="Unidad de dosis *"
-            options={FITOSANITARIO_DOSIS_UNITS}
-            selected={value.dosisUnidad}
-            onSelect={(u) => patch('dosisUnidad', u)}
-            disabled={disabled}
-          />
-        </View>
-      </View>
-
-      {field('plagaObjetivo', 'Plaga / enfermedad a controlar *')}
-      {field('justificacion', 'Justificación de la actuación — CDE', {
-        ...multiline,
-        placeholder: 'Por qué se trata (observación, umbral, aviso…)',
-      })}
-      {field('plazoSeguridadDias', 'Plazo de seguridad (días) *', {
-        keyboardType: 'number-pad',
-      })}
-      {field('volumenCaldoLHa', 'Volumen de caldo (L/ha) — opcional', {
-        keyboardType: 'decimal-pad',
-      })}
-
-      <Text style={styles.groupTitle}>Cultivo y superficie</Text>
-      {prefillNote ? <Text style={styles.prefill}>{prefillNote}</Text> : null}
-      {field('cultivoEspecie', 'Cultivo (especie) — CDE')}
-      {field('cultivoVariedad', 'Variedad — CDE')}
-      {field('superficieTratadaHa', 'Superficie tratada (ha) — CDE', {
-        keyboardType: 'decimal-pad',
-      })}
-      {areaText && value.superficieTratadaHa.trim() === '' && !disabled ? (
-        <Text
-          style={styles.linkAction}
-          onPress={() => patch('superficieTratadaHa', areaText)}
-        >
-          Se trató la parcela entera: usar {areaText} ha
+      <View style={styles.intro}>
+        <MaterialCommunityIcons name="information-outline" size={18} color={theme.colors.primary} />
+        <Text style={styles.introText}>
+          * = obligatorio para guardar. CDE = obligatorio para exportar al
+          Cuaderno Digital de Explotación (RD 1311/2012 y Orden APA/204/2023).
+          Puedes guardar sin los datos CDE y completarlos después.
         </Text>
-      ) : null}
-
-      <Text style={styles.groupTitle}>Cantidad de producto utilizada</Text>
-      <View style={styles.row}>
-        <View style={styles.dosisField}>
-          {field('cantidadProducto', 'Cantidad total — CDE', {
-            keyboardType: 'decimal-pad',
-          })}
-        </View>
-        <View style={styles.dosisUnitField}>
-          <Chips
-            label="Unidad — CDE"
-            options={CANTIDAD_UNIDADES}
-            selected={value.cantidadUnidad}
-            onSelect={(u) => patch('cantidadUnidad', u)}
-            disabled={disabled}
-          />
-        </View>
       </View>
 
-      <Text style={styles.groupTitle}>Aplicador</Text>
-      {field('operadorNombre', 'Nombre y apellidos o razón social — CDE')}
-      {field('operadorNif', 'NIF — CDE', { autoCapitalize: 'characters' })}
-      {field('operadorRopo', 'Nº de inscripción ROPO — CDE', {
-        autoCapitalize: 'characters',
-      })}
-      {field('operadorCarnet', 'Nº carné de aplicador — opcional', {
-        autoCapitalize: 'characters',
-      })}
+      <FormSection icon="spray" title="Producto y plaga">
+        {field('productoComercial', 'Producto comercial *', {
+          placeholder: 'Nombre que figura en la etiqueta',
+        })}
+        {field('numeroRegistro', 'Nº de registro del producto *', {
+          autoCapitalize: 'characters',
+          placeholder: 'Registro de Productos Fitosanitarios',
+        })}
+        {field('materiaActiva', 'Materia activa · CDE', {
+          placeholder: 'Según la etiqueta',
+        })}
+        {field('dosis', 'Dosis *', { keyboardType: 'decimal-pad' })}
+        <Chips
+          label="Unidad de dosis *"
+          options={FITOSANITARIO_DOSIS_UNITS}
+          selected={value.dosisUnidad}
+          onSelect={(u) => patch('dosisUnidad', u)}
+          disabled={disabled}
+        />
+        {field('plagaObjetivo', 'Plaga / enfermedad a controlar *')}
+        {field('justificacion', 'Justificación de la actuación · CDE', {
+          ...multiline,
+          placeholder: 'Por qué se trata (observación, umbral, aviso…)',
+        })}
+        {field('plazoSeguridadDias', 'Plazo de seguridad (días) *', {
+          keyboardType: 'number-pad',
+          icon: 'timer-sand',
+        })}
+        {field('volumenCaldoLHa', 'Volumen de caldo (L/ha), opcional', {
+          keyboardType: 'decimal-pad',
+        })}
+      </FormSection>
 
-      <Text style={styles.groupTitle}>Equipo de aplicación</Text>
-      {field('equipoDescripcion', 'Equipo (tipo, marca, modelo) — CDE')}
-      {field('equipoRoma', 'Nº inscripción ROMA — si lo tiene', {
-        autoCapitalize: 'characters',
-      })}
+      <FormSection icon="sprout" title="Cultivo y superficie">
+        {prefillNote ? (
+          <View style={styles.prefill}>
+            <MaterialCommunityIcons name="history" size={16} color="#7A5000" />
+            <Text style={styles.prefillText}>{prefillNote}</Text>
+          </View>
+        ) : null}
+        {field('cultivoEspecie', 'Cultivo (especie) · CDE')}
+        {field('cultivoVariedad', 'Variedad · CDE')}
+        {field('superficieTratadaHa', 'Superficie tratada (ha) · CDE', {
+          keyboardType: 'decimal-pad',
+          icon: 'ruler-square',
+        })}
+        {areaText && value.superficieTratadaHa.trim() === '' && !disabled ? (
+          <Pressable
+            onPress={() => patch('superficieTratadaHa', areaText)}
+            accessibilityRole="button"
+            style={styles.linkAction}
+          >
+            <MaterialCommunityIcons name="arrow-collapse-down" size={16} color={theme.colors.primary} />
+            <Text style={styles.linkText}>Se trató la parcela entera: usar {areaText} ha</Text>
+          </Pressable>
+        ) : null}
+      </FormSection>
 
-      <Text style={styles.groupTitle}>Resultado</Text>
-      {field('eficacia', 'Valoración de la eficacia — CDE', {
-        ...multiline,
-        placeholder: 'Puedes rellenarlo días después del tratamiento',
-      })}
+      <FormSection icon="flask-outline" title="Cantidad de producto utilizada">
+        {field('cantidadProducto', 'Cantidad total · CDE', {
+          keyboardType: 'decimal-pad',
+        })}
+        <Chips
+          label="Unidad · CDE"
+          options={CANTIDAD_UNIDADES}
+          selected={value.cantidadUnidad}
+          onSelect={(u) => patch('cantidadUnidad', u)}
+          disabled={disabled}
+        />
+      </FormSection>
 
-      <Text style={styles.groupTitle}>Asesor (solo si interviene)</Text>
-      <Text style={styles.sectionHint}>
-        Si rellenas un dato del asesor, el CDE exige los cuatro.
-      </Text>
-      {field('asesorNombre', 'Nombre y apellidos o razón social')}
-      {field('asesorNif', 'NIF', { autoCapitalize: 'characters' })}
-      {field('asesorRopo', 'Código ROPO', { autoCapitalize: 'characters' })}
-      {field('asesorFechaValidacion', 'Fecha de validación (YYYY-MM-DD)', {
-        autoCapitalize: 'none',
-        keyboardType: 'numbers-and-punctuation',
-      })}
+      <FormSection icon="account-hard-hat" title="Aplicador">
+        {field('operadorNombre', 'Nombre y apellidos o razón social · CDE', { icon: 'account-outline' })}
+        {field('operadorNif', 'NIF · CDE', { autoCapitalize: 'characters', icon: 'card-account-details-outline' })}
+        {field('operadorRopo', 'Nº de inscripción ROPO · CDE', {
+          autoCapitalize: 'characters',
+        })}
+        {field('operadorCarnet', 'Nº carné de aplicador, opcional', {
+          autoCapitalize: 'characters',
+        })}
+      </FormSection>
+
+      <FormSection icon="tractor" title="Equipo de aplicación">
+        {field('equipoDescripcion', 'Equipo (tipo, marca, modelo) · CDE')}
+        {field('equipoRoma', 'Nº inscripción ROMA, si lo tiene', {
+          autoCapitalize: 'characters',
+        })}
+      </FormSection>
+
+      <FormSection icon="check-circle-outline" title="Resultado">
+        {field('eficacia', 'Valoración de la eficacia · CDE', {
+          ...multiline,
+          placeholder: 'Puedes rellenarlo días después del tratamiento',
+        })}
+      </FormSection>
+
+      <FormSection
+        icon="account-tie"
+        title="Asesor (solo si interviene)"
+        hint="Si rellenas un dato del asesor, el CDE exige los cuatro."
+      >
+        {field('asesorNombre', 'Nombre y apellidos o razón social')}
+        {field('asesorNif', 'NIF', { autoCapitalize: 'characters' })}
+        {field('asesorRopo', 'Código ROPO', { autoCapitalize: 'characters' })}
+        {field('asesorFechaValidacion', 'Fecha de validación (AAAA-MM-DD)', {
+          autoCapitalize: 'none',
+          keyboardType: 'numbers-and-punctuation',
+          icon: 'calendar',
+        })}
+      </FormSection>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    marginTop: theme.spacing.md,
-    paddingTop: theme.spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
+  wrap: { marginTop: theme.spacing.sm },
+  intro: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
+    backgroundColor: 'rgba(62, 82, 25, 0.08)',
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.lg,
   },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+  introText: {
+    ...typography.body,
+    flex: 1,
     color: theme.colors.text,
-    marginBottom: theme.spacing.xs,
-  },
-  groupTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginTop: theme.spacing.sm,
-    marginBottom: theme.spacing.sm,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  sectionHint: {
-    color: theme.colors.textMuted,
     fontSize: 12,
-    marginBottom: theme.spacing.md,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   prefill: {
-    color: theme.colors.text,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
     backgroundColor: '#FFF3CD',
     borderRadius: theme.radius.sm,
     padding: theme.spacing.sm,
-    fontSize: 12,
     marginBottom: theme.spacing.md,
   },
+  prefillText: {
+    ...typography.body,
+    flex: 1,
+    color: '#5A4200',
+    fontSize: 12,
+  },
   linkAction: {
-    color: theme.colors.primary,
-    fontWeight: '600',
-    fontSize: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     marginTop: -theme.spacing.sm,
     marginBottom: theme.spacing.md,
   },
-  multiline: {
-    height: 80,
-    paddingTop: theme.spacing.sm,
-    textAlignVertical: 'top',
+  linkText: {
+    ...typography.bodyMedium,
+    color: theme.colors.primary,
+    fontSize: 13,
   },
-  row: {
-    flexDirection: 'row',
-  },
-  dosisField: {
-    flex: 1,
-    marginRight: theme.spacing.sm,
-  },
-  dosisUnitField: {
-    flex: 1.2,
-  },
+  chipsWrap: { marginTop: -theme.spacing.xs, marginBottom: theme.spacing.md },
   unitLabel: {
+    ...typography.label,
     color: theme.colors.textMuted,
     fontSize: 13,
     marginBottom: theme.spacing.xs,
@@ -495,23 +496,6 @@ const styles = StyleSheet.create({
   chipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-  },
-  unitChip: {
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    color: theme.colors.text,
-    marginRight: theme.spacing.xs,
-    marginBottom: theme.spacing.xs,
-    fontSize: 12,
-    overflow: 'hidden',
-  },
-  unitChipSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-    color: theme.colors.primaryText,
+    gap: theme.spacing.xs,
   },
 });

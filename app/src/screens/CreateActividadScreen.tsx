@@ -4,14 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
+import { ActividadMainFields } from '@/components/ActividadMainFields';
 import { Button } from '@/components/Button';
 import {
   EMPTY_FITOSANITARIO_DRAFT,
@@ -19,15 +18,13 @@ import {
   FitosanitarioFields,
   parseFitosanitarioDraft,
 } from '@/components/FitosanitarioFields';
+import { FormActions } from '@/components/FormActions';
+import { FormHeader } from '@/components/FormHeader';
+import { IconCircle } from '@/components/IconCircle';
+import { PhotoPickerSection } from '@/components/PhotoPickerSection';
 import { Screen } from '@/components/Screen';
-import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
-import {
-  ACTIVIDAD_TYPE_LABELS,
-  ACTIVIDAD_TYPES,
-  ActividadType,
-  actividadesService,
-} from '@/services/actividades.service';
+import { ActividadType, actividadesService } from '@/services/actividades.service';
 import { Campana, campanasService } from '@/services/campanas.service';
 import { OfflineQueuedError } from '@/services/mutationQueue.service';
 import { Parcela, parcelasService } from '@/services/parcelas.service';
@@ -328,112 +325,43 @@ export function CreateActividadScreen({
   if (parcelas.length === 0) {
     return (
       <Screen>
-        <Text style={styles.title}>Nueva actividad</Text>
-        <Text style={styles.empty}>
-          Esta finca no tiene parcelas. Añade una parcela antes de registrar
-          actividades.
-        </Text>
-        <Button
-          title="Volver"
-          variant="ghost"
-          onPress={() => navigation.goBack()}
-        />
+        <FormHeader icon="notebook-plus-outline" title="Nueva actividad" />
+        <View style={styles.empty}>
+          <IconCircle name="map-marker-radius" size={64} />
+          <Text style={styles.emptyText}>
+            Esta finca no tiene parcelas. Añade una parcela antes de registrar
+            actividades.
+          </Text>
+        </View>
+        <Button title="Volver" icon="arrow-left" variant="ghost" onPress={() => navigation.goBack()} />
       </Screen>
     );
   }
 
   return (
     <Screen>
-      <ScrollView keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Nueva actividad</Text>
-
-        <Text style={styles.label}>Parcela</Text>
-        <View style={styles.chipsWrap}>
-          {parcelas.map((p) => {
-            const selected = p.id === parcelaId;
-            return (
-              <Text
-                key={p.id}
-                onPress={() => setParcelaId(p.id)}
-                style={[styles.chip, selected && styles.chipSelected]}
-              >
-                {p.name}
-              </Text>
-            );
-          })}
-        </View>
-
-        <Text style={styles.label}>Tipo</Text>
-        <View style={styles.chipsWrap}>
-          {ACTIVIDAD_TYPES.map((t) => {
-            const selected = t === type;
-            return (
-              <Text
-                key={t}
-                onPress={() => setType(t)}
-                style={[styles.chip, selected && styles.chipSelected]}
-              >
-                {ACTIVIDAD_TYPE_LABELS[t]}
-              </Text>
-            );
-          })}
-        </View>
-
-        {/* Campaña — optional tag. Lets the grower know later "in which
-            harvest season was this done" without re-registering anything.
-            We only show the picker when the finca actually has campañas. */}
-        {campanas.length > 0 ? (
-          <>
-            <Text style={styles.label}>Campaña — opcional</Text>
-            <View style={styles.chipsWrap}>
-              <Text
-                onPress={() => setCampanaId(null)}
-                style={[
-                  styles.chip,
-                  campanaId === null && styles.chipSelected,
-                ]}
-              >
-                Ninguna
-              </Text>
-              {campanas.map((c) => {
-                const selected = c.id === campanaId;
-                return (
-                  <Text
-                    key={c.id}
-                    onPress={() => setCampanaId(c.id)}
-                    style={[styles.chip, selected && styles.chipSelected]}
-                  >
-                    {c.name}
-                  </Text>
-                );
-              })}
-            </View>
-          </>
-        ) : null}
-
-        <TextField
-          label="Fecha (YYYY-MM-DD)"
-          value={performedAt}
-          onChangeText={setPerformedAt}
-          autoCapitalize="none"
-          keyboardType="numbers-and-punctuation"
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <FormHeader
+          icon="notebook-plus-outline"
+          title="Nueva actividad"
+          subtitle="Una labor en una parcela: tratamiento, riego, poda…"
         />
-        <TextField
-          label="Coste (€) — opcional"
-          value={costEur}
-          onChangeText={setCostEur}
-          keyboardType="decimal-pad"
-          placeholder="Ej. 120,50"
-        />
-        <TextField
-          label="Notas — opcional"
-          value={description}
-          onChangeText={setDescription}
-          placeholder="Observaciones de campo…"
-          multiline
-          numberOfLines={4}
-          textAlignVertical="top"
-          style={styles.notes}
+
+        <ActividadMainFields
+          parcelas={parcelas}
+          parcelaId={parcelaId}
+          onParcela={setParcelaId}
+          type={type}
+          onType={setType}
+          campanas={campanas}
+          campanaId={campanaId}
+          onCampana={setCampanaId}
+          performedAt={performedAt}
+          onPerformedAt={setPerformedAt}
+          costEur={costEur}
+          onCostEur={setCostEur}
+          description={description}
+          onDescription={setDescription}
         />
 
         {type === 'tratamiento_fitosanitario' ? (
@@ -446,66 +374,32 @@ export function CreateActividadScreen({
           />
         ) : null}
 
-        <Text style={styles.label}>
-          Fotos — opcional ({localPhotos.length}/{MAX_PHOTOS})
-        </Text>
-        {localPhotos.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.thumbRow}
-          >
-            {localPhotos.map((uri, idx) => (
-              <View key={`${uri}-${idx}`} style={styles.thumbWrap}>
-                <Image source={{ uri }} style={styles.thumb} />
-                <Pressable
-                  onPress={() => removePhoto(idx)}
-                  style={styles.thumbRemove}
-                  hitSlop={8}
-                  disabled={submitting}
-                >
-                  <Text style={styles.thumbRemoveText}>×</Text>
-                </Pressable>
-              </View>
-            ))}
-          </ScrollView>
+        <PhotoPickerSection
+          photos={localPhotos.map((uri, idx) => ({
+            key: `${uri}-${idx}`,
+            uri,
+            onRemove: () => removePhoto(idx),
+          }))}
+          max={MAX_PHOTOS}
+          onPick={(source) => void handlePick(source)}
+          disabled={submitting}
+        />
+
+        {uploadStage ? (
+          <View style={styles.stage}>
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+            <Text style={styles.stageText}>{uploadStage}</Text>
+          </View>
         ) : null}
-        <View style={styles.pickRow}>
-          <Button
-            title="Cámara"
-            variant="ghost"
-            onPress={() => void handlePick('camera')}
-            disabled={submitting || localPhotos.length >= MAX_PHOTOS}
-            style={styles.flex}
-          />
-          <View style={{ width: theme.spacing.sm }} />
-          <Button
-            title="Galería"
-            variant="ghost"
-            onPress={() => void handlePick('library')}
-            disabled={submitting || localPhotos.length >= MAX_PHOTOS}
-            style={styles.flex}
-          />
-        </View>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {uploadStage ? <Text style={styles.stage}>{uploadStage}</Text> : null}
-
-        <View style={styles.actions}>
-          <Button
-            title="Cancelar"
-            variant="ghost"
-            onPress={() => navigation.goBack()}
-            style={styles.flex}
-          />
-          <View style={{ width: theme.spacing.sm }} />
-          <Button
-            title="Crear"
-            onPress={onSubmit}
-            loading={submitting}
-            style={styles.flex}
-          />
-        </View>
+        <FormActions
+          error={error}
+          onCancel={() => navigation.goBack()}
+          onSubmit={() => void onSubmit()}
+          submitLabel="Crear"
+          submitIcon="plus"
+          submitting={submitting}
+        />
       </ScrollView>
     </Screen>
   );
@@ -513,97 +407,21 @@ export function CreateActividadScreen({
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: {
-    ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.lg,
-  },
-  label: {
-    ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    marginBottom: theme.spacing.xs,
-    marginTop: theme.spacing.sm,
-  },
-  chipsWrap: {
+  scroll: { paddingBottom: theme.spacing.xl },
+  stage: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: theme.spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    color: theme.colors.text,
-    marginRight: theme.spacing.xs,
-    marginBottom: theme.spacing.xs,
-    fontSize: 13,
-    overflow: 'hidden',
-  },
-  chipSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-    color: theme.colors.primaryText,
-  },
-  actions: {
-    flexDirection: 'row',
-    marginTop: theme.spacing.md,
-  },
-  flex: { flex: 1 },
-  error: {
-    color: theme.colors.danger,
+    alignItems: 'center',
+    gap: theme.spacing.sm,
     marginBottom: theme.spacing.md,
   },
-  empty: {
+  stageText: {
+    ...typography.body,
     color: theme.colors.textMuted,
-    marginBottom: theme.spacing.lg,
   },
-  notes: {
-    height: 110,
-    paddingTop: theme.spacing.sm,
-    paddingBottom: theme.spacing.sm,
-  },
-  thumbRow: {
-    marginBottom: theme.spacing.sm,
-  },
-  thumbWrap: {
-    marginRight: theme.spacing.sm,
-    position: 'relative',
-  },
-  thumb: {
-    width: 88,
-    height: 88,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.surface,
-  },
-  thumbRemove: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: theme.colors.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  thumbRemoveText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '700',
-    lineHeight: 16,
-  },
-  pickRow: {
-    flexDirection: 'row',
-    marginBottom: theme.spacing.sm,
-  },
-  stage: {
+  empty: { alignItems: 'center', gap: theme.spacing.md, marginBottom: theme.spacing.lg },
+  emptyText: {
+    ...typography.body,
     color: theme.colors.textMuted,
-    marginBottom: theme.spacing.sm,
+    textAlign: 'center',
   },
 });

@@ -4,15 +4,13 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
-import { Button } from '@/components/Button';
+import { ActividadMainFields } from '@/components/ActividadMainFields';
 import {
   EMPTY_FITOSANITARIO_DRAFT,
   FitosanitarioDraft,
@@ -20,12 +18,12 @@ import {
   fitosanitarioToDraft,
   parseFitosanitarioDraft,
 } from '@/components/FitosanitarioFields';
+import { FormActions } from '@/components/FormActions';
+import { FormHeader } from '@/components/FormHeader';
+import { PhotoPickerSection } from '@/components/PhotoPickerSection';
 import { Screen } from '@/components/Screen';
-import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
 import {
-  ACTIVIDAD_TYPE_LABELS,
-  ACTIVIDAD_TYPES,
   Actividad,
   ActividadType,
   actividadesService,
@@ -311,77 +309,21 @@ export function EditActividadScreen({
 
   return (
     <Screen>
-      <ScrollView keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Editar actividad</Text>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <FormHeader icon="notebook-edit-outline" title="Editar actividad" />
 
-        <Text style={styles.label}>Tipo</Text>
-        <View style={styles.chipsWrap}>
-          {ACTIVIDAD_TYPES.map((t) => {
-            const selected = t === type;
-            return (
-              <Text
-                key={t}
-                onPress={() => setType(t)}
-                style={[styles.chip, selected && styles.chipSelected]}
-              >
-                {ACTIVIDAD_TYPE_LABELS[t]}
-              </Text>
-            );
-          })}
-        </View>
-
-        {campanas.length > 0 ? (
-          <>
-            <Text style={styles.label}>Campaña — opcional</Text>
-            <View style={styles.chipsWrap}>
-              <Text
-                onPress={() => setCampanaId(null)}
-                style={[
-                  styles.chip,
-                  campanaId === null && styles.chipSelected,
-                ]}
-              >
-                Ninguna
-              </Text>
-              {campanas.map((c) => {
-                const selected = c.id === campanaId;
-                return (
-                  <Text
-                    key={c.id}
-                    onPress={() => setCampanaId(c.id)}
-                    style={[styles.chip, selected && styles.chipSelected]}
-                  >
-                    {c.name}
-                  </Text>
-                );
-              })}
-            </View>
-          </>
-        ) : null}
-
-        <TextField
-          label="Fecha (YYYY-MM-DD)"
-          value={performedAt}
-          onChangeText={setPerformedAt}
-          autoCapitalize="none"
-          keyboardType="numbers-and-punctuation"
-        />
-        <TextField
-          label="Coste (€) — opcional"
-          value={costEur}
-          onChangeText={setCostEur}
-          keyboardType="decimal-pad"
-          placeholder="Ej. 120,50"
-        />
-        <TextField
-          label="Notas — opcional"
-          value={description}
-          onChangeText={setDescription}
-          placeholder="Observaciones de campo…"
-          multiline
-          numberOfLines={4}
-          textAlignVertical="top"
-          style={styles.notes}
+        <ActividadMainFields
+          type={type}
+          onType={setType}
+          campanas={campanas}
+          campanaId={campanaId}
+          onCampana={setCampanaId}
+          performedAt={performedAt}
+          onPerformedAt={setPerformedAt}
+          costEur={costEur}
+          onCostEur={setCostEur}
+          description={description}
+          onDescription={setDescription}
         />
 
         {type === 'tratamiento_fitosanitario' ? (
@@ -393,82 +335,40 @@ export function EditActividadScreen({
           />
         ) : null}
 
-        <Text style={styles.label}>
-          Fotos ({totalPhotos}/{MAX_PHOTOS})
-        </Text>
-        {totalPhotos > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.thumbRow}
-          >
-            {remoteUrls.map((uri, idx) => (
-              <View key={`r-${uri}`} style={styles.thumbWrap}>
-                <Image source={{ uri }} style={styles.thumb} />
-                <Pressable
-                  onPress={() => removeRemote(idx)}
-                  style={styles.thumbRemove}
-                  hitSlop={8}
-                  disabled={submitting}
-                >
-                  <Text style={styles.thumbRemoveText}>×</Text>
-                </Pressable>
-              </View>
-            ))}
-            {newLocalUris.map((uri, idx) => (
-              <View key={`l-${uri}-${idx}`} style={styles.thumbWrap}>
-                <Image source={{ uri }} style={styles.thumb} />
-                <View style={styles.newBadge}>
-                  <Text style={styles.newBadgeText}>NUEVA</Text>
-                </View>
-                <Pressable
-                  onPress={() => removeLocal(idx)}
-                  style={styles.thumbRemove}
-                  hitSlop={8}
-                  disabled={submitting}
-                >
-                  <Text style={styles.thumbRemoveText}>×</Text>
-                </Pressable>
-              </View>
-            ))}
-          </ScrollView>
+        <PhotoPickerSection
+          photos={[
+            ...remoteUrls.map((uri, idx) => ({
+              key: `r-${uri}`,
+              uri,
+              onRemove: () => removeRemote(idx),
+            })),
+            ...newLocalUris.map((uri, idx) => ({
+              key: `l-${uri}-${idx}`,
+              uri,
+              isNew: true,
+              onRemove: () => removeLocal(idx),
+            })),
+          ]}
+          max={MAX_PHOTOS}
+          onPick={(source) => void handlePick(source)}
+          disabled={submitting}
+        />
+
+        {uploadStage ? (
+          <View style={styles.stage}>
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+            <Text style={styles.stageText}>{uploadStage}</Text>
+          </View>
         ) : null}
-        <View style={styles.pickRow}>
-          <Button
-            title="Cámara"
-            variant="ghost"
-            onPress={() => void handlePick('camera')}
-            disabled={submitting || totalPhotos >= MAX_PHOTOS}
-            style={styles.flex}
-          />
-          <View style={{ width: theme.spacing.sm }} />
-          <Button
-            title="Galería"
-            variant="ghost"
-            onPress={() => void handlePick('library')}
-            disabled={submitting || totalPhotos >= MAX_PHOTOS}
-            style={styles.flex}
-          />
-        </View>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {uploadStage ? <Text style={styles.stage}>{uploadStage}</Text> : null}
-
-        <View style={styles.actions}>
-          <Button
-            title="Cancelar"
-            variant="ghost"
-            onPress={() => navigation.goBack()}
-            style={styles.flex}
-          />
-          <View style={{ width: theme.spacing.sm }} />
-          <Button
-            title="Guardar"
-            onPress={onSubmit}
-            loading={submitting}
-            style={styles.flex}
-          />
-        </View>
+        <FormActions
+          error={error}
+          onCancel={() => navigation.goBack()}
+          onSubmit={() => void onSubmit()}
+          submitLabel="Guardar"
+          submitIcon="content-save-outline"
+          submitting={submitting}
+        />
       </ScrollView>
     </Screen>
   );
@@ -476,107 +376,21 @@ export function EditActividadScreen({
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: {
-    ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.lg,
-  },
-  label: {
-    ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    marginBottom: theme.spacing.xs,
-    marginTop: theme.spacing.sm,
-  },
-  chipsWrap: {
+  scroll: { paddingBottom: theme.spacing.xl },
+  stage: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: theme.spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    color: theme.colors.text,
-    marginRight: theme.spacing.xs,
-    marginBottom: theme.spacing.xs,
-    fontSize: 13,
-    overflow: 'hidden',
-  },
-  chipSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-    color: theme.colors.primaryText,
-  },
-  actions: {
-    flexDirection: 'row',
-    marginTop: theme.spacing.md,
-  },
-  flex: { flex: 1 },
-  error: {
-    color: theme.colors.danger,
+    alignItems: 'center',
+    gap: theme.spacing.sm,
     marginBottom: theme.spacing.md,
   },
-  notes: {
-    height: 110,
-    paddingTop: theme.spacing.sm,
-    paddingBottom: theme.spacing.sm,
-  },
-  thumbRow: {
-    marginBottom: theme.spacing.sm,
-  },
-  thumbWrap: {
-    marginRight: theme.spacing.sm,
-    position: 'relative',
-  },
-  thumb: {
-    width: 88,
-    height: 88,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.surface,
-  },
-  thumbRemove: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: theme.colors.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  thumbRemoveText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '700',
-    lineHeight: 16,
-  },
-  newBadge: {
-    position: 'absolute',
-    bottom: 4,
-    left: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    backgroundColor: theme.colors.primary,
-  },
-  newBadgeText: {
-    color: theme.colors.primaryText,
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  pickRow: {
-    flexDirection: 'row',
-    marginBottom: theme.spacing.sm,
-  },
-  stage: {
+  stageText: {
+    ...typography.body,
     color: theme.colors.textMuted,
-    marginBottom: theme.spacing.sm,
+  },
+  empty: { alignItems: 'center', gap: theme.spacing.md, marginBottom: theme.spacing.lg },
+  emptyText: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    textAlign: 'center',
   },
 });

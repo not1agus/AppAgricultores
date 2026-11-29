@@ -1,15 +1,14 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { FormActions } from '@/components/FormActions';
+import { FormHeader } from '@/components/FormHeader';
+import { FormSection } from '@/components/FormSection';
+import { IconCircle, IconName } from '@/components/IconCircle';
+import { InfoRow } from '@/components/InfoRow';
 import { ParcelaMap } from '@/components/ParcelaMap';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
@@ -143,295 +142,226 @@ export function CreateParcelaScreen({
     }
   }
 
+  function sigpacField(key: keyof SigpacForm, label: string, maxLength: number): JSX.Element {
+    return (
+      <View style={styles.refCell}>
+        <TextField
+          label={label}
+          value={sigpacForm[key]}
+          onChangeText={(v) => setSigpacField(key, v)}
+          keyboardType="number-pad"
+          maxLength={maxLength}
+        />
+      </View>
+    );
+  }
+
   return (
     <Screen>
-      <ScrollView keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Nueva parcela</Text>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <FormHeader
+          icon="map-marker-plus-outline"
+          title="Nueva parcela"
+          subtitle="Desde su referencia SIGPAC (recomendado) o a mano."
+        />
 
         <View style={styles.modeRow}>
-          <Text
+          <ModeOption
+            icon="map-search-outline"
+            label="Desde SIGPAC"
+            selected={mode === 'sigpac'}
             onPress={() => {
               setMode('sigpac');
               setError(null);
             }}
-            style={[styles.modeChip, mode === 'sigpac' && styles.modeChipActive]}
-          >
-            Desde SIGPAC
-          </Text>
-          <Text
+          />
+          <ModeOption
+            icon="pencil-outline"
+            label="Manual"
+            selected={mode === 'manual'}
             onPress={() => {
               setMode('manual');
               setError(null);
             }}
-            style={[styles.modeChip, mode === 'manual' && styles.modeChipActive]}
-          >
-            Manual
-          </Text>
+          />
         </View>
 
-        <TextField
-          label="Nombre"
-          value={name}
-          onChangeText={(v) => {
-            setName(v);
-            setError(null);
-          }}
-          placeholder="Ej. Olivar de la Loma"
-          autoFocus
-        />
-
-        {mode === 'sigpac' ? (
-          <>
-            <Text style={styles.sectionTitle}>Referencia SIGPAC</Text>
-            <Text style={styles.help}>
-              Introduce los códigos SIGPAC sin ceros sobrantes. Agregado y Zona suelen ser 0. Recinto es opcional; si lo omites se usan todos los recintos de la parcela.
-            </Text>
-
-            <View style={styles.refRow}>
-              <View style={styles.refCellSmall}>
-                <TextField
-                  label="Prov."
-                  value={sigpacForm.provincia}
-                  onChangeText={(v) => setSigpacField('provincia', v)}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                />
-              </View>
-              <View style={styles.refCell}>
-                <TextField
-                  label="Municipio"
-                  value={sigpacForm.municipio}
-                  onChangeText={(v) => setSigpacField('municipio', v)}
-                  keyboardType="number-pad"
-                  maxLength={3}
-                />
-              </View>
-              <View style={styles.refCellSmall}>
-                <TextField
-                  label="Agr."
-                  value={sigpacForm.agregado}
-                  onChangeText={(v) => setSigpacField('agregado', v)}
-                  keyboardType="number-pad"
-                  maxLength={3}
-                />
-              </View>
-              <View style={styles.refCellSmall}>
-                <TextField
-                  label="Zona"
-                  value={sigpacForm.zona}
-                  onChangeText={(v) => setSigpacField('zona', v)}
-                  keyboardType="number-pad"
-                  maxLength={3}
-                />
-              </View>
-            </View>
-
-            <View style={styles.refRow}>
-              <View style={styles.refCell}>
-                <TextField
-                  label="Polígono"
-                  value={sigpacForm.poligono}
-                  onChangeText={(v) => setSigpacField('poligono', v)}
-                  keyboardType="number-pad"
-                  maxLength={5}
-                />
-              </View>
-              <View style={styles.refCell}>
-                <TextField
-                  label="Parcela"
-                  value={sigpacForm.parcela}
-                  onChangeText={(v) => setSigpacField('parcela', v)}
-                  keyboardType="number-pad"
-                  maxLength={5}
-                />
-              </View>
-              <View style={styles.refCell}>
-                <TextField
-                  label="Recinto"
-                  value={sigpacForm.recinto}
-                  onChangeText={(v) => setSigpacField('recinto', v)}
-                  keyboardType="number-pad"
-                  maxLength={5}
-                />
-              </View>
-            </View>
-
-            <Button
-              title="Consultar SIGPAC"
-              variant="ghost"
-              onPress={onLookup}
-              loading={lookingUp}
-              disabled={lookingUp}
-            />
-
-            {sigpacResult ? (
-              <Card style={styles.previewCard}>
-                <Text style={styles.previewTitle}>Parcela encontrada</Text>
-                <View style={styles.previewRow}>
-                  <Text style={styles.previewLabel}>Referencia</Text>
-                  <Text style={styles.previewValue}>
-                    {refLabel(sigpacResult.reference)}
-                  </Text>
-                </View>
-                <View style={styles.previewRow}>
-                  <Text style={styles.previewLabel}>Superficie</Text>
-                  <Text style={styles.previewValue}>
-                    {sigpacResult.areaHa !== null
-                      ? `${sigpacResult.areaHa.toFixed(2)} ha`
-                      : '—'}
-                  </Text>
-                </View>
-                <View style={styles.previewRow}>
-                  <Text style={styles.previewLabel}>Geometría</Text>
-                  <Text style={styles.previewValue}>
-                    {sigpacResult.geometry.type}
-                  </Text>
-                </View>
-                <ParcelaMap
-                  shapes={[{ geometry: sigpacResult.geometry, label: '' }]}
-                />
-              </Card>
-            ) : (
-              <Text style={styles.help}>
-                {lookingUp
-                  ? null
-                  : 'Pulsa «Consultar SIGPAC» para previsualizar la parcela antes de guardarla.'}
-              </Text>
-            )}
-          </>
-        ) : (
-          <>
-            <Text style={styles.sectionTitle}>Datos manuales</Text>
-            <Text style={styles.help}>
-              Si no tienes la referencia SIGPAC, registra la parcela sólo con
-              el nombre y, opcionalmente, la superficie estimada.
-            </Text>
+        <FormSection icon="form-textbox" title="Datos de la parcela">
+          <TextField
+            label="Nombre"
+            icon="map-marker-radius"
+            value={name}
+            onChangeText={(v) => {
+              setName(v);
+              setError(null);
+            }}
+            placeholder="Ej. Olivar de la Loma"
+            autoFocus
+          />
+          {mode === 'manual' ? (
             <TextField
-              label="Superficie (ha) — opcional"
+              label="Superficie (ha), opcional"
+              icon="ruler-square"
               value={manualAreaHa}
               onChangeText={setManualAreaHa}
               keyboardType="decimal-pad"
               placeholder="Ej. 4,2"
             />
-          </>
+          ) : null}
+        </FormSection>
+
+        {mode === 'sigpac' ? (
+          <FormSection
+            icon="identifier"
+            title="Referencia SIGPAC"
+            hint="Sin ceros sobrantes. Agregado y Zona suelen ser 0. Recinto es opcional; si lo omites se usan todos los recintos de la parcela."
+          >
+            <View style={styles.refRow}>
+              {sigpacField('provincia', 'Prov.', 2)}
+              {sigpacField('municipio', 'Munic.', 3)}
+              {sigpacField('agregado', 'Agr.', 3)}
+              {sigpacField('zona', 'Zona', 3)}
+            </View>
+            <View style={styles.refRow}>
+              {sigpacField('poligono', 'Polígono', 5)}
+              {sigpacField('parcela', 'Parcela', 5)}
+              {sigpacField('recinto', 'Recinto', 5)}
+            </View>
+            <Button
+              title="Consultar SIGPAC"
+              icon="map-search-outline"
+              variant="ghost"
+              onPress={() => void onLookup()}
+              loading={lookingUp}
+              disabled={lookingUp}
+              style={styles.lookup}
+            />
+          </FormSection>
+        ) : (
+          <View style={styles.manualNote}>
+            <IconCircle name="information-outline" tone="neutral" size={32} />
+            <Text style={styles.manualNoteText}>
+              Sin referencia SIGPAC la parcela no se podrá exportar al Cuaderno
+              Digital hasta que la añadas desde «Editar parcela».
+            </Text>
+          </View>
         )}
 
-        {lookingUp && mode === 'sigpac' ? (
-          <View style={styles.center}>
-            <ActivityIndicator color={theme.colors.primary} />
-          </View>
+        {mode === 'sigpac' && sigpacResult ? (
+          <FormSection icon="check-decagram-outline" title="Parcela encontrada">
+            <InfoRow icon="identifier" label="Referencia" value={refLabel(sigpacResult.reference)} />
+            <InfoRow
+              icon="ruler-square"
+              label="Superficie"
+              value={
+                sigpacResult.areaHa !== null
+                  ? `${sigpacResult.areaHa.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha`
+                  : '—'
+              }
+            />
+            <View style={styles.map}>
+              <ParcelaMap shapes={[{ geometry: sigpacResult.geometry, label: '' }]} />
+            </View>
+          </FormSection>
+        ) : mode === 'sigpac' && !lookingUp ? (
+          <Text style={styles.help}>
+            Pulsa «Consultar SIGPAC» para previsualizar la parcela antes de guardarla.
+          </Text>
         ) : null}
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        <View style={styles.actions}>
-          <Button
-            title="Cancelar"
-            variant="ghost"
-            onPress={() => navigation.goBack()}
-            style={styles.flex}
-          />
-          <View style={{ width: theme.spacing.sm }} />
-          <Button
-            title="Crear"
-            onPress={onSubmit}
-            loading={submitting}
-            disabled={submitting}
-            style={styles.flex}
-          />
-        </View>
+        <FormActions
+          error={error}
+          onCancel={() => navigation.goBack()}
+          onSubmit={() => void onSubmit()}
+          submitLabel="Crear"
+          submitIcon="plus"
+          submitting={submitting}
+          submitDisabled={submitting}
+        />
       </ScrollView>
     </Screen>
   );
 }
 
+function ModeOption({
+  icon,
+  label,
+  selected,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}): JSX.Element {
+  const fg = selected ? theme.colors.primaryText : theme.colors.primary;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={[styles.modeOption, selected && styles.modeOptionSelected]}
+    >
+      <Icon name={icon} size={20} color={fg} />
+      <Text style={[styles.modeLabel, { color: fg }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  title: {
-    ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.lg,
-  },
+  scroll: { paddingBottom: theme.spacing.xl },
   modeRow: {
     flexDirection: 'row',
+    gap: theme.spacing.sm,
     marginBottom: theme.spacing.lg,
   },
-  modeChip: {
+  modeOption: {
     flex: 1,
-    textAlign: 'center',
-    paddingVertical: theme.spacing.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    color: theme.colors.text,
-    fontWeight: '600',
-    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: theme.radius.pill,
+    backgroundColor: 'rgba(62, 82, 25, 0.10)',
   },
-  modeChipActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-    color: theme.colors.primaryText,
-  },
-  sectionTitle: {
+  modeOptionSelected: { backgroundColor: theme.colors.primary },
+  modeLabel: {
     ...typography.headline,
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.text,
-    marginTop: theme.spacing.sm,
-    marginBottom: theme.spacing.xs,
-  },
-  help: {
-    color: theme.colors.textMuted,
-    fontSize: 13,
-    marginBottom: theme.spacing.md,
+    fontSize: 15,
   },
   refRow: {
     flexDirection: 'row',
+    gap: theme.spacing.sm,
   },
-  refCell: {
+  refCell: { flex: 1, minWidth: 0 },
+  lookup: { marginBottom: theme.spacing.md },
+  manualNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.surfaceLow,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.lg,
+  },
+  manualNoteText: {
+    ...typography.body,
     flex: 1,
-    marginRight: theme.spacing.sm,
+    color: theme.colors.textMuted,
+    fontSize: 12,
   },
-  refCellSmall: {
-    width: 84,
-    marginRight: theme.spacing.sm,
-  },
-  previewCard: {
-    marginTop: theme.spacing.md,
-  },
-  previewTitle: {
-    fontWeight: '700',
-    color: theme.colors.text,
-    fontSize: 15,
+  map: {
+    borderRadius: theme.radius.md,
+    overflow: 'hidden',
+    marginTop: theme.spacing.sm,
     marginBottom: theme.spacing.sm,
   },
-  previewRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: theme.spacing.xs,
-  },
-  previewLabel: {
+  help: {
+    ...typography.body,
     color: theme.colors.textMuted,
     fontSize: 13,
-  },
-  previewValue: {
-    color: theme.colors.text,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  center: {
-    alignItems: 'center',
-    marginVertical: theme.spacing.md,
-  },
-  actions: {
-    flexDirection: 'row',
-    marginTop: theme.spacing.lg,
-  },
-  flex: { flex: 1 },
-  error: {
-    color: theme.colors.danger,
-    marginTop: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
+    marginTop: -theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
   },
 });

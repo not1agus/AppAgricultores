@@ -1,15 +1,16 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/Button';
+import { FormActions } from '@/components/FormActions';
+import { FormHeader } from '@/components/FormHeader';
+import { FormSection } from '@/components/FormSection';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
 import { campanasService } from '@/services/campanas.service';
 import { scheduleCampanaNotifications } from '@/services/notifications.service';
 import { theme } from '@/theme';
-import { typography } from '@/typography';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'EditCampana'>;
 
@@ -104,67 +105,55 @@ export function EditCampanaScreen({ route, navigation }: Props): JSX.Element {
 
   return (
     <Screen>
-      <Text style={styles.title}>Editar campaña</Text>
-      <TextField
-        label="Nombre"
-        value={name}
-        onChangeText={setName}
-        placeholder="Ej. Cosecha 2025/26"
-      />
-      <TextField
-        label="Inicio (YYYY-MM-DD)"
-        value={startDate}
-        onChangeText={setStartDate}
-        placeholder="2025-10-01"
-        autoCapitalize="none"
-        keyboardType="numbers-and-punctuation"
-      />
-      <TextField
-        label="Fin (YYYY-MM-DD) — opcional"
-        value={endDate}
-        onChangeText={setEndDate}
-        placeholder="Vacío = campaña en curso"
-        autoCapitalize="none"
-        keyboardType="numbers-and-punctuation"
-      />
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      <View style={styles.actions}>
-        <Button
-          title="Cancelar"
-          variant="ghost"
-          onPress={() => navigation.goBack()}
-          style={styles.flex}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <FormHeader icon="calendar-edit" title="Editar campaña" />
+        <FormSection icon="form-textbox" title="Datos de la campaña">
+          <TextField
+            label="Nombre"
+            icon="calendar-range"
+            value={name}
+            onChangeText={setName}
+            placeholder="Ej. Cosecha 2025/26"
+          />
+        </FormSection>
+        <FormSection
+          icon="calendar-clock"
+          title="Fechas"
+          hint="Puedes dejar la fecha de fin vacía y rellenarla cuando termine la campaña."
+        >
+          <TextField
+            label="Inicio (AAAA-MM-DD)"
+            icon="calendar-start"
+            value={startDate}
+            onChangeText={setStartDate}
+            placeholder="2025-10-01"
+            autoCapitalize="none"
+            keyboardType="numbers-and-punctuation"
+          />
+          <TextField
+            label="Fin (AAAA-MM-DD), opcional"
+            icon="calendar-end"
+            value={endDate}
+            onChangeText={setEndDate}
+            placeholder="Vacío = campaña en curso"
+            autoCapitalize="none"
+            keyboardType="numbers-and-punctuation"
+          />
+        </FormSection>
+        <FormActions
+          error={error}
+          onCancel={() => navigation.goBack()}
+          onSubmit={() => void onSubmit()}
+          submitLabel="Guardar"
+          submitIcon="content-save-outline"
+          submitting={submitting}
         />
-        <View style={{ width: theme.spacing.sm }} />
-        <Button
-          title="Guardar"
-          onPress={onSubmit}
-          loading={submitting}
-          style={styles.flex}
-        />
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: {
-    ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.lg,
-  },
-  actions: {
-    flexDirection: 'row',
-    marginTop: theme.spacing.md,
-  },
-  flex: { flex: 1 },
-  error: {
-    color: theme.colors.danger,
-    marginBottom: theme.spacing.md,
-  },
+  scroll: { paddingBottom: theme.spacing.xl },
 });

@@ -1,15 +1,16 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
-import { Button } from '@/components/Button';
+import { FormActions } from '@/components/FormActions';
+import { FormHeader } from '@/components/FormHeader';
+import { FormSection } from '@/components/FormSection';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
 import { campanasService } from '@/services/campanas.service';
 import { scheduleCampanaNotifications } from '@/services/notifications.service';
 import { theme } from '@/theme';
-import { typography } from '@/typography';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'CreateCampana'>;
 
@@ -72,77 +73,59 @@ export function CreateCampanaScreen({ route, navigation }: Props): JSX.Element {
 
   return (
     <Screen>
-      <Text style={styles.title}>Nueva campaña</Text>
-      <TextField
-        label="Nombre"
-        value={name}
-        onChangeText={setName}
-        placeholder="Ej. Cosecha 2025/26"
-        autoFocus
-      />
-      <TextField
-        label="Inicio (YYYY-MM-DD)"
-        value={startDate}
-        onChangeText={setStartDate}
-        placeholder="2025-10-01"
-        autoCapitalize="none"
-        keyboardType="numbers-and-punctuation"
-      />
-      <TextField
-        label="Fin (YYYY-MM-DD) — opcional"
-        value={endDate}
-        onChangeText={setEndDate}
-        placeholder="Déjalo vacío si aún no lo sabes"
-        autoCapitalize="none"
-        keyboardType="numbers-and-punctuation"
-      />
-      <Text style={styles.hint}>
-        Puedes dejar la fecha de fin vacía y rellenarla cuando termine la
-        campaña.
-      </Text>
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      <View style={styles.actions}>
-        <Button
-          title="Cancelar"
-          variant="ghost"
-          onPress={() => navigation.goBack()}
-          style={styles.flex}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <FormHeader
+          icon="calendar-plus"
+          title="Nueva campaña"
+          subtitle="Un periodo de cosecha para llevar ingresos, gastos y rentabilidad."
         />
-        <View style={{ width: theme.spacing.sm }} />
-        <Button
-          title="Crear"
-          onPress={onSubmit}
-          loading={submitting}
-          style={styles.flex}
+        <FormSection icon="form-textbox" title="Datos de la campaña">
+          <TextField
+            label="Nombre"
+            icon="calendar-range"
+            value={name}
+            onChangeText={setName}
+            placeholder="Ej. Cosecha 2025/26"
+            autoFocus
+          />
+        </FormSection>
+        <FormSection
+          icon="calendar-clock"
+          title="Fechas"
+          hint="Puedes dejar la fecha de fin vacía y rellenarla cuando termine la campaña."
+        >
+          <TextField
+            label="Inicio (AAAA-MM-DD)"
+            icon="calendar-start"
+            value={startDate}
+            onChangeText={setStartDate}
+            placeholder="2025-10-01"
+            autoCapitalize="none"
+            keyboardType="numbers-and-punctuation"
+          />
+          <TextField
+            label="Fin (AAAA-MM-DD), opcional"
+            icon="calendar-end"
+            value={endDate}
+            onChangeText={setEndDate}
+            placeholder="Déjalo vacío si aún no lo sabes"
+            autoCapitalize="none"
+            keyboardType="numbers-and-punctuation"
+          />
+        </FormSection>
+        <FormActions
+          error={error}
+          onCancel={() => navigation.goBack()}
+          onSubmit={() => void onSubmit()}
+          submitLabel="Crear"
+          submitIcon="plus"
+          submitting={submitting}
         />
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  title: {
-    ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.lg,
-  },
-  actions: {
-    flexDirection: 'row',
-    marginTop: theme.spacing.md,
-  },
-  flex: { flex: 1 },
-  hint: {
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    marginTop: -theme.spacing.xs,
-    marginBottom: theme.spacing.md,
-  },
-  error: {
-    color: theme.colors.danger,
-    marginBottom: theme.spacing.md,
-  },
+  scroll: { paddingBottom: theme.spacing.xl },
 });

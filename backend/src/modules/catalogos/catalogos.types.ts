@@ -49,3 +49,43 @@ export function codigoKey(ref: CodigoRef): string {
 export function findUnknownCodigos(refs: CodigoRef[], known: Set<string>): CodigoRef[] {
   return refs.filter((r) => !known.has(codigoKey(r)));
 }
+
+/** Campos con códigos SIEX de un tratamiento (subconjunto de `Fitosanitario`). */
+export interface SiexCodigosFields {
+  siexProblematica?: { tipo: 'enfermedad' | 'plaga' | 'mala_hierba' | 'regulador'; codigo: number }[] | null;
+  siexJustificacion?: number[] | null;
+  siexTipoProducto?: number | null;
+  siexUnidad?: number | null;
+  siexEficacia?: number | null;
+  siexEstadoFenologico?: number | null;
+}
+
+/** Todos los códigos SIEX de un tratamiento, cada uno con su catálogo. */
+export function siexCodigosOf(f: SiexCodigosFields | null): CodigoRef[] {
+  if (!f) return [];
+  const refs: CodigoRef[] = (f.siexProblematica ?? []).map((p) => ({
+    catalogo: p.tipo,
+    codigo: p.codigo,
+  }));
+  for (const codigo of f.siexJustificacion ?? []) refs.push({ catalogo: 'justificacion', codigo });
+  const single: Array<[SiexCatalogo, number | null | undefined]> = [
+    ['tipo_producto', f.siexTipoProducto],
+    ['unidad', f.siexUnidad],
+    ['eficacia', f.siexEficacia],
+    ['estado_fenologico', f.siexEstadoFenologico],
+  ];
+  for (const [catalogo, codigo] of single) {
+    if (codigo != null) refs.push({ catalogo, codigo });
+  }
+  return refs;
+}
+
+/**
+ * Códigos de `next` que no estaban ya guardados en `prev`. Al editar solo se
+ * validan estos: un código guardado que el FEGA retire después no debe
+ * impedir editar el resto del tratamiento.
+ */
+export function onlyNewCodigos(next: CodigoRef[], prev: CodigoRef[]): CodigoRef[] {
+  const stored = new Set(prev.map(codigoKey));
+  return next.filter((r) => !stored.has(codigoKey(r)));
+}

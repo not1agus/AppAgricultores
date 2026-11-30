@@ -1,4 +1,4 @@
-import { findUnknownCodigos } from './catalogos.types';
+import { findUnknownCodigos, onlyNewCodigos, siexCodigosOf } from './catalogos.types';
 
 describe('findUnknownCodigos', () => {
   const known = new Set(['plaga:12']);
@@ -27,5 +27,50 @@ describe('findUnknownCodigos', () => {
     expect(findUnknownCodigos([{ catalogo: 'unidad', codigo: 4 }], new Set())).toEqual([
       { catalogo: 'unidad', codigo: 4 },
     ]);
+  });
+});
+
+describe('siexCodigosOf', () => {
+  it('maps every siex field to its catalogue', () => {
+    expect(
+      siexCodigosOf({
+        siexProblematica: [
+          { tipo: 'plaga', codigo: 12 },
+          { tipo: 'mala_hierba', codigo: 22 },
+        ],
+        siexJustificacion: [1, 3],
+        siexTipoProducto: 1,
+        siexUnidad: 4,
+        siexEficacia: 2,
+        siexEstadoFenologico: 5,
+      }),
+    ).toEqual([
+      { catalogo: 'plaga', codigo: 12 },
+      { catalogo: 'mala_hierba', codigo: 22 },
+      { catalogo: 'justificacion', codigo: 1 },
+      { catalogo: 'justificacion', codigo: 3 },
+      { catalogo: 'tipo_producto', codigo: 1 },
+      { catalogo: 'unidad', codigo: 4 },
+      { catalogo: 'eficacia', codigo: 2 },
+      { catalogo: 'estado_fenologico', codigo: 5 },
+    ]);
+  });
+
+  it('returns nothing for a record without codes or no record', () => {
+    expect(siexCodigosOf({})).toEqual([]);
+    expect(siexCodigosOf(null)).toEqual([]);
+  });
+});
+
+describe('onlyNewCodigos', () => {
+  const a = { catalogo: 'plaga' as const, codigo: 12 };
+  const b = { catalogo: 'unidad' as const, codigo: 4 };
+
+  it('keeps only codes that were not stored before', () => {
+    expect(onlyNewCodigos([a, b], [a])).toEqual([b]);
+  });
+
+  it('ignores codes already stored even if retired from the catalogue', () => {
+    expect(onlyNewCodigos([a], [a])).toEqual([]);
   });
 });

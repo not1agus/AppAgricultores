@@ -4,6 +4,8 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../../common/errors';
+import { catalogosService } from '../catalogos/catalogos.service';
+import { onlyNewCodigos, siexCodigosOf } from '../catalogos/catalogos.types';
 import { fincasService } from '../fincas/fincas.service';
 import {
   Actividad,
@@ -156,6 +158,7 @@ export const actividadesService = {
     if (input.campanaId !== undefined) {
       await assertCampanaInFinca(input.campanaId, fincaId);
     }
+    await catalogosService.assertCodigos(siexCodigosOf(input.fitosanitario ?? null));
 
     const supabase = getSupabaseServiceClient();
     const { data, error } = await supabase
@@ -186,6 +189,11 @@ export const actividadesService = {
   ): Promise<Actividad> {
     const row = await loadWithFincaOrThrow(actividadId);
     await assertCanMutate(row, userId, 'edit');
+    if (input.fitosanitario !== undefined) {
+      await catalogosService.assertCodigos(
+        onlyNewCodigos(siexCodigosOf(input.fitosanitario), siexCodigosOf(row.fitosanitario)),
+      );
+    }
 
     const patch: Record<string, unknown> = {};
     if (input.type !== undefined) patch['type'] = input.type;

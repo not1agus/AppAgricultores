@@ -41,7 +41,7 @@ async function fetchJson(url: string): Promise<unknown> {
   } catch (err) {
     if (err instanceof AppError) throw err;
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new SigpacServiceError('Upstream request timed out', 'SIGPAC_TIMEOUT');
+      throw new SigpacServiceError('SIGPAC tarda demasiado en responder. Inténtalo de nuevo.', 'SIGPAC_TIMEOUT');
     }
     throw new SigpacServiceError(
       err instanceof Error ? err.message : 'Upstream request failed',
@@ -57,12 +57,12 @@ function extractGeometry(geojson: unknown): GeoJsonGeometry {
   if (fc['type'] === 'FeatureCollection') {
     const features = fc['features'] as Array<Record<string, unknown>>;
     if (!features?.length) {
-      throw new NotFoundError('No SIGPAC feature found for reference', 'SIGPAC_NOT_FOUND');
+      throw new NotFoundError('No existe ningún recinto SIGPAC con esa referencia.', 'SIGPAC_NOT_FOUND');
     }
     // Merge multiple recintos into a MultiPolygon when there are several
     if (features.length === 1) {
       const geom = features[0]?.['geometry'] as GeoJsonGeometry | undefined;
-      if (!geom) throw new SigpacServiceError('Feature has no geometry');
+      if (!geom) throw new SigpacServiceError('El recinto SIGPAC no tiene geometría.');
       return geom;
     }
     const polygons: number[][][][] = [];
@@ -72,13 +72,13 @@ function extractGeometry(geojson: unknown): GeoJsonGeometry {
       if (geom.type === 'Polygon') polygons.push(geom.coordinates);
       else if (geom.type === 'MultiPolygon') polygons.push(...geom.coordinates);
     }
-    if (polygons.length === 0) throw new NotFoundError('No geometry in SIGPAC response', 'SIGPAC_NOT_FOUND');
+    if (polygons.length === 0) throw new NotFoundError('SIGPAC no ha devuelto la geometría del recinto.', 'SIGPAC_NOT_FOUND');
     return { type: 'MultiPolygon', coordinates: polygons };
   }
 
   if (fc['type'] === 'Feature') {
     const geom = fc['geometry'] as GeoJsonGeometry | undefined;
-    if (!geom) throw new SigpacServiceError('Feature has no geometry');
+    if (!geom) throw new SigpacServiceError('El recinto SIGPAC no tiene geometría.');
     return geom;
   }
 
@@ -86,7 +86,7 @@ function extractGeometry(geojson: unknown): GeoJsonGeometry {
     return fc as unknown as GeoJsonGeometry;
   }
 
-  throw new SigpacServiceError('Unexpected GeoJSON structure from SIGPAC');
+  throw new SigpacServiceError('SIGPAC ha devuelto datos con un formato inesperado.');
 }
 
 // Fields already in hectares from sigpac-hubcloud CSP API

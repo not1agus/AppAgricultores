@@ -32,7 +32,7 @@ async function loadOrThrow(campanaId: string): Promise<CampanaRow> {
     .eq('id', campanaId)
     .single();
   if (error || !data) {
-    throw new NotFoundError('Campana not found', 'CAMPANA_NOT_FOUND');
+    throw new NotFoundError('Campaña no encontrada.', 'CAMPANA_NOT_FOUND');
   }
   return data as CampanaRow;
 }
@@ -104,7 +104,7 @@ export const campanasService = {
         : row.end_date;
     if (nextEnd !== null && nextEnd < nextStart) {
       throw new BadRequestError(
-        'endDate must be on or after startDate',
+        'La fecha de fin no puede ser anterior a la de inicio.',
         'INVALID_CAMPANA_PERIOD',
       );
     }
@@ -117,7 +117,7 @@ export const campanasService = {
       .select(CAMPANA_COLUMNS)
       .single();
     if (error || !data) {
-      throw error ?? new NotFoundError('Campana not found', 'CAMPANA_NOT_FOUND');
+      throw error ?? new NotFoundError('Campaña no encontrada.', 'CAMPANA_NOT_FOUND');
     }
     return toCampana(data as CampanaRow);
   },

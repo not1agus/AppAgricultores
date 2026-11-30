@@ -38,14 +38,14 @@ async function getMembership(
 
 async function assertMember(fincaId: string, userId: string): Promise<MemberRole> {
   const role = await getMembership(fincaId, userId);
-  if (!role) throw new NotFoundError('Finca not found', 'FINCA_NOT_FOUND');
+  if (!role) throw new NotFoundError('Finca no encontrada.', 'FINCA_NOT_FOUND');
   return role;
 }
 
 async function assertOwner(fincaId: string, userId: string): Promise<void> {
   const role = await assertMember(fincaId, userId);
   if (role !== 'owner') {
-    throw new ForbiddenError('Not a finca owner', 'FORBIDDEN_FINCA');
+    throw new ForbiddenError('Solo el dueño de la finca puede hacer esto.', 'FORBIDDEN_FINCA');
   }
 }
 
@@ -81,7 +81,7 @@ export const fincasService = {
       .eq('id', fincaId)
       .single();
     if (error || !data) {
-      throw new NotFoundError('Finca not found', 'FINCA_NOT_FOUND');
+      throw new NotFoundError('Finca no encontrada.', 'FINCA_NOT_FOUND');
     }
     return toFinca(data as FincaRow, role);
   },
@@ -117,7 +117,7 @@ export const fincasService = {
       .select(FINCA_COLUMNS)
       .single();
     if (error || !data) {
-      throw error ?? new NotFoundError('Finca not found', 'FINCA_NOT_FOUND');
+      throw error ?? new NotFoundError('Finca no encontrada.', 'FINCA_NOT_FOUND');
     }
     return toFinca(data as FincaRow, 'owner');
   },

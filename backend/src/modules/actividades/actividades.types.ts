@@ -109,7 +109,7 @@ export const listActividadesQuerySchema = z
     type: actividadTypeSchema.optional(),
   })
   .refine((v) => v.parcelaId !== undefined || v.fincaId !== undefined, {
-    message: 'Either parcelaId or fincaId is required',
+    message: 'Indica una parcela o una finca.',
     path: ['parcelaId'],
   });
 export type ListActividadesQuery = z.infer<typeof listActividadesQuerySchema>;

@@ -35,7 +35,7 @@ export async function requireAuth(
   try {
     const token = extractBearerToken(req);
     if (!token) {
-      throw new UnauthorizedError('Missing bearer token', 'MISSING_TOKEN');
+      throw new UnauthorizedError('Falta la sesión. Inicia sesión de nuevo.', 'MISSING_TOKEN');
     }
     const user = await authService.verifyAccessToken(token);
     req.user = user;
@@ -53,11 +53,11 @@ export async function requireAuth(
 export function requireRole(...roles: UserRole[]) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
-      next(new UnauthorizedError('Not authenticated', 'NOT_AUTHENTICATED'));
+      next(new UnauthorizedError('No has iniciado sesión.', 'NOT_AUTHENTICATED'));
       return;
     }
     if (!roles.includes(req.user.role)) {
-      next(new ForbiddenError('Insufficient permissions', 'FORBIDDEN_ROLE'));
+      next(new ForbiddenError('No tienes permiso para hacer esto.', 'FORBIDDEN_ROLE'));
       return;
     }
     next();

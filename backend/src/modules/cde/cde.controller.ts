@@ -5,7 +5,7 @@ import { CdePreviewInput } from './cde.types';
 
 function requireUserId(req: Request): string {
   if (!req.user) {
-    throw new UnauthorizedError('Not authenticated', 'NOT_AUTHENTICATED');
+    throw new UnauthorizedError('No has iniciado sesión.', 'NOT_AUTHENTICATED');
   }
   return req.user.id;
 }

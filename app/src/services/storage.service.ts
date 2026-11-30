@@ -35,7 +35,7 @@ function extFromContentType(contentType: string): string {
 async function uploadImage(bucket: string, localUri: string): Promise<string> {
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user?.id;
-  if (!userId) throw new Error('Not authenticated');
+  if (!userId) throw new Error('No has iniciado sesión.');
 
   const base64 = await FileSystem.readAsStringAsync(localUri, {
     encoding: FileSystem.EncodingType.Base64,

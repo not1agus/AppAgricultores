@@ -34,7 +34,7 @@ async function loadParcelaOrThrow(parcelaId: string): Promise<ParcelaRow> {
     .eq('id', parcelaId)
     .single();
   if (error || !data) {
-    throw new NotFoundError('Parcela not found', 'PARCELA_NOT_FOUND');
+    throw new NotFoundError('Parcela no encontrada.', 'PARCELA_NOT_FOUND');
   }
   return data as ParcelaRow;
 }
@@ -119,7 +119,7 @@ export const parcelasService = {
       .select(PARCELA_COLUMNS)
       .single();
     if (error || !data) {
-      throw error ?? new NotFoundError('Parcela not found', 'PARCELA_NOT_FOUND');
+      throw error ?? new NotFoundError('Parcela no encontrada.', 'PARCELA_NOT_FOUND');
     }
     return toParcela(data as ParcelaRow);
   },

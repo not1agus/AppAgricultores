@@ -48,7 +48,7 @@ async function assertCampanaInFinca(
     .eq('id', campanaId)
     .single();
   if (error || !data) {
-    throw new NotFoundError('Campana not found', 'CAMPANA_NOT_FOUND');
+    throw new NotFoundError('Campaña no encontrada.', 'CAMPANA_NOT_FOUND');
   }
   if ((data.finca_id as string) !== fincaId) {
     throw new BadRequestError(
@@ -70,7 +70,7 @@ async function getParcelaFincaId(parcelaId: string): Promise<string> {
     .eq('id', parcelaId)
     .single();
   if (error || !data) {
-    throw new NotFoundError('Parcela not found', 'PARCELA_NOT_FOUND');
+    throw new NotFoundError('Parcela no encontrada.', 'PARCELA_NOT_FOUND');
   }
   return data.finca_id as string;
 }
@@ -85,7 +85,7 @@ async function loadWithFincaOrThrow(
     .eq('id', actividadId)
     .single();
   if (error || !data) {
-    throw new NotFoundError('Actividad not found', 'ACTIVIDAD_NOT_FOUND');
+    throw new NotFoundError('Actividad no encontrada.', 'ACTIVIDAD_NOT_FOUND');
   }
   return data as unknown as ActividadWithFinca;
 }
@@ -236,7 +236,7 @@ export const actividadesService = {
       .select(ACTIVIDAD_COLUMNS)
       .single();
     if (error || !data) {
-      throw error ?? new NotFoundError('Actividad not found', 'ACTIVIDAD_NOT_FOUND');
+      throw error ?? new NotFoundError('Actividad no encontrada.', 'ACTIVIDAD_NOT_FOUND');
     }
     return toActividad(data as unknown as ActividadRow);
   },

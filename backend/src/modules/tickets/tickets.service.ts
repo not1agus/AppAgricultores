@@ -62,7 +62,7 @@ async function loadOrThrow(ticketId: string): Promise<TicketRow> {
     .eq('id', ticketId)
     .single();
   if (error || !data) {
-    throw new NotFoundError('Ticket not found', 'TICKET_NOT_FOUND');
+    throw new NotFoundError('Ticket no encontrado.', 'TICKET_NOT_FOUND');
   }
   return data as unknown as TicketRow;
 }
@@ -102,7 +102,7 @@ async function fetchImageBuffer(imageUrl: string): Promise<Buffer> {
   } catch (err) {
     if (err instanceof OcrServiceError) throw err;
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new OcrServiceError('Image download timed out', 'OCR_IMAGE_TIMEOUT');
+      throw new OcrServiceError('No se ha podido descargar la foto a tiempo. Inténtalo de nuevo.', 'OCR_IMAGE_TIMEOUT');
     }
     throw new OcrServiceError(
       err instanceof Error ? err.message : 'Image download failed',
@@ -186,7 +186,7 @@ async function callPaddleOcr(imageUrl: string): Promise<OcrEngineResponse> {
     }
     const json = (await res.json()) as Partial<OcrEngineResponse>;
     if (typeof json.text !== 'string') {
-      throw new OcrServiceError('Upstream returned malformed response');
+      throw new OcrServiceError('El lector de tickets ha devuelto una respuesta no válida.');
     }
     return {
       engine: typeof json.engine === 'string' ? json.engine : 'paddleocr',
@@ -198,7 +198,7 @@ async function callPaddleOcr(imageUrl: string): Promise<OcrEngineResponse> {
   } catch (err) {
     if (err instanceof OcrServiceError) throw err;
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new OcrServiceError('OCR request timed out', 'OCR_TIMEOUT');
+      throw new OcrServiceError('El lector de tickets tarda demasiado. Inténtalo de nuevo.', 'OCR_TIMEOUT');
     }
     throw new OcrServiceError(
       err instanceof Error ? err.message : 'OCR request failed',
@@ -299,7 +299,7 @@ export const ticketsService = {
         .eq('id', input.campanaId)
         .single();
       if (error || !data) {
-        throw new NotFoundError('Campana not found', 'CAMPANA_NOT_FOUND');
+        throw new NotFoundError('Campaña no encontrada.', 'CAMPANA_NOT_FOUND');
       }
       if (data.finca_id !== input.fincaId) {
         throw new BadRequestError(
@@ -365,7 +365,7 @@ export const ticketsService = {
         .eq('id', input.campanaId)
         .single();
       if (error || !data) {
-        throw new NotFoundError('Campana not found', 'CAMPANA_NOT_FOUND');
+        throw new NotFoundError('Campaña no encontrada.', 'CAMPANA_NOT_FOUND');
       }
       if (data.finca_id !== row.finca_id) {
         throw new BadRequestError(
@@ -393,7 +393,7 @@ export const ticketsService = {
       .select(TICKET_COLUMNS)
       .single();
     if (error || !data) {
-      throw error ?? new NotFoundError('Ticket not found', 'TICKET_NOT_FOUND');
+      throw error ?? new NotFoundError('Ticket no encontrado.', 'TICKET_NOT_FOUND');
     }
     return toTicket(data as unknown as TicketRow);
   },
@@ -461,7 +461,7 @@ export const ticketsService = {
       .select(TICKET_COLUMNS)
       .single();
     if (error || !data) {
-      throw error ?? new NotFoundError('Ticket not found', 'TICKET_NOT_FOUND');
+      throw error ?? new NotFoundError('Ticket no encontrado.', 'TICKET_NOT_FOUND');
     }
     return toTicket(data as unknown as TicketRow);
   },

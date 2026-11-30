@@ -186,9 +186,34 @@ function buildRow(a: Actividad, p: Parcela, f: Fitosanitario): string[] {
   ];
 }
 
+/**
+ * Códigos que aún faltan para poder volcar el tratamiento al Cuaderno Digital
+ * de la Junta por el servicio IUWS (FEGA, Anexo VI v4.10, bloque TratamFito).
+ * Primero los de la parcela (REA) y luego los del tratamiento. El estado
+ * fenológico es opcional en IUWS y no genera aviso.
+ */
+function iuwsParcelaMissing(p: Parcela): string[] {
+  const out: string[] = [];
+  if (isBlank(p.codigoDgc)) out.push('Falta el código DGC de la parcela (REA).');
+  if (isBlank(p.codigoCultivoRea)) out.push('Falta el código de cultivo de la parcela (REA).');
+  return out;
+}
+
+function iuwsFitoMissing(f: Fitosanitario): string[] {
+  const out: string[] = [];
+  if (!f.siexProblematica?.length) out.push('Falta la problemática con código oficial.');
+  if (!f.siexJustificacion?.length) out.push('Falta la justificación con código oficial.');
+  if (f.siexTipoProducto == null) out.push('Falta el tipo de producto con código oficial.');
+  if (f.siexUnidad == null) out.push('Falta la unidad con código oficial.');
+  if (f.siexEficacia == null) out.push('Falta la eficacia con código oficial.');
+  return out;
+}
+
 export interface CdeBuildResult {
   rows: string[][];
   problems: CdeProblem[];
+  /** Avisos para el envío por IUWS. No bloquean el CSV. */
+  iuwsProblems: CdeProblem[];
 }
 
 /**
@@ -212,6 +237,7 @@ export function buildCdeRows(
 
   const rows: string[][] = [];
   const problems: CdeProblem[] = [];
+  const iuwsProblems: CdeProblem[] = [];
 
   for (const a of fitos) {
     const p = parcelasById.get(a.parcelaId);
@@ -232,9 +258,18 @@ export function buildCdeRows(
     if (pProblems.length === 0 && aProblems.length === 0 && p && a.fitosanitario) {
       rows.push(buildRow(a, p, a.fitosanitario));
     }
+
+    if (p && a.fitosanitario) {
+      const fitoMissing = iuwsFitoMissing(a.fitosanitario);
+      const missing = [...iuwsParcelaMissing(p), ...fitoMissing];
+      if (missing.length > 0) {
+        const fixIn = fitoMissing.length === 0 ? 'parcela' : 'actividad';
+        iuwsProblems.push({ ...base, fixIn, messages: missing });
+      }
+    }
   }
 
-  return { rows, problems };
+  return { rows, problems, iuwsProblems };
 }
 
 function csvCell(value: string): string {

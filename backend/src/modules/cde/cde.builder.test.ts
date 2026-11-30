@@ -266,3 +266,56 @@ describe('formato', () => {
     expect(csv).toBe('A;B\r\n"x;y";"di ""hola""\nadiós"');
   });
 });
+
+describe('avisos para el envío a la Junta (IUWS)', () => {
+  const ALL_MESSAGES = [
+    'Falta el código DGC de la parcela (REA).',
+    'Falta el código de cultivo de la parcela (REA).',
+    'Falta la problemática con código oficial.',
+    'Falta la justificación con código oficial.',
+    'Falta el tipo de producto con código oficial.',
+    'Falta la unidad con código oficial.',
+    'Falta la eficacia con código oficial.',
+  ];
+
+  const conCodigos = fito({
+    siexProblematica: [{ tipo: 'plaga', codigo: 12 }],
+    siexJustificacion: [1],
+    siexTipoProducto: 1,
+    siexUnidad: 4,
+    siexEficacia: 2,
+  });
+
+  it('lista todos los códigos que faltan sin bloquear el CSV', () => {
+    const r = buildCdeRows([actividad()], [parcela()], TODAY);
+    expect(r.problems).toEqual([]);
+    expect(r.rows).toHaveLength(1);
+    expect(r.iuwsProblems).toHaveLength(1);
+    expect(r.iuwsProblems[0]?.messages).toEqual(ALL_MESSAGES);
+    expect(r.iuwsProblems[0]?.fixIn).toBe('actividad');
+  });
+
+  it('no avisa cuando están todos los códigos', () => {
+    const r = buildCdeRows(
+      [actividad({ fitosanitario: conCodigos })],
+      [parcela({ codigoDgc: '464351', codigoCultivoRea: '10' })],
+      TODAY,
+    );
+    expect(r.iuwsProblems).toEqual([]);
+  });
+
+  it('el estado fenológico es opcional', () => {
+    const r = buildCdeRows(
+      [actividad({ fitosanitario: { ...conCodigos, siexEstadoFenologico: null } })],
+      [parcela({ codigoDgc: '464351', codigoCultivoRea: '10' })],
+      TODAY,
+    );
+    expect(r.iuwsProblems).toEqual([]);
+  });
+
+  it('manda a la parcela si solo faltan los códigos REA', () => {
+    const r = buildCdeRows([actividad({ fitosanitario: conCodigos })], [parcela()], TODAY);
+    expect(r.iuwsProblems[0]?.fixIn).toBe('parcela');
+    expect(r.iuwsProblems[0]?.messages).toEqual(ALL_MESSAGES.slice(0, 2));
+  });
+});

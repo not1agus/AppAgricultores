@@ -60,11 +60,12 @@ export const cdeService = {
   async preview(userId: string, input: CdePreviewInput): Promise<CdePreview> {
     const src = await loadCdeSource(userId, input);
     const today = todayIso();
-    const { rows, problems } = buildCdeRows(src.actividades, src.parcelas, today);
+    const { rows, problems, iuwsProblems } = buildCdeRows(src.actividades, src.parcelas, today);
     return {
       columns: CDE_COLUMNS,
       rows,
       problems,
+      iuwsProblems,
       csv: problems.length === 0 ? toCsv(CDE_COLUMNS, rows) : null,
       fileName: `cde-tratamientos-${slugify(src.fincaName) || 'finca'}-${today}.csv`,
     };

@@ -13,6 +13,13 @@ const geometrySchema = z
 
 export type GeoJsonGeometry = z.infer<typeof geometrySchema>;
 
+// Códigos del REA (DGC y cultivo) que pide el servicio IUWS de la Junta. Son
+// number(16): se guardan como texto para no perder precisión en JavaScript.
+export const reaCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9]{1,16}$/, 'Solo números, hasta 16 cifras.');
+
 export const parcelaIdParamsSchema = z.object({
   id: z.string().uuid(),
 });
@@ -28,6 +35,8 @@ export const createParcelaSchema = z.object({
   areaHa: z.number().positive().optional(),
   sigpacRef: sigpacReferenceSchema.optional(),
   geometry: geometrySchema.optional(),
+  codigoDgc: reaCodeSchema.nullable().optional(),
+  codigoCultivoRea: reaCodeSchema.nullable().optional(),
 });
 export type CreateParcelaInput = z.infer<typeof createParcelaSchema>;
 
@@ -46,6 +55,8 @@ export const updateParcelaSchema = z
     areaHa: z.number().positive().nullable().optional(),
     sigpacRef: sigpacReferenceSchema.nullable().optional(),
     geometry: geometrySchema.nullable().optional(),
+    codigoDgc: reaCodeSchema.nullable().optional(),
+    codigoCultivoRea: reaCodeSchema.nullable().optional(),
   })
   .strict();
 export type UpdateParcelaInput = z.infer<typeof updateParcelaSchema>;
@@ -57,6 +68,8 @@ export interface ParcelaRow {
   area_ha: string | number | null;
   sigpac_ref: SigpacReference | null;
   geometry: GeoJsonGeometry | null;
+  codigo_dgc: string | null;
+  codigo_cultivo_rea: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -68,6 +81,8 @@ export interface Parcela {
   areaHa: number | null;
   sigpacRef: SigpacReference | null;
   geometry: GeoJsonGeometry | null;
+  codigoDgc: string | null;
+  codigoCultivoRea: string | null;
   createdAt: string;
   updatedAt: string;
 }

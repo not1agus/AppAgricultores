@@ -11,7 +11,7 @@ import {
 } from './parcelas.types';
 
 const PARCELA_COLUMNS =
-  'id, finca_id, name, area_ha, sigpac_ref, geometry, created_at, updated_at';
+  'id, finca_id, name, area_ha, sigpac_ref, geometry, codigo_dgc, codigo_cultivo_rea, created_at, updated_at';
 
 function toParcela(row: ParcelaRow): Parcela {
   return {
@@ -21,6 +21,8 @@ function toParcela(row: ParcelaRow): Parcela {
     areaHa: row.area_ha === null ? null : Number(row.area_ha),
     sigpacRef: row.sigpac_ref,
     geometry: row.geometry,
+    codigoDgc: row.codigo_dgc ?? null,
+    codigoCultivoRea: row.codigo_cultivo_rea ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -69,6 +71,8 @@ export const parcelasService = {
         area_ha: input.areaHa ?? null,
         sigpac_ref: input.sigpacRef ?? null,
         geometry: input.geometry ?? null,
+        codigo_dgc: input.codigoDgc ?? null,
+        codigo_cultivo_rea: input.codigoCultivoRea ?? null,
       })
       .select(PARCELA_COLUMNS)
       .single();
@@ -106,6 +110,8 @@ export const parcelasService = {
     if (input.areaHa !== undefined) patch['area_ha'] = input.areaHa;
     if (input.sigpacRef !== undefined) patch['sigpac_ref'] = input.sigpacRef;
     if (input.geometry !== undefined) patch['geometry'] = input.geometry;
+    if (input.codigoDgc !== undefined) patch['codigo_dgc'] = input.codigoDgc;
+    if (input.codigoCultivoRea !== undefined) patch['codigo_cultivo_rea'] = input.codigoCultivoRea;
 
     if (Object.keys(patch).length === 0) {
       return toParcela(row);

@@ -89,3 +89,20 @@ export function onlyNewCodigos(next: CodigoRef[], prev: CodigoRef[]): CodigoRef[
   const stored = new Set(prev.map(codigoKey));
   return next.filter((r) => !stored.has(codigoKey(r)));
 }
+
+/**
+ * Lee una tabla entera en páginas. Supabase corta cada petición en el
+ * máximo de filas del proyecto (1000 por defecto), y los catálogos de
+ * plagas, enfermedades y malas hierbas juntos pueden superarlo.
+ */
+export async function collectPages<T>(
+  fetchPage: (from: number, to: number) => Promise<T[]>,
+  pageSize: number,
+): Promise<T[]> {
+  const all: T[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const page = await fetchPage(from, from + pageSize - 1);
+    all.push(...page);
+    if (page.length < pageSize) return all;
+  }
+}

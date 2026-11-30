@@ -3,12 +3,16 @@ import { getSupabaseServiceClient } from '../../config';
 import {
   CodigoRef,
   codigoKey,
+  collectPages,
   findUnknownCodigos,
   SIEX_CATALOGOS,
   SiexCatalogoRow,
   SiexCatalogos,
   SiexCatalogosResponse,
 } from './catalogos.types';
+
+/** Por debajo del máximo de filas por petición de Supabase (1000). */
+const PAGE_SIZE = 1000;
 
 function emptyCatalogos(): SiexCatalogos {
   return Object.fromEntries(SIEX_CATALOGOS.map((c) => [c, []])) as unknown as SiexCatalogos;
@@ -17,16 +21,20 @@ function emptyCatalogos(): SiexCatalogos {
 export const catalogosService = {
   async getSiex(): Promise<SiexCatalogosResponse> {
     const supabase = getSupabaseServiceClient();
-    const { data, error } = await supabase
-      .from('siex_catalogos')
-      .select('catalogo, codigo, descripcion, version')
-      .order('catalogo')
-      .order('codigo');
-    if (error) throw error;
+    const rows = await collectPages(async (from, to) => {
+      const { data, error } = await supabase
+        .from('siex_catalogos')
+        .select('catalogo, codigo, descripcion, version')
+        .order('catalogo')
+        .order('codigo')
+        .range(from, to);
+      if (error) throw error;
+      return (data ?? []) as SiexCatalogoRow[];
+    }, PAGE_SIZE);
 
     const catalogos = emptyCatalogos();
     let version: string | null = null;
-    for (const row of (data ?? []) as SiexCatalogoRow[]) {
+    for (const row of rows) {
       catalogos[row.catalogo]?.push({ codigo: row.codigo, descripcion: row.descripcion });
       if (!version || row.version > version) version = row.version;
     }

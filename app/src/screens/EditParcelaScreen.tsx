@@ -232,7 +232,6 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
             onChangeText={setCodigoDgc}
             placeholder="Ej. 464351"
             keyboardType="number-pad"
-            maxLength={16}
           />
           <TextField
             label="Código de cultivo (REA), opcional"
@@ -241,7 +240,6 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
             onChangeText={setCodigoCultivoRea}
             placeholder="Ej. 10"
             keyboardType="number-pad"
-            maxLength={16}
           />
         </FormSection>
 

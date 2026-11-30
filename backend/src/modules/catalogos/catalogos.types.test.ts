@@ -1,4 +1,4 @@
-import { findUnknownCodigos, onlyNewCodigos, siexCodigosOf } from './catalogos.types';
+import { collectPages, findUnknownCodigos, onlyNewCodigos, siexCodigosOf } from './catalogos.types';
 
 describe('findUnknownCodigos', () => {
   const known = new Set(['plaga:12']);
@@ -72,5 +72,22 @@ describe('onlyNewCodigos', () => {
 
   it('ignores codes already stored even if retired from the catalogue', () => {
     expect(onlyNewCodigos([a], [a])).toEqual([]);
+  });
+});
+
+describe('collectPages', () => {
+  const rows = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+  const pager = (all: number[]) => async (from: number, to: number) => all.slice(from, to + 1);
+
+  it('reads past the 1000-row cap of a single request', async () => {
+    expect(await collectPages(pager(rows(2500)), 1000)).toHaveLength(2500);
+  });
+
+  it('handles an exact multiple of the page size', async () => {
+    expect(await collectPages(pager(rows(2000)), 1000)).toHaveLength(2000);
+  });
+
+  it('returns nothing for an empty table', async () => {
+    expect(await collectPages(pager([]), 1000)).toEqual([]);
   });
 });

@@ -48,6 +48,9 @@ function parseEsNumber(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Vacío o solo cifras (hasta 16), como valida el backend. */
+const REA_CODE_RE = /^[0-9]{0,16}$/;
+
 export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
   const { parcelaId } = route.params;
 
@@ -58,6 +61,8 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
   // and are verified against the official SIGPAC service before saving.
   const [sigpacRef, setSigpacRef] = useState<SigpacReference | null>(null);
   const [hasGeometry, setHasGeometry] = useState(false);
+  const [codigoDgc, setCodigoDgc] = useState('');
+  const [codigoCultivoRea, setCodigoCultivoRea] = useState('');
   const [sigpacForm, setSigpacForm] = useState<SigpacForm>(refToForm(null));
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -73,6 +78,8 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
         setAreaHa(p.areaHa !== null ? String(p.areaHa) : '');
         setSigpacRef(p.sigpacRef);
         setHasGeometry(p.geometry !== null);
+        setCodigoDgc(p.codigoDgc ?? '');
+        setCodigoCultivoRea(p.codigoCultivoRea ?? '');
         setSigpacForm(refToForm(p.sigpacRef));
       })
       .catch((err: unknown) => {
@@ -93,6 +100,10 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
       const n = parseEsNumber(areaHa);
       if (n === null || n <= 0) return 'Superficie inválida (hectáreas > 0).';
     }
+    if (!REA_CODE_RE.test(codigoDgc.trim()))
+      return 'Código DGC inválido: solo números, hasta 16 cifras.';
+    if (!REA_CODE_RE.test(codigoCultivoRea.trim()))
+      return 'Código de cultivo inválido: solo números, hasta 16 cifras.';
     return null;
   }
 
@@ -144,6 +155,9 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
       await parcelasService.update(parcelaId, {
         name: name.trim(),
         areaHa: area,
+        // Vacío borra el código (PATCH acepta null).
+        codigoDgc: codigoDgc.trim() || null,
+        codigoCultivoRea: codigoCultivoRea.trim() || null,
         ...sigpacPatch,
       });
       navigation.goBack();
@@ -203,6 +217,31 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
             onChangeText={setAreaHa}
             placeholder="Ej. 3,25"
             keyboardType="decimal-pad"
+          />
+        </FormSection>
+
+        <FormSection
+          icon="bank-outline"
+          title="Registro de explotaciones (REA)"
+          hint="Para enviar tratamientos al Cuaderno Digital por internet. Los ves en SGA CEX o en REAFA, en los datos del recinto."
+        >
+          <TextField
+            label="Código DGC (REA), opcional"
+            icon="pound"
+            value={codigoDgc}
+            onChangeText={setCodigoDgc}
+            placeholder="Ej. 464351"
+            keyboardType="number-pad"
+            maxLength={16}
+          />
+          <TextField
+            label="Código de cultivo (REA), opcional"
+            icon="sprout"
+            value={codigoCultivoRea}
+            onChangeText={setCodigoCultivoRea}
+            placeholder="Ej. 10"
+            keyboardType="number-pad"
+            maxLength={16}
           />
         </FormSection>
 

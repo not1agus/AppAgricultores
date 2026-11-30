@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CatalogPicker } from '@/components/CatalogPicker';
 import { Chip } from '@/components/Chip';
 import { FormSection } from '@/components/FormSection';
 
@@ -14,6 +15,11 @@ import {
   FitosanitarioDosisUnit,
   NIF_RE,
 } from '@/services/actividades.service';
+import {
+  catalogosService,
+  SiexCatalogos,
+  SiexProblematicaTipo,
+} from '@/services/catalogos.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 
@@ -46,7 +52,22 @@ export interface FitosanitarioDraft {
   asesorNif: string;
   asesorRopo: string;
   asesorFechaValidacion: string;
+  // Códigos oficiales SIEX: listas de códigos elegidos del catálogo, vacías
+  // si el usuario no ha elegido nada (nunca se rellenan por defecto).
+  siexEnfermedad: number[];
+  siexPlaga: number[];
+  siexMalaHierba: number[];
+  siexRegulador: number[];
+  siexJustificacion: number[];
+  siexTipoProducto: number[];
+  siexUnidad: number[];
+  siexEficacia: number[];
+  siexEstadoFenologico: number[];
 }
+
+type StringDraftKey = {
+  [K in keyof FitosanitarioDraft]: FitosanitarioDraft[K] extends string ? K : never;
+}[keyof FitosanitarioDraft];
 
 export const EMPTY_FITOSANITARIO_DRAFT: FitosanitarioDraft = {
   productoComercial: '',
@@ -74,7 +95,27 @@ export const EMPTY_FITOSANITARIO_DRAFT: FitosanitarioDraft = {
   asesorNif: '',
   asesorRopo: '',
   asesorFechaValidacion: '',
+  siexEnfermedad: [],
+  siexPlaga: [],
+  siexMalaHierba: [],
+  siexRegulador: [],
+  siexJustificacion: [],
+  siexTipoProducto: [],
+  siexUnidad: [],
+  siexEficacia: [],
+  siexEstadoFenologico: [],
 };
+
+const PROBLEMATICA_KEYS: Array<[SiexProblematicaTipo, 'siexEnfermedad' | 'siexPlaga' | 'siexMalaHierba' | 'siexRegulador']> = [
+  ['enfermedad', 'siexEnfermedad'],
+  ['plaga', 'siexPlaga'],
+  ['mala_hierba', 'siexMalaHierba'],
+  ['regulador', 'siexRegulador'],
+];
+
+function codigoList(n: number | null | undefined): number[] {
+  return n == null ? [] : [n];
+}
 
 function numToDraft(n: number | null | undefined): string {
   return n === null || n === undefined ? '' : String(n).replace('.', ',');
@@ -110,7 +151,20 @@ export function fitosanitarioToDraft(
     asesorNif: f.asesorNif ?? '',
     asesorRopo: f.asesorRopo ?? '',
     asesorFechaValidacion: f.asesorFechaValidacion ?? '',
+    siexEnfermedad: problematicaOf(f, 'enfermedad'),
+    siexPlaga: problematicaOf(f, 'plaga'),
+    siexMalaHierba: problematicaOf(f, 'mala_hierba'),
+    siexRegulador: problematicaOf(f, 'regulador'),
+    siexJustificacion: f.siexJustificacion ?? [],
+    siexTipoProducto: codigoList(f.siexTipoProducto),
+    siexUnidad: codigoList(f.siexUnidad),
+    siexEficacia: codigoList(f.siexEficacia),
+    siexEstadoFenologico: codigoList(f.siexEstadoFenologico),
   };
+}
+
+function problematicaOf(f: Fitosanitario, tipo: SiexProblematicaTipo): number[] {
+  return (f.siexProblematica ?? []).filter((p) => p.tipo === tipo).map((p) => p.codigo);
 }
 
 function parseEsNumber(raw: string): number | null {
@@ -239,8 +293,32 @@ export function parseFitosanitarioDraft(
     asesorNif,
     asesorRopo: orNull(d.asesorRopo),
     asesorFechaValidacion,
+    ...siexFromDraft(d),
   };
   return { value };
+}
+
+/** Códigos SIEX del borrador; una lista vacía se guarda como null. */
+function siexFromDraft(d: FitosanitarioDraft): Pick<
+  Fitosanitario,
+  | 'siexProblematica'
+  | 'siexJustificacion'
+  | 'siexTipoProducto'
+  | 'siexUnidad'
+  | 'siexEficacia'
+  | 'siexEstadoFenologico'
+> {
+  const problematica = PROBLEMATICA_KEYS.flatMap(([tipo, key]) =>
+    d[key].map((codigo) => ({ tipo, codigo })),
+  );
+  return {
+    siexProblematica: problematica.length > 0 ? problematica : null,
+    siexJustificacion: d.siexJustificacion.length > 0 ? d.siexJustificacion : null,
+    siexTipoProducto: d.siexTipoProducto[0] ?? null,
+    siexUnidad: d.siexUnidad[0] ?? null,
+    siexEficacia: d.siexEficacia[0] ?? null,
+    siexEstadoFenologico: d.siexEstadoFenologico[0] ?? null,
+  };
 }
 
 interface Props {
@@ -291,6 +369,8 @@ export function FitosanitarioFields({
   parcelaAreaHa,
   prefillNote,
 }: Props): JSX.Element {
+  const cat = useSiexCatalogos();
+
   function patch<K extends keyof FitosanitarioDraft>(
     key: K,
     next: FitosanitarioDraft[K],
@@ -299,7 +379,7 @@ export function FitosanitarioFields({
   }
 
   const field = (
-    key: keyof FitosanitarioDraft,
+    key: StringDraftKey,
     label: string,
     extra: Partial<ComponentProps<typeof TextField>> = {},
   ) => (
@@ -437,8 +517,106 @@ export function FitosanitarioFields({
           icon: 'calendar',
         })}
       </FormSection>
+
+      <FormSection
+        icon="bank-outline"
+        title="Códigos oficiales (Junta)"
+        hint="Necesarios para enviar el tratamiento al Cuaderno Digital por internet. Puedes guardar sin ellos."
+      >
+        <Text style={styles.unitLabel}>Problemática (al menos una)</Text>
+        {PROBLEMATICA_KEYS.map(([tipo, key]) => (
+          <CatalogPicker
+            key={key}
+            label={PROBLEMATICA_LABELS[tipo]}
+            items={cat.catalogos?.[tipo] ?? []}
+            value={value[key]}
+            onChange={(v) => !disabled && patch(key, v)}
+            multiple
+            loading={cat.loading}
+            emptyText={cat.emptyText}
+          />
+        ))}
+        <CatalogPicker
+          label="Justificación de la actuación"
+          items={cat.catalogos?.justificacion ?? []}
+          value={value.siexJustificacion}
+          onChange={(v) => !disabled && patch('siexJustificacion', v)}
+          multiple
+          loading={cat.loading}
+          emptyText={cat.emptyText}
+        />
+        <CatalogPicker
+          label="Tipo de producto"
+          items={cat.catalogos?.tipo_producto ?? []}
+          value={value.siexTipoProducto}
+          onChange={(v) => !disabled && patch('siexTipoProducto', v)}
+          loading={cat.loading}
+          emptyText={cat.emptyText}
+        />
+        <CatalogPicker
+          label="Unidad del producto"
+          items={cat.catalogos?.unidad ?? []}
+          value={value.siexUnidad}
+          onChange={(v) => !disabled && patch('siexUnidad', v)}
+          loading={cat.loading}
+          emptyText={cat.emptyText}
+        />
+        <CatalogPicker
+          label="Eficacia"
+          items={cat.catalogos?.eficacia ?? []}
+          value={value.siexEficacia}
+          onChange={(v) => !disabled && patch('siexEficacia', v)}
+          loading={cat.loading}
+          emptyText={cat.emptyText}
+        />
+        <CatalogPicker
+          label="Estado fenológico"
+          items={cat.catalogos?.estado_fenologico ?? []}
+          value={value.siexEstadoFenologico}
+          onChange={(v) => !disabled && patch('siexEstadoFenologico', v)}
+          optional
+          loading={cat.loading}
+          emptyText={cat.emptyText}
+        />
+      </FormSection>
     </View>
   );
+}
+
+const PROBLEMATICA_LABELS: Record<SiexProblematicaTipo, string> = {
+  enfermedad: 'Enfermedades',
+  plaga: 'Plagas',
+  mala_hierba: 'Malas hierbas',
+  regulador: 'Reguladores y otros',
+};
+
+/** Carga los catálogos oficiales una vez por formulario (con caché offline). */
+function useSiexCatalogos(): {
+  catalogos: SiexCatalogos | null;
+  loading: boolean;
+  emptyText: string;
+} {
+  const [catalogos, setCatalogos] = useState<SiexCatalogos | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    catalogosService
+      .getSiex()
+      .then((r) => alive && setCatalogos(r.data.catalogos))
+      .catch(() => alive && setFailed(true))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return {
+    catalogos,
+    loading,
+    emptyText: failed
+      ? 'No se han podido cargar los catálogos oficiales (¿sin conexión?).'
+      : 'Catálogos oficiales sin cargar',
+  };
 }
 
 const styles = StyleSheet.create({

@@ -1,9 +1,9 @@
 import {
-  cleanCode,
   extractNumber,
   isNumericLine,
   parseDate,
   parseEsNumber,
+  parseAlmazaraCode,
   parseLavada,
   parseSpanishDate,
   parseTicketFields,
@@ -253,19 +253,26 @@ describe('xOverlapRatio', () => {
   });
 });
 
-// ---------- cleanCode ---------------------------------------------------------
+// ---------- parseAlmazaraCode -------------------------------------------------
 
-describe('cleanCode', () => {
-  it('restores a slash when OCR turned it into a letter', () => {
-    expect(cleanCode('14A40094')).toBe('14/40094');
+describe('parseAlmazaraCode', () => {
+  it('reads a clean "N. Almazara" code', () => {
+    expect(parseAlmazaraCode('N.Almazara: 14/40094')).toBe('14/40094');
   });
 
-  it('leaves a correctly-formatted code unchanged', () => {
-    expect(cleanCode('14/40094')).toBe('14/40094');
+  it('survives the usual OCR misreads of label and slash', () => {
+    expect(parseAlmazaraCode('N.Aimazara:14i40094')).toBe('14/40094');
+    expect(parseAlmazaraCode('N.Aimazara:14l40094')).toBe('14/40094');
+    expect(parseAlmazaraCode('Nº A1mazara 14 / 40094')).toBe('14/40094');
   });
 
-  it('returns null for null input', () => {
-    expect(cleanCode(null)).toBeNull();
+  it('ignores the "#ALMAZARA" header and finds the code further down', () => {
+    const text = 'Campana:2025-2026#ALMAZARA\nAVENIDA DE BELEN,1\nN.Aimazara:14i40094';
+    expect(parseAlmazaraCode(text)).toBe('14/40094');
+  });
+
+  it('returns null when there is no code instead of guessing', () => {
+    expect(parseAlmazaraCode('Campana:2025-2026#ALMAZARA\nDueno')).toBeNull();
   });
 });
 
@@ -322,6 +329,36 @@ describe('parseTicketFields', () => {
     expect(result.duracion).toBe('00:45:00');
     // No geometry → kg not resolved
     expect(result.kgAceituna).toBeNull();
+  });
+
+  it('takes the almazara code, not the header line, from a real-shaped ticket', () => {
+    const lines = [
+      'Campana:2025-2026#ALMAZARA',
+      'Dueno',
+      'N.Aimazara:14i40094',
+      'Total (Kg.)',
+    ].map((text, i) => ({
+      text,
+      confidence: 0.9,
+      box: [0, i * 30, 300, i * 30 + 20] as [number, number, number, number],
+    }));
+    const result = parseTicketFields({
+      engine: 'paddleocr',
+      text: lines.map((l) => l.text).join('\n'),
+      avgConfidence: 0.9,
+      lines,
+    });
+    expect(result.almazara).toBe('14/40094');
+  });
+
+  it('reads the almazara code even without line geometry', () => {
+    const result = parseTicketFields({
+      engine: 'tesseract',
+      text: 'Almazara 14/40094\nFecha 30/01/2025',
+      avgConfidence: 0.85,
+      lines: [],
+    });
+    expect(result.almazara).toBe('14/40094');
   });
 
   it('detects EUR currency', () => {

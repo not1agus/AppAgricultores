@@ -138,11 +138,23 @@ export function parseLavada(text: string): boolean | null {
   return /^s/i.test(m[1]!);
 }
 
-/** OCR commonly turns "/" in an almazara code into a letter. */
-export function cleanCode(raw: string | null): string | null {
-  if (!raw) return null;
-  const m = /^(\d{1,4})\s*[a-zA-Z]\s*(\d{2,6})$/.exec(raw.trim());
-  return m ? `${m[1]}/${m[2]}` : raw.trim();
+/**
+ * Almazara registry code ("N. Almazara: 14/40094").
+ *
+ * Real tickets also carry a "…#ALMAZARA" header and the OCR misreads both
+ * the label ("Aimazara", "A1mazara") and the slash ("14i40094", "14l40094"),
+ * so a plain "line containing mazara" lookup picked the wrong line. We only
+ * accept "label + digits / digits"; anything else returns null so the user
+ * fills it in by hand instead of saving a guess.
+ */
+// The separator is required: without it "14140094" is ambiguous. Spaces only
+// (no newlines) so the "#ALMAZARA" header never borrows the next line.
+const ALMAZARA_CODE_RE =
+  /a[l1iI|]mazara[ \t]*[:.]?[ \t]*(\d{1,4})[ \t]*[/\\|iIlL][ \t]*(\d{4,6})\b/i;
+
+export function parseAlmazaraCode(text: string): string | null {
+  const m = ALMAZARA_CODE_RE.exec(text);
+  return m ? `${m[1]}/${m[2]}` : null;
 }
 
 // ---------- Spatial helpers ----------------------------------------------------
@@ -314,7 +326,7 @@ export function parseTicketFields(result: OcrEngineResponse): TicketFields {
 
   if (placed.length === 0) {
     return {
-      almazara: null,
+      almazara: parseAlmazaraCode(text),
       numeroTicket: null,
       fecha: fecha ?? null,
       kgAceituna: null,
@@ -363,7 +375,7 @@ export function parseTicketFields(result: OcrEngineResponse): TicketFields {
   }
 
   return {
-    almazara: cleanCode(resolveText(placed, [['mazara']])),
+    almazara: parseAlmazaraCode(text),
     numeroTicket: resolveText(placed, [['ticket']]),
     fecha: fecha ?? null,
     kgAceituna,

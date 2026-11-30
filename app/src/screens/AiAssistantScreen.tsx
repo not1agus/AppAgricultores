@@ -15,6 +15,7 @@ import {
 
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { Screen } from '@/components/Screen';
+import { focusedBorder, useInputFocus, webOutlineReset } from '@/components/useInputFocus';
 import type { MainStackParamList } from '@/navigation/types';
 import { ChatMessage, aiService } from '@/services/ai.service';
 import { theme } from '@/theme';
@@ -85,6 +86,7 @@ export function AiAssistantScreen({ route }: Props): JSX.Element {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const inputFocus = useInputFocus();
   const flatListRef = useRef<FlatList>(null);
 
   const historyForApi: ChatMessage[] = messages
@@ -190,7 +192,13 @@ export function AiAssistantScreen({ route }: Props): JSX.Element {
 
         <View style={styles.inputBar}>
           <TextInput
-            style={styles.textInput}
+            style={[
+              styles.textInput,
+              webOutlineReset,
+              inputFocus.focused ? focusedBorder(theme.spacing.md) : null,
+            ]}
+            onFocus={inputFocus.onFocus}
+            onBlur={inputFocus.onBlur}
             value={input}
             onChangeText={setInput}
             placeholder="Escribe tu consulta…"

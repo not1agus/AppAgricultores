@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 
 import type { IconName } from '@/components/IconCircle';
+import { focusedBorder, useInputFocus, webOutlineReset } from '@/components/useInputFocus';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 
@@ -24,8 +25,11 @@ export function TextField({
   icon,
   style,
   multiline,
+  onFocus,
+  onBlur,
   ...rest
 }: TextFieldProps): JSX.Element {
+  const focus = useInputFocus(onFocus, onBlur);
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
@@ -33,6 +37,7 @@ export function TextField({
         style={[
           styles.box,
           multiline ? styles.boxMultiline : null,
+          focus.focused ? focusedBorder(theme.spacing.md) : null,
           errorText ? styles.boxError : null,
         ]}
       >
@@ -45,10 +50,12 @@ export function TextField({
           />
         ) : null}
         <TextInput
-          style={[styles.input, multiline ? styles.inputMultiline : null, style]}
+          style={[styles.input, multiline ? styles.inputMultiline : null, webOutlineReset, style]}
           placeholderTextColor={theme.colors.textMuted}
           multiline={multiline}
           {...rest}
+          onFocus={focus.onFocus}
+          onBlur={focus.onBlur}
         />
       </View>
       {errorText ? (

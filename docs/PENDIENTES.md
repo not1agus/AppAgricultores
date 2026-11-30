@@ -10,7 +10,9 @@ No hay importación de ficheros en SGA CEX. La única vía es el servicio IUWS d
 - [ ] Alta del CUE comercial en https://ws108.juntadeandalucia.es/SgaPec/CueCom y envío del certificado público a consultareafa.capadr@juntadeandalucia.es.
 - [ ] Backend publicado en un dominio propio (y URL de callback si se usa el modo "productor particular").
 - [ ] Acceso al entorno de integración para probar.
-- [ ] En la app: plagas, unidades, eficacia y estado fenológico con códigos de los catálogos SIEX, y parcelas enlazadas con su código DGC del REA.
+- [x] En la app: plagas, unidades, eficacia y estado fenológico con códigos de los catálogos SIEX, y parcelas enlazadas con su código DGC del REA (hecho el 2026-11-30).
+- [ ] Descargar del portal del FEGA (https://www3.sede.fega.gob.es/bdcsixpor/catalogos, tiene captcha) los catálogos: Enfermedades, Plagas, Malas hierbas, Reguladores del crecimiento y otros, Justificación de la actuación, Tipos de producto, Unidades de medida, Eficacia del tratamiento y Estado fenológico. Con ellos se genera la migración 0014 (Task 8 de docs/superpowers/plans/2026-11-30-catalogos-siex.md).
+- [ ] Al publicar: aplicar migraciones, luego backend, luego app (el esquema del tratamiento es estricto).
 
 ## Pruebas con datos reales
 - [ ] Revisión con IA desde la ventana del CDE con un tratamiento fitosanitario real.

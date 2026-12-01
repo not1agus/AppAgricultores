@@ -43,6 +43,12 @@ async function pickFromLibrary(): Promise<string | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ImagePicker.MediaTypeOptions.Images,
     quality: 0.85,
+    // iOS: sin esto la galería entrega las fotos del iPhone tal cual, en
+    // HEIC, que ni Chrome ni el OCR del backend saben leer. "Compatible"
+    // hace que iOS las transcodifique a JPEG. (La cámara ya da JPEG y
+    // Android recomprime a JPEG con quality < 1.)
+    preferredAssetRepresentationMode:
+      ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
   });
   return result.canceled ? null : (result.assets[0]?.uri ?? null);
 }

@@ -1,4 +1,5 @@
 import { api } from '@/services/api';
+import type { SiexProblematicaTipo } from '@/services/catalogos.service';
 
 export type ActividadType =
   | 'tratamiento_fitosanitario'
@@ -79,6 +80,13 @@ export interface Fitosanitario {
   asesorNif?: string | null;
   asesorRopo?: string | null;
   asesorFechaValidacion?: string | null;
+  // Códigos oficiales SIEX para el envío a la Junta (validados en el backend).
+  siexProblematica?: { tipo: SiexProblematicaTipo; codigo: number }[] | null;
+  siexJustificacion?: number[] | null;
+  siexTipoProducto?: number | null;
+  siexUnidad?: number | null;
+  siexEficacia?: number | null;
+  siexEstadoFenologico?: number | null;
 }
 
 export interface Actividad {

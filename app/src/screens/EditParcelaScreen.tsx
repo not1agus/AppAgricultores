@@ -1,8 +1,10 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/Button';
+import { FormActions } from '@/components/FormActions';
+import { FormHeader } from '@/components/FormHeader';
+import { FormSection } from '@/components/FormSection';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
@@ -14,7 +16,6 @@ import {
   sigpacService,
 } from '@/services/sigpac.service';
 import { theme } from '@/theme';
-import { typography } from '@/typography';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'EditParcela'>;
 
@@ -47,6 +48,9 @@ function parseEsNumber(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Vacío o solo cifras (hasta 16), como valida el backend. */
+const REA_CODE_RE = /^[0-9]{0,16}$/;
+
 export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
   const { parcelaId } = route.params;
 
@@ -57,6 +61,8 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
   // and are verified against the official SIGPAC service before saving.
   const [sigpacRef, setSigpacRef] = useState<SigpacReference | null>(null);
   const [hasGeometry, setHasGeometry] = useState(false);
+  const [codigoDgc, setCodigoDgc] = useState('');
+  const [codigoCultivoRea, setCodigoCultivoRea] = useState('');
   const [sigpacForm, setSigpacForm] = useState<SigpacForm>(refToForm(null));
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -72,6 +78,8 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
         setAreaHa(p.areaHa !== null ? String(p.areaHa) : '');
         setSigpacRef(p.sigpacRef);
         setHasGeometry(p.geometry !== null);
+        setCodigoDgc(p.codigoDgc ?? '');
+        setCodigoCultivoRea(p.codigoCultivoRea ?? '');
         setSigpacForm(refToForm(p.sigpacRef));
       })
       .catch((err: unknown) => {
@@ -92,6 +100,10 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
       const n = parseEsNumber(areaHa);
       if (n === null || n <= 0) return 'Superficie inválida (hectáreas > 0).';
     }
+    if (!REA_CODE_RE.test(codigoDgc.trim()))
+      return 'Código DGC inválido: solo números, hasta 16 cifras.';
+    if (!REA_CODE_RE.test(codigoCultivoRea.trim()))
+      return 'Código de cultivo inválido: solo números, hasta 16 cifras.';
     return null;
   }
 
@@ -143,6 +155,9 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
       await parcelasService.update(parcelaId, {
         name: name.trim(),
         areaHa: area,
+        // Vacío borra el código (PATCH acepta null).
+        codigoDgc: codigoDgc.trim() || null,
+        codigoCultivoRea: codigoCultivoRea.trim() || null,
         ...sigpacPatch,
       });
       navigation.goBack();
@@ -165,93 +180,110 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
     );
   }
 
-  return (
-    <Screen>
-      <Text style={styles.title}>Editar parcela</Text>
-
-      <TextField
-        label="Nombre"
-        value={name}
-        onChangeText={setName}
-        placeholder="Ej. Olivar norte"
-      />
-      <TextField
-        label="Superficie (ha) — opcional"
-        value={areaHa}
-        onChangeText={setAreaHa}
-        placeholder="Ej. 3,25"
-        keyboardType="decimal-pad"
-      />
-
-      <Text style={styles.sectionTitle}>Referencia SIGPAC</Text>
-      <Text style={styles.note}>
-        {sigpacRef
-          ? 'Los datos que ya tiene no se pueden cambiar. Completa los que faltan; se comprueban en SIGPAC al guardar.'
-          : 'Esta parcela no tiene referencia SIGPAC (la exige el Cuaderno Digital). Añádela; se comprueba en SIGPAC al guardar.'}
-      </Text>
-      {SIGPAC_FIELDS.map(([key, label]) => {
-        const stored = sigpacRef ? refToForm(sigpacRef)[key] : '';
-        return (
-          <TextField
-            key={key}
-            label={stored ? label : `${label} — falta`}
-            value={sigpacForm[key]}
-            onChangeText={(v) => setSigpacForm((f) => ({ ...f, [key]: v }))}
-            editable={!stored}
-            keyboardType="number-pad"
-          />
-        );
-      })}
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      <View style={styles.actions}>
-        <Button
-          title="Cancelar"
-          variant="ghost"
-          onPress={() => navigation.goBack()}
-          style={styles.flex}
-        />
-        <View style={{ width: theme.spacing.sm }} />
-        <Button
-          title="Guardar"
-          onPress={onSubmit}
-          loading={submitting}
-          style={styles.flex}
+  function sigpacCell(key: keyof SigpacForm, label: string): JSX.Element {
+    const stored = sigpacRef ? refToForm(sigpacRef)[key] : '';
+    return (
+      <View key={key} style={styles.refCell}>
+        <TextField
+          label={stored ? label : `${label} · falta`}
+          icon={stored ? 'lock-outline' : undefined}
+          value={sigpacForm[key]}
+          onChangeText={(v) => setSigpacForm((f) => ({ ...f, [key]: v }))}
+          editable={!stored}
+          keyboardType="number-pad"
+          style={stored ? styles.locked : undefined}
         />
       </View>
+    );
+  }
+
+  return (
+    <Screen>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <FormHeader icon="map-marker-radius" title="Editar parcela" />
+
+        <FormSection icon="form-textbox" title="Datos de la parcela">
+          <TextField
+            label="Nombre"
+            icon="map-marker-radius"
+            value={name}
+            onChangeText={setName}
+            placeholder="Ej. Olivar norte"
+          />
+          <TextField
+            label="Superficie (ha), opcional"
+            icon="ruler-square"
+            value={areaHa}
+            onChangeText={setAreaHa}
+            placeholder="Ej. 3,25"
+            keyboardType="decimal-pad"
+          />
+        </FormSection>
+
+        <FormSection
+          icon="bank-outline"
+          title="Registro de explotaciones (REA)"
+          hint="Para enviar tratamientos al Cuaderno Digital por internet. Los ves en SGA CEX o en REAFA, en los datos del recinto."
+        >
+          <TextField
+            label="Código DGC (REA), opcional"
+            icon="pound"
+            value={codigoDgc}
+            onChangeText={setCodigoDgc}
+            placeholder="Ej. 464351"
+            keyboardType="number-pad"
+          />
+          <TextField
+            label="Código de cultivo (REA), opcional"
+            icon="sprout"
+            value={codigoCultivoRea}
+            onChangeText={setCodigoCultivoRea}
+            placeholder="Ej. 10"
+            keyboardType="number-pad"
+          />
+        </FormSection>
+
+        <FormSection
+          icon="identifier"
+          title="Referencia SIGPAC"
+          hint={
+            sigpacRef
+              ? 'Los datos que ya tiene no se pueden cambiar (candado). Completa los que faltan; se comprueban en SIGPAC al guardar.'
+              : 'Esta parcela no tiene referencia SIGPAC (la exige el Cuaderno Digital). Añádela; se comprueba en SIGPAC al guardar.'
+          }
+        >
+          <View style={styles.refRow}>
+            {sigpacCell('provincia', 'Prov.')}
+            {sigpacCell('municipio', 'Munic.')}
+          </View>
+          <View style={styles.refRow}>
+            {sigpacCell('agregado', 'Agregado')}
+            {sigpacCell('zona', 'Zona')}
+          </View>
+          <View style={styles.refRow}>
+            {sigpacCell('poligono', 'Polígono')}
+            {sigpacCell('parcela', 'Parcela')}
+            {sigpacCell('recinto', 'Recinto')}
+          </View>
+        </FormSection>
+
+        <FormActions
+          error={error}
+          onCancel={() => navigation.goBack()}
+          onSubmit={() => void onSubmit()}
+          submitLabel="Guardar"
+          submitIcon="content-save-outline"
+          submitting={submitting}
+        />
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: {
-    ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.sm,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginTop: theme.spacing.sm,
-    marginBottom: theme.spacing.xs,
-  },
-  note: {
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    marginBottom: theme.spacing.md,
-  },
-  actions: {
-    flexDirection: 'row',
-    marginTop: theme.spacing.md,
-  },
-  flex: { flex: 1 },
-  error: {
-    color: theme.colors.danger,
-    marginBottom: theme.spacing.md,
-  },
+  scroll: { paddingBottom: theme.spacing.xl },
+  refRow: { flexDirection: 'row', gap: theme.spacing.sm },
+  refCell: { flex: 1, minWidth: 0 },
+  locked: { color: theme.colors.textMuted },
 });

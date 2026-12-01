@@ -1,8 +1,11 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AuthHeader } from '@/components/AuthHeader';
 import { Button } from '@/components/Button';
+import { ErrorBox } from '@/components/ErrorBox';
+import { IconCircle } from '@/components/IconCircle';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import type { AuthStackParamList } from '@/navigation/types';
@@ -62,9 +65,10 @@ export function SignUpScreen({ navigation }: Props): JSX.Element {
   if (confirmationNotice) {
     return (
       <Screen>
-        <View style={styles.header}>
-          <Text style={styles.title}>Revisa tu email</Text>
-          <Text style={styles.subtitle}>
+        <View style={styles.notice}>
+          <IconCircle name="email-check-outline" size={72} />
+          <Text style={styles.noticeTitle}>Revisa tu email</Text>
+          <Text style={styles.noticeText}>
             Te hemos enviado un enlace de confirmación a{' '}
             <Text style={styles.emailEmphasis}>{email.trim()}</Text>. Una vez
             verificada la cuenta podrás entrar.
@@ -72,6 +76,7 @@ export function SignUpScreen({ navigation }: Props): JSX.Element {
         </View>
         <Button
           title="Volver al login"
+          icon="arrow-left"
           onPress={() => {
             clearError();
             navigation.navigate('Login');
@@ -85,108 +90,118 @@ export function SignUpScreen({ navigation }: Props): JSX.Element {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Text style={styles.title}>Crear cuenta</Text>
-        <Text style={styles.subtitle}>
-          Olivar — gestión de finca para agricultores
-        </Text>
-      </View>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <AuthHeader title="Crear cuenta" subtitle="Gestión de tu olivar, del campo a la almazara" />
 
-      <TextField
-        label="Email"
-        value={email}
-        onChangeText={(v) => {
-          setEmail(v);
-          setLocalError(null);
-        }}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        textContentType="emailAddress"
-      />
-      <TextField
-        label="Contraseña (mínimo 8 caracteres)"
-        value={password}
-        onChangeText={(v) => {
-          setPassword(v);
-          setLocalError(null);
-        }}
-        secureTextEntry
-        autoCapitalize="none"
-        textContentType="newPassword"
-      />
-      <TextField
-        label="Repite la contraseña"
-        value={confirmPassword}
-        onChangeText={(v) => {
-          setConfirmPassword(v);
-          setLocalError(null);
-        }}
-        secureTextEntry
-        autoCapitalize="none"
-        textContentType="newPassword"
-      />
+        <View style={styles.panel}>
+          <TextField
+            label="Email"
+            icon="email-outline"
+            value={email}
+            onChangeText={(v) => {
+              setEmail(v);
+              setLocalError(null);
+            }}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+          />
+          <TextField
+            label="Contraseña (mínimo 8 caracteres)"
+            icon="lock-outline"
+            value={password}
+            onChangeText={(v) => {
+              setPassword(v);
+              setLocalError(null);
+            }}
+            secureTextEntry
+            autoCapitalize="none"
+            textContentType="newPassword"
+          />
+          <TextField
+            label="Repite la contraseña"
+            icon="lock-check-outline"
+            value={confirmPassword}
+            onChangeText={(v) => {
+              setConfirmPassword(v);
+              setLocalError(null);
+            }}
+            secureTextEntry
+            autoCapitalize="none"
+            textContentType="newPassword"
+          />
+        </View>
 
-      {message ? <Text style={styles.error}>{message}</Text> : null}
+        {message ? <ErrorBox message={message} /> : null}
 
-      <Button
-        title="Crear cuenta"
-        onPress={onSubmit}
-        loading={submitting}
-        disabled={submitting}
-      />
+        <Button
+          title="Crear cuenta"
+          icon="account-plus-outline"
+          onPress={() => void onSubmit()}
+          loading={submitting}
+          disabled={submitting}
+        />
 
-      <Pressable
-        onPress={() => {
-          clearError();
-          navigation.navigate('Login');
-        }}
-        style={styles.loginLink}
-      >
-        <Text style={styles.loginText}>
-          ¿Ya tienes cuenta? <Text style={styles.loginAction}>Entrar</Text>
-        </Text>
-      </Pressable>
+        <Pressable
+          onPress={() => {
+            clearError();
+            navigation.navigate('Login');
+          }}
+          accessibilityRole="link"
+          style={styles.link}
+        >
+          <Text style={styles.linkText}>
+            ¿Ya tienes cuenta? <Text style={styles.linkAction}>Entrar</Text>
+          </Text>
+        </Pressable>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    marginTop: theme.spacing.xl,
+  scroll: { paddingBottom: theme.spacing.xl },
+  panel: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.md,
+    paddingBottom: theme.spacing.xs,
+    marginBottom: theme.spacing.md,
+  },
+  link: {
+    marginTop: theme.spacing.lg,
+    alignItems: 'center',
+  },
+  linkText: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    fontSize: 14,
+  },
+  linkAction: {
+    ...typography.bodyMedium,
+    color: theme.colors.primary,
+  },
+  notice: {
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    marginTop: theme.spacing.xl * 2,
     marginBottom: theme.spacing.xl,
   },
-  title: {
+  noticeTitle: {
     ...typography.display,
-    fontSize: 28,
-    fontWeight: '700',
+    fontSize: 26,
     color: theme.colors.text,
   },
-  subtitle: {
+  noticeText: {
     ...typography.body,
     fontSize: 14,
     color: theme.colors.textMuted,
-    marginTop: theme.spacing.xs,
+    textAlign: 'center',
+    lineHeight: 20,
   },
   emailEmphasis: {
     ...typography.bodyMedium,
     color: theme.colors.text,
-    fontWeight: '600',
-  },
-  error: {
-    color: theme.colors.danger,
-    marginBottom: theme.spacing.md,
-  },
-  loginLink: {
-    marginTop: theme.spacing.lg,
-    alignItems: 'center',
-  },
-  loginText: {
-    color: theme.colors.textMuted,
-    fontSize: 14,
-  },
-  loginAction: {
-    color: theme.colors.primary,
-    fontWeight: '600',
   },
 });

@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { focusedBorder, useInputFocus, webOutlineReset } from '@/components/useInputFocus';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 
@@ -14,15 +15,18 @@ export function SearchField({
   onChangeText: (v: string) => void;
   placeholder: string;
 }): JSX.Element {
+  const focus = useInputFocus();
   return (
-    <View style={styles.field}>
+    <View style={[styles.field, focus.focused ? focusedBorder(theme.spacing.md) : null]}>
       <MaterialCommunityIcons name="magnify" size={20} color={theme.colors.textMuted} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={theme.colors.textMuted}
-        style={styles.input}
+        style={[styles.input, webOutlineReset]}
+        onFocus={focus.onFocus}
+        onBlur={focus.onBlur}
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="search"

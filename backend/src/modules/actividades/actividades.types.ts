@@ -54,6 +54,16 @@ const optionalNif = z
   .nullable()
   .optional();
 
+// Códigos de los catálogos SIEX que pide el bloque TratamFito del servicio IUWS
+// de la Junta (FEGA, Anexo VI v4.10). Opcionales al guardar: el backend solo
+// comprueba que existan en `siex_catalogos` (módulo catalogos).
+const siexCodigo = z.number().int().positive();
+export const siexProblematicaTipoSchema = z.enum(['enfermedad', 'plaga', 'mala_hierba', 'regulador']);
+const siexProblematicaSchema = z
+  .array(z.object({ tipo: siexProblematicaTipoSchema, codigo: siexCodigo }).strict())
+  .min(1)
+  .max(20);
+
 // Campos del Cuaderno Digital de Explotación (RD 1311/2012 Anexo III Parte
 // I.B; Orden APA/204/2023 Anexo II.3) son opcionales al guardar para no
 // invalidar registros antiguos ni obligar a conocer la eficacia el mismo día:
@@ -85,6 +95,12 @@ export const fitosanitarioSchema = z
     asesorNif: optionalNif,
     asesorRopo: optionalText(50),
     asesorFechaValidacion: isoDate.nullable().optional(),
+    siexProblematica: siexProblematicaSchema.nullable().optional(),
+    siexJustificacion: z.array(siexCodigo).min(1).max(10).nullable().optional(),
+    siexTipoProducto: siexCodigo.nullable().optional(),
+    siexUnidad: siexCodigo.nullable().optional(),
+    siexEficacia: siexCodigo.nullable().optional(),
+    siexEstadoFenologico: siexCodigo.nullable().optional(),
   })
   .strict()
   .refine(
@@ -109,7 +125,7 @@ export const listActividadesQuerySchema = z
     type: actividadTypeSchema.optional(),
   })
   .refine((v) => v.parcelaId !== undefined || v.fincaId !== undefined, {
-    message: 'Either parcelaId or fincaId is required',
+    message: 'Indica una parcela o una finca.',
     path: ['parcelaId'],
   });
 export type ListActividadesQuery = z.infer<typeof listActividadesQuerySchema>;

@@ -1,12 +1,15 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
+  View,
   ViewStyle,
 } from 'react-native';
 
+import type { IconName } from '@/components/IconCircle';
 import { theme } from '@/theme';
 
 interface ButtonProps {
@@ -15,7 +18,28 @@ interface ButtonProps {
   loading?: boolean;
   disabled?: boolean;
   variant?: 'primary' | 'secondary' | 'ghost';
+  /** Icono opcional a la izquierda del texto. */
+  icon?: IconName;
   style?: ViewStyle;
+}
+
+function Label({
+  title,
+  icon,
+  color,
+  textStyle,
+}: {
+  title: string;
+  icon?: IconName;
+  color: string;
+  textStyle: object;
+}): JSX.Element {
+  return (
+    <View style={styles.labelRow}>
+      {icon ? <MaterialCommunityIcons name={icon} size={20} color={color} /> : null}
+      <Text style={textStyle}>{title}</Text>
+    </View>
+  );
 }
 
 export function Button({
@@ -24,6 +48,7 @@ export function Button({
   loading = false,
   disabled = false,
   variant = 'primary',
+  icon,
   style,
 }: ButtonProps): JSX.Element {
   const isDisabled = disabled || loading;
@@ -33,6 +58,7 @@ export function Button({
       <Pressable
         onPress={onPress}
         disabled={isDisabled}
+        accessibilityRole="button"
         style={({ pressed }) => [
           styles.base,
           pressed && !isDisabled && styles.pressed,
@@ -49,7 +75,7 @@ export function Button({
           {loading ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.primaryLabel}>{title}</Text>
+            <Label title={title} icon={icon} color={theme.colors.primaryText} textStyle={styles.primaryLabel} />
           )}
         </LinearGradient>
       </Pressable>
@@ -61,6 +87,7 @@ export function Button({
       <Pressable
         onPress={onPress}
         disabled={isDisabled}
+        accessibilityRole="button"
         style={({ pressed }) => [
           styles.base,
           styles.secondary,
@@ -72,17 +99,18 @@ export function Button({
         {loading ? (
           <ActivityIndicator color={theme.colors.secondaryText} />
         ) : (
-          <Text style={styles.secondaryLabel}>{title}</Text>
+          <Label title={title} icon={icon} color={theme.colors.secondaryText} textStyle={styles.secondaryLabel} />
         )}
       </Pressable>
     );
   }
 
-  // ghost
+  // ghost — tonal fill instead of an outline (DESIGN.md No-Line rule).
   return (
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.base,
         styles.ghost,
@@ -94,7 +122,7 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={theme.colors.primary} />
       ) : (
-        <Text style={styles.ghostLabel}>{title}</Text>
+        <Label title={title} icon={icon} color={theme.colors.primary} textStyle={styles.ghostLabel} />
       )}
     </Pressable>
   );
@@ -115,17 +143,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: theme.spacing.lg,
   },
-  primary: {
-    backgroundColor: theme.colors.primary,
-  },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   secondary: {
     backgroundColor: theme.colors.secondary,
     paddingHorizontal: theme.spacing.lg,
   },
   ghost: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    backgroundColor: 'rgba(62, 82, 25, 0.10)',
     paddingHorizontal: theme.spacing.lg,
   },
   primaryLabel: {
@@ -141,10 +165,10 @@ const styles = StyleSheet.create({
     fontFamily: theme.fontFamily.bodyMedium,
   },
   ghostLabel: {
-    color: theme.colors.text,
+    color: theme.colors.primary,
     fontSize: 16,
-    fontWeight: '500',
-    fontFamily: theme.fontFamily.body,
+    fontWeight: '600',
+    fontFamily: theme.fontFamily.bodyMedium,
   },
   pressed: {
     opacity: 0.85,

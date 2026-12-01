@@ -1,14 +1,15 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/Button';
+import { FormActions } from '@/components/FormActions';
+import { FormHeader } from '@/components/FormHeader';
+import { FormSection } from '@/components/FormSection';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
 import { fincasService } from '@/services/fincas.service';
 import { theme } from '@/theme';
-import { typography } from '@/typography';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'EditFinca'>;
 
@@ -71,51 +72,31 @@ export function EditFincaScreen({ route, navigation }: Props): JSX.Element {
 
   return (
     <Screen>
-      <Text style={styles.title}>Editar finca</Text>
-      <TextField
-        label="Nombre"
-        value={name}
-        onChangeText={setName}
-        placeholder="Ej. Finca El Olivar"
-      />
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      <View style={styles.actions}>
-        <Button
-          title="Cancelar"
-          variant="ghost"
-          onPress={() => navigation.goBack()}
-          style={styles.flex}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <FormHeader icon="home-edit-outline" title="Editar finca" />
+        <FormSection icon="form-textbox" title="Datos de la finca">
+          <TextField
+            label="Nombre"
+            icon="barn"
+            value={name}
+            onChangeText={setName}
+            placeholder="Ej. Finca El Olivar"
+          />
+        </FormSection>
+        <FormActions
+          error={error}
+          onCancel={() => navigation.goBack()}
+          onSubmit={() => void onSubmit()}
+          submitLabel="Guardar"
+          submitIcon="content-save-outline"
+          submitting={submitting}
         />
-        <View style={{ width: theme.spacing.sm }} />
-        <Button
-          title="Guardar"
-          onPress={onSubmit}
-          loading={submitting}
-          style={styles.flex}
-        />
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: {
-    ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.lg,
-  },
-  actions: {
-    flexDirection: 'row',
-    marginTop: theme.spacing.md,
-  },
-  flex: { flex: 1 },
-  error: {
-    color: theme.colors.danger,
-    marginBottom: theme.spacing.md,
-  },
+  scroll: { paddingBottom: theme.spacing.xl },
 });

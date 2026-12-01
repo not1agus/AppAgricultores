@@ -24,6 +24,8 @@ export interface CdePreview {
   columns: string[];
   rows: string[][];
   problems: CdeProblem[];
+  /** Lo que falta para enviar cada tratamiento a la Junta (no bloquea el CSV). */
+  iuwsProblems: CdeProblem[];
   csv: string | null;
   fileName: string;
 }

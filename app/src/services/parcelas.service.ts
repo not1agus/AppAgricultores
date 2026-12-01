@@ -16,6 +16,9 @@ export interface Parcela {
   sigpacRef: SigpacReference | null;
   areaHa: number | null;
   geometry: GeoJsonPolygon | null;
+  /** Códigos del REA para el envío a la Junta (texto: hasta 16 cifras). */
+  codigoDgc: string | null;
+  codigoCultivoRea: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -39,6 +42,8 @@ export interface UpdateParcelaInput {
   areaHa?: number | null;
   sigpacRef?: SigpacReference | null;
   geometry?: SigpacGeometry | null;
+  codigoDgc?: string | null;
+  codigoCultivoRea?: string | null;
 }
 
 export const parcelasService = {

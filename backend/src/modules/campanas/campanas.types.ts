@@ -26,7 +26,7 @@ export const createCampanaSchema = z
   })
   .strict()
   .refine((v) => v.endDate === undefined || v.endDate >= v.startDate, {
-    message: 'endDate must be on or after startDate',
+    message: 'La fecha de fin no puede ser anterior a la de inicio.',
     path: ['endDate'],
   });
 export type CreateCampanaInput = z.infer<typeof createCampanaSchema>;

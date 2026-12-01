@@ -96,7 +96,7 @@ async function rawRequest<T>(
   if (opts.auth !== false) {
     const token = await getAccessToken();
     if (!token) {
-      throw new ApiError('Not authenticated', 401, 'NOT_AUTHENTICATED');
+      throw new ApiError('No has iniciado sesión.', 401, 'NOT_AUTHENTICATED');
     }
     headers['Authorization'] = `Bearer ${token}`;
   }
@@ -115,9 +115,9 @@ async function rawRequest<T>(
     // it propagate untouched so callers using AbortController behave as
     // expected.
     if (err instanceof Error && err.name === 'AbortError') throw err;
-    throw new NetworkError(
-      err instanceof Error ? err.message : 'Sin conexión',
-    );
+    // The native message ("Network request failed" / "Failed to fetch") is
+    // English and says nothing useful to the user.
+    throw new NetworkError('Sin conexión con el servidor.');
   }
 
   if (res.status === 204) return undefined as T;
@@ -126,13 +126,13 @@ async function rawRequest<T>(
   try {
     json = (await res.json()) as Envelope<T>;
   } catch {
-    throw new ApiError(`Upstream returned ${res.status}`, res.status);
+    throw new ApiError(`El servidor ha respondido con un error (${res.status}).`, res.status);
   }
 
   if (!res.ok || !json.success) {
     const err = 'error' in json ? json.error : undefined;
     throw new ApiError(
-      err?.message ?? `Request failed (${res.status})`,
+      err?.message ?? `La petición ha fallado (${res.status}).`,
       res.status,
       err?.code,
     );

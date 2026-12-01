@@ -5,7 +5,7 @@ import { MeResponse } from './auth.types';
 export const authController = {
   async me(req: Request, res: Response): Promise<void> {
     if (!req.user) {
-      throw new UnauthorizedError('Not authenticated', 'NOT_AUTHENTICATED');
+      throw new UnauthorizedError('No has iniciado sesión.', 'NOT_AUTHENTICATED');
     }
     const body: MeResponse = {
       id: req.user.id,

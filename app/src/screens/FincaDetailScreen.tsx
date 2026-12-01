@@ -13,6 +13,7 @@ import {
 import { BalanceHero } from '@/components/BalanceHero';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { ListRow } from '@/components/ListRow';
+import { FROST_BLUE, forecastIcon } from '@/components/weatherIcons';
 import { ParcelaMap, ParcelaMapShape } from '@/components/ParcelaMap';
 import { Screen } from '@/components/Screen';
 import { SectionTitle } from '@/components/SectionTitle';
@@ -24,7 +25,7 @@ import {
   filterFinanceStatsYearToDate,
 } from '@/services/fincaFinanceStats.service';
 import { GeoJsonPolygon, Parcela, parcelasService } from '@/services/parcelas.service';
-import { DailyForecast, WeatherForecast, weatherService } from '@/services/weather.service';
+import { WeatherForecast, weatherService } from '@/services/weather.service';
 import {
   PlazoStatus,
   loadActivePlazosForFinca,
@@ -635,15 +636,6 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
 }
 
 // ---------- Sub-components ----------
-
-const FROST_BLUE = '#4A90D9';
-
-/** Icono del día a partir de los datos reales: helada, lluvia o solo temperatura. */
-function forecastIcon(day: DailyForecast): IconName {
-  if (day.frostRisk) return 'snowflake';
-  if (day.precipitationMm >= 1) return 'weather-rainy';
-  return 'thermometer';
-}
 
 function LinkRow({
   icon,

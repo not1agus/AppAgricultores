@@ -33,7 +33,7 @@ async function getFincaOwnerId(fincaId: string): Promise<string> {
     .eq('id', fincaId)
     .single();
   if (error || !data) {
-    throw new NotFoundError('Finca not found', 'FINCA_NOT_FOUND');
+    throw new NotFoundError('Finca no encontrada.', 'FINCA_NOT_FOUND');
   }
   return data.owner_id as string;
 }

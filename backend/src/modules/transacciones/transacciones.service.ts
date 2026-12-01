@@ -42,7 +42,7 @@ async function getCampanaFincaId(campanaId: string): Promise<string> {
     .eq('id', campanaId)
     .single();
   if (error || !data) {
-    throw new NotFoundError('Campana not found', 'CAMPANA_NOT_FOUND');
+    throw new NotFoundError('Campaña no encontrada.', 'CAMPANA_NOT_FOUND');
   }
   return data.finca_id as string;
 }
@@ -57,7 +57,7 @@ async function loadWithFincaOrThrow(
     .eq('id', transaccionId)
     .single();
   if (error || !data) {
-    throw new NotFoundError('Transaccion not found', 'TRANSACCION_NOT_FOUND');
+    throw new NotFoundError('Movimiento no encontrado.', 'TRANSACCION_NOT_FOUND');
   }
   return data as unknown as TransaccionWithFinca;
 }
@@ -181,7 +181,7 @@ export const transaccionesService = {
     if (error || !data) {
       throw (
         error ??
-        new NotFoundError('Transaccion not found', 'TRANSACCION_NOT_FOUND')
+        new NotFoundError('Movimiento no encontrado.', 'TRANSACCION_NOT_FOUND')
       );
     }
     return toTransaccion(data as unknown as TransaccionRow);

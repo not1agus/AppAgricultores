@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -10,8 +11,10 @@ import {
   View,
 } from 'react-native';
 
-import { Card } from '@/components/Card';
+import { BalanceHero } from '@/components/BalanceHero';
+import { IconCircle, IconName } from '@/components/IconCircle';
 import { Screen } from '@/components/Screen';
+import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
 import {
   CampanaWithSummary,
@@ -42,6 +45,10 @@ function fmtPct(n: number): string {
   );
 }
 
+function signed(n: number, fmt: (v: number) => string): string {
+  return `${n >= 0 ? '+' : ''}${fmt(n)}`;
+}
+
 // ─── Campaign card ────────────────────────────────────────────────────────────
 
 function CampanaCard({
@@ -57,81 +64,91 @@ function CampanaCard({
       ? (summary.balance / summary.totalIngresos) * 100
       : null;
   const isOpen = campana.endDate === null;
+  const positive = summary.balance >= 0;
 
   return (
-    <Pressable onPress={onPress} accessibilityRole="button">
-      <Card style={styles.campanaCard}>
-        <View style={styles.campanaHeader}>
-          <Text style={styles.campanaName} numberOfLines={1}>
-            {campana.name}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.campanaCard, pressed && styles.pressed]}
+    >
+      <View style={styles.campanaHeader}>
+        <IconCircle name="calendar-range" tone={isOpen ? 'primary' : 'neutral'} />
+        <View style={styles.flex}>
+          <View style={styles.campanaTitleRow}>
+            <Text style={styles.campanaName} numberOfLines={1}>
+              {campana.name}
+            </Text>
+            {isOpen ? (
+              <View style={styles.activaBadge}>
+                <Icon name="play-circle-outline" size={12} color={theme.colors.primary} />
+                <Text style={styles.activaBadgeText}>Activa</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={styles.campanaDate}>
+            {fmtDate(campana.startDate)}
+            {campana.endDate ? ` → ${fmtDate(campana.endDate)}` : ' → hoy'}
           </Text>
-          {isOpen ? (
-            <View style={styles.activaBadge}>
-              <Text style={styles.activaBadgeText}>Activa</Text>
-            </View>
-          ) : null}
         </View>
-        <Text style={styles.campanaDate}>
-          {fmtDate(campana.startDate)}
-          {campana.endDate ? ` → ${fmtDate(campana.endDate)}` : ' → hoy'}
-        </Text>
+        <Icon name="chevron-right" size={22} color={theme.colors.textMuted} />
+      </View>
 
-        <View style={styles.campanaKpis}>
-          <View style={styles.campanaKpiCell}>
-            <Text style={styles.campanaKpiLabel}>Ingresos</Text>
-            <Text style={[styles.campanaKpiValue, styles.colorIngreso]}>
-              {fmtEur(summary.totalIngresos)}
-            </Text>
-          </View>
-          <View style={styles.campanaKpiCell}>
-            <Text style={styles.campanaKpiLabel}>Gastos</Text>
-            <Text style={[styles.campanaKpiValue, styles.colorGasto]}>
-              {fmtEur(summary.totalGastos)}
-            </Text>
-          </View>
-          <View style={styles.campanaKpiCell}>
-            <Text style={styles.campanaKpiLabel}>Balance</Text>
-            <Text
-              style={[
-                styles.campanaKpiValue,
-                summary.balance >= 0 ? styles.colorIngreso : styles.colorGasto,
-              ]}
-            >
-              {summary.balance >= 0 ? '+' : ''}
-              {fmtEur(summary.balance)}
-            </Text>
-          </View>
-          {margen !== null ? (
-            <View style={styles.campanaKpiCell}>
-              <Text style={styles.campanaKpiLabel}>Margen</Text>
-              <Text
-                style={[
-                  styles.campanaKpiValue,
-                  margen >= 0 ? styles.colorIngreso : styles.colorGasto,
-                ]}
-              >
-                {margen >= 0 ? '+' : ''}
-                {fmtPct(margen)}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-
-        {/* Mini ratio bar per campaign */}
-        {summary.totalIngresos > 0 ? (
-          <View style={styles.miniBarTrack}>
-            <View
-              style={[
-                styles.miniBarFill,
-                {
-                  width: `${Math.min((summary.totalGastos / summary.totalIngresos) * 100, 100)}%`,
-                },
-              ]}
-            />
-          </View>
+      <View style={styles.figures}>
+        <Figure icon="trending-up" label="Ingresos" value={fmtEur(summary.totalIngresos)} color={theme.colors.primary} />
+        <Figure icon="trending-down" label="Gastos" value={fmtEur(summary.totalGastos)} color={theme.colors.danger} />
+        <Figure
+          icon="scale-balance"
+          label="Balance"
+          value={signed(summary.balance, fmtEur)}
+          color={positive ? theme.colors.primary : theme.colors.danger}
+        />
+        {margen !== null ? (
+          <Figure
+            icon="percent-outline"
+            label="Margen"
+            value={signed(margen, fmtPct)}
+            color={margen >= 0 ? theme.colors.primary : theme.colors.danger}
+          />
         ) : null}
-      </Card>
+      </View>
+
+      {/* Share of ingresos consumed by gastos in this campaign. */}
+      {summary.totalIngresos > 0 ? (
+        <View style={styles.miniBarTrack}>
+          <View
+            style={[
+              styles.miniBarFill,
+              {
+                width: `${Math.min((summary.totalGastos / summary.totalIngresos) * 100, 100)}%`,
+              },
+            ]}
+          />
+        </View>
+      ) : null}
     </Pressable>
+  );
+}
+
+function Figure({
+  icon,
+  label,
+  value,
+  color,
+}: {
+  icon: IconName;
+  label: string;
+  value: string;
+  color: string;
+}): JSX.Element {
+  return (
+    <View style={styles.figure}>
+      <View style={styles.figureLabelRow}>
+        <Icon name={icon} size={13} color={theme.colors.textMuted} />
+        <Text style={styles.figureLabel}>{label}</Text>
+      </View>
+      <Text style={[styles.figureValue, { color }]}>{value}</Text>
+    </View>
   );
 }
 
@@ -182,6 +199,7 @@ export function RentabilidadScreen({
     return (
       <Screen>
         <View style={styles.center}>
+          <IconCircle name="chart-line" tone="neutral" size={64} />
           <Text style={styles.error}>{error ?? 'Sin datos'}</Text>
         </View>
       </Screen>
@@ -197,95 +215,65 @@ export function RentabilidadScreen({
   return (
     <Screen>
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {/* ── Aggregate KPI card ── */}
-        <Card style={styles.kpiCard}>
-          <Text style={styles.kpiCardTitle}>Total acumulado</Text>
-          <View style={styles.kpiRow}>
-            <View style={styles.kpiCell}>
-              <Text style={styles.kpiLabel}>Ingresos</Text>
-              <Text style={[styles.kpiValue, styles.colorIngreso]}>
-                {fmtEur(totalIngresos)}
-              </Text>
-            </View>
-            <View style={styles.kpiDivider} />
-            <View style={styles.kpiCell}>
-              <Text style={styles.kpiLabel}>Gastos</Text>
-              <Text style={[styles.kpiValue, styles.colorGasto]}>
-                {fmtEur(totalGastos)}
-              </Text>
-            </View>
-            <View style={styles.kpiDivider} />
-            <View style={styles.kpiCell}>
-              <Text style={styles.kpiLabel}>Balance</Text>
-              <Text
-                style={[
-                  styles.kpiValue,
-                  balance >= 0 ? styles.colorIngreso : styles.colorGasto,
-                ]}
-              >
-                {balance >= 0 ? '+' : ''}
-                {fmtEur(balance)}
-              </Text>
-            </View>
-          </View>
+        <BalanceHero
+          label="Balance total acumulado"
+          value={signed(balance, fmtEur)}
+          ingresos={fmtEur(totalIngresos)}
+          gastos={fmtEur(totalGastos)}
+          hint={
+            margenNeto !== null
+              ? `Margen neto ${signed(margenNeto, fmtPct)}`
+              : 'Sin ingresos registrados'
+          }
+        />
 
-          {/* Ratio bar: proportion of ingresos consumed by gastos */}
+        {/* Proportion of ingresos consumed by gastos. */}
+        <View style={styles.ratioPanel}>
+          <View style={styles.ratioHeader}>
+            <Icon name="chart-donut" size={18} color={theme.colors.primary} />
+            <Text style={styles.ratioTitle}>Gastos sobre ingresos</Text>
+          </View>
           <View style={styles.barTrack}>
-            <View
-              style={[
-                styles.barFill,
-                { width: `${gastoRatio * 100}%` },
-              ]}
-            />
+            <View style={[styles.barFill, { width: `${gastoRatio * 100}%` }]} />
           </View>
-          <View style={styles.barLabels}>
-            <Text style={styles.barLabelLeft}>
-              {totalIngresos > 0
-                ? `${fmtPct((1 - gastoRatio) * 100)} libre de gastos`
-                : 'Sin ingresos registrados'}
-            </Text>
-            {margenNeto !== null ? (
-              <Text
-                style={[
-                  styles.barLabelRight,
-                  margenNeto >= 0 ? styles.colorIngreso : styles.colorGasto,
-                ]}
-              >
-                Margen neto {margenNeto >= 0 ? '+' : ''}
-                {fmtPct(margenNeto)}
-              </Text>
-            ) : null}
-          </View>
-        </Card>
-
-        {/* ── Per-campaign list ── */}
-        <Text style={styles.sectionTitle}>
-          Por campaña ({stats.campanas.length})
-        </Text>
-
-        {stats.campanas.length === 0 ? (
-          <Text style={styles.empty}>
-            Crea una campaña y registra movimientos para ver el análisis de
-            rentabilidad.
+          <Text style={styles.ratioNote}>
+            {totalIngresos > 0
+              ? `${fmtPct((1 - gastoRatio) * 100)} de los ingresos libre de gastos`
+              : 'Sin ingresos registrados'}
           </Text>
-        ) : (
-          stats.campanas.map((cs) => (
-            <CampanaCard
-              key={cs.campana.id}
-              cs={cs}
-              onPress={() =>
-                navigation.navigate('CampanaDetail', {
-                  campanaId: cs.campana.id,
-                  campanaName: cs.campana.name,
-                })
-              }
-            />
-          ))
-        )}
+        </View>
+
+        <View style={styles.section}>
+          <SectionTitle icon="calendar-range" title={`Por campaña (${stats.campanas.length})`} />
+          {stats.campanas.length === 0 ? (
+            <View style={styles.empty}>
+              <IconCircle name="chart-line" size={64} />
+              <Text style={styles.emptyText}>
+                Crea una campaña y registra movimientos para ver el análisis de
+                rentabilidad.
+              </Text>
+            </View>
+          ) : (
+            stats.campanas.map((cs) => (
+              <CampanaCard
+                key={cs.campana.id}
+                cs={cs}
+                onPress={() =>
+                  navigation.navigate('CampanaDetail', {
+                    campanaId: cs.campana.id,
+                    campanaName: cs.campana.name,
+                  })
+                }
+              />
+            ))
+          )}
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -294,139 +282,120 @@ export function RentabilidadScreen({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  error: { color: theme.colors.danger },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.md },
+  error: { color: theme.colors.danger, textAlign: 'center' },
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.75 },
+  scroll: { paddingBottom: theme.spacing.xl },
+  section: { marginTop: theme.spacing.lg },
 
-  // Colors
-  colorIngreso: { color: theme.colors.primary },
-  colorGasto: { color: theme.colors.danger },
-
-  // Aggregate KPI card
-  kpiCard: { marginBottom: theme.spacing.md },
-  kpiCardTitle: {
-    ...typography.label,
-    fontSize: 13,
-    fontWeight: '600',
-    color: theme.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: theme.spacing.sm,
+  ratioPanel: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
   },
-  kpiRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  ratioHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  ratioTitle: {
+    ...typography.headline,
+    fontSize: 15,
+    color: theme.colors.text,
   },
-  kpiCell: { flex: 1, alignItems: 'center' },
-  kpiDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: theme.colors.border,
-  },
-  kpiLabel: {
-    ...typography.label,
-    fontSize: 12,
-    color: theme.colors.textMuted,
-    marginBottom: 2,
-  },
-  kpiValue: {
-    ...typography.display,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-
-  // Ratio bar
   barTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: theme.colors.border,
+    height: 8,
+    borderRadius: theme.radius.pill,
+    backgroundColor: 'rgba(62, 82, 25, 0.15)',
     marginTop: theme.spacing.md,
     overflow: 'hidden',
   },
   barFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.danger,
   },
-  barLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  ratioNote: {
+    ...typography.body,
+    fontSize: 12,
+    color: theme.colors.textMuted,
     marginTop: theme.spacing.xs,
   },
-  barLabelLeft: { fontSize: 11, color: theme.colors.textMuted },
-  barLabelRight: { fontSize: 11, fontWeight: '600' },
 
-  // Section
-  sectionTitle: {
-    ...typography.headline,
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.sm,
-  },
-  empty: {
+  empty: { alignItems: 'center', marginTop: theme.spacing.lg, gap: theme.spacing.md },
+  emptyText: {
+    ...typography.body,
     color: theme.colors.textMuted,
     textAlign: 'center',
-    marginTop: theme.spacing.xl,
     lineHeight: 22,
   },
 
   // Campaign cards
-  campanaCard: { marginBottom: theme.spacing.sm },
-  campanaHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 2,
+  campanaCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
+  campanaHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
+  campanaTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   campanaName: {
     ...typography.headline,
     flex: 1,
     fontSize: 16,
-    fontWeight: '600',
     color: theme.colors.text,
   },
   activaBadge: {
-    backgroundColor: theme.colors.primary + '20',
-    paddingHorizontal: theme.spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: 'rgba(62, 82, 25, 0.12)',
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 999,
+    borderRadius: theme.radius.pill,
   },
   activaBadgeText: {
+    ...typography.label,
     fontSize: 11,
-    fontWeight: '600',
     color: theme.colors.primary,
   },
   campanaDate: {
+    ...typography.body,
     fontSize: 12,
     color: theme.colors.textMuted,
-    marginBottom: theme.spacing.sm,
+    marginTop: 2,
   },
-  campanaKpis: {
+  figures: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: theme.spacing.sm,
+    marginTop: theme.spacing.md,
   },
-  campanaKpiCell: { minWidth: 72 },
-  campanaKpiLabel: {
+  figure: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    backgroundColor: theme.colors.surfaceLow,
+    borderRadius: theme.radius.sm,
+    padding: theme.spacing.sm,
+  },
+  figureLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  figureLabel: {
     ...typography.label,
     fontSize: 11,
     color: theme.colors.textMuted,
-    marginBottom: 1,
   },
-  campanaKpiValue: {
+  figureValue: {
     ...typography.headline,
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 15,
+    marginTop: 2,
   },
   miniBarTrack: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: theme.colors.border,
-    marginTop: theme.spacing.sm,
+    height: 6,
+    borderRadius: theme.radius.pill,
+    backgroundColor: 'rgba(62, 82, 25, 0.15)',
+    marginTop: theme.spacing.md,
     overflow: 'hidden',
   },
   miniBarFill: {
     height: '100%',
-    borderRadius: 2,
+    borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.danger,
   },
 });

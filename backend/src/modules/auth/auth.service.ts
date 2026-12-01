@@ -19,13 +19,13 @@ export const authService = {
     const supabase = getSupabaseServiceClient();
     const { data, error } = await supabase.auth.getUser(token);
     if (error || !data.user) {
-      throw new UnauthorizedError('Invalid or expired token', 'INVALID_TOKEN');
+      throw new UnauthorizedError('Tu sesión ha caducado. Vuelve a iniciar sesión.', 'INVALID_TOKEN');
     }
 
     const profile = await authService.getUserProfile(data.user.id);
 
     if (profile.is_blocked) {
-      throw new ForbiddenError('User is blocked', 'USER_BLOCKED');
+      throw new ForbiddenError('Tu usuario está bloqueado.', 'USER_BLOCKED');
     }
 
     return {
@@ -45,7 +45,7 @@ export const authService = {
       .single();
 
     if (error || !data) {
-      throw new NotFoundError('User profile not found', 'USER_NOT_FOUND');
+      throw new NotFoundError('No se ha encontrado tu perfil.', 'USER_NOT_FOUND');
     }
     return userRecordSchema.parse(data);
   },

@@ -23,7 +23,7 @@ export const listTransaccionesQuerySchema = z
     to: isoDate.optional(),
   })
   .refine((v) => v.campanaId !== undefined || v.fincaId !== undefined, {
-    message: 'Either campanaId or fincaId is required',
+    message: 'Indica una campaña o una finca.',
     path: ['campanaId'],
   });
 export type ListTransaccionesQuery = z.infer<typeof listTransaccionesQuerySchema>;

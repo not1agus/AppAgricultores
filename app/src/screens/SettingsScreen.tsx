@@ -1,18 +1,14 @@
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { IconCircle } from '@/components/IconCircle';
+import { ListRow } from '@/components/ListRow';
 import { OfflineBadge } from '@/components/OfflineBadge';
+import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
+import { SectionTitle } from '@/components/SectionTitle';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
 import { authService } from '@/services/auth.service';
@@ -169,33 +165,62 @@ export function SettingsScreen(_props: Props): JSX.Element {
     if (ok) void mutationQueue.remove(entry.id);
   }
 
+  const roleLabel = user ? (ROLE_LABEL[user.role] ?? user.role) : '—';
+  const initial = user?.email?.trim().charAt(0).toUpperCase() ?? '?';
+
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        {/* Sincronización: only renders sections when there's something to
-            show. The OfflineBadge handles the empty case (returns null).
-            The per-entry list lives here (vs the home banner) because it's
-            secondary information — most users will only ever see the badge. */}
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {/* Perfil */}
+        <View style={styles.profile}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initial}</Text>
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.email} numberOfLines={1}>
+              {user?.email ?? '—'}
+            </Text>
+            <View style={styles.roleChip}>
+              <Icon
+                name={user?.role === 'worker' ? 'account-hard-hat' : 'account-tie'}
+                size={14}
+                color={theme.colors.primary}
+              />
+              <Text style={styles.roleText}>{roleLabel}</Text>
+            </View>
+          </View>
+        </View>
+        {user?.isBlocked ? (
+          // The backend already enforces blocking; this hint explains why
+          // writes might fail. Read access can still be useful, so no sign-out.
+          <View style={styles.blocked}>
+            <Icon name="account-lock-outline" size={18} color={theme.colors.danger} />
+            <Text style={[styles.blockedText, styles.flex]}>
+              Tu cuenta está bloqueada. Contacta con el administrador.
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Sincronización: only when there are queued offline changes. */}
         {pending.length > 0 ? (
-          <>
-            <Text style={styles.sectionTitle}>Sincronización</Text>
+          <View style={styles.section}>
+            <SectionTitle icon="cloud-sync-outline" title="Sincronización" />
             <OfflineBadge />
-            <Card style={styles.section}>
+            <View style={styles.panel}>
               <Text style={styles.helper}>
                 Estos cambios se guardaron sin conexión y aún no han llegado al
                 servidor. Se reenvían automáticamente cuando recuperas internet.
               </Text>
-              {pending.map((entry, idx) => {
+              {pending.map((entry) => {
                 const blocked = entry.attempts >= 5;
                 return (
-                  <View
-                    key={entry.id}
-                    style={[
-                      styles.pendingRow,
-                      idx > 0 ? styles.pendingRowSep : null,
-                    ]}
-                  >
-                    <View style={styles.pendingMain}>
+                  <View key={entry.id} style={styles.pendingRow}>
+                    <IconCircle
+                      name={blocked ? 'cloud-alert' : 'cloud-upload-outline'}
+                      tone={blocked ? 'danger' : 'warning'}
+                      size={36}
+                    />
+                    <View style={styles.flex}>
                       <Text style={styles.pendingLabel}>{entry.label}</Text>
                       <Text style={styles.pendingMeta}>
                         {entry.method} · {fmtRelative(entry.createdAt)}
@@ -208,73 +233,49 @@ export function SettingsScreen(_props: Props): JSX.Element {
                           {entry.lastError}
                         </Text>
                       ) : null}
-                    </View>
-                    <View style={styles.pendingActions}>
-                      {blocked ? (
-                        <Pressable
-                          onPress={() => void mutationQueue.retry(entry.id)}
-                          hitSlop={8}
-                          style={styles.pendingBtn}
-                        >
-                          <Text style={styles.pendingBtnText}>Reintentar</Text>
-                        </Pressable>
-                      ) : null}
-                      <Pressable
-                        onPress={() => confirmRemovePending(entry)}
-                        hitSlop={8}
-                        style={styles.pendingBtn}
-                      >
-                        <Text style={styles.pendingBtnDangerText}>
-                          Descartar
-                        </Text>
-                      </Pressable>
+                      <View style={styles.pendingActions}>
+                        {blocked ? (
+                          <PillButton
+                            icon="refresh"
+                            label="Reintentar"
+                            onPress={() => void mutationQueue.retry(entry.id)}
+                          />
+                        ) : null}
+                        <PillButton
+                          icon="close"
+                          label="Descartar"
+                          variant="danger"
+                          onPress={() => void confirmRemovePending(entry)}
+                        />
+                      </View>
                     </View>
                   </View>
                 );
               })}
-            </Card>
-          </>
+            </View>
+          </View>
         ) : null}
 
-        <Text style={styles.sectionTitle}>Cuenta</Text>
-        <Card style={styles.profileCard}>
-          <Text style={styles.label}>Email</Text>
-          <Text style={styles.value}>{user?.email ?? '—'}</Text>
-          <View style={styles.profileSpacer} />
-          <Text style={styles.label}>Rol</Text>
-          <Text style={styles.value}>
-            {user ? (ROLE_LABEL[user.role] ?? user.role) : '—'}
-          </Text>
-          {user?.isBlocked ? (
-            // The backend already enforces blocking; this is a hint so the
-            // user understands why their writes might fail. We don't sign
-            // them out here — read access can still be useful.
-            <Text style={styles.blockedNote}>
-              Tu cuenta está bloqueada. Contacta con el administrador.
-            </Text>
+        {/* Seguridad */}
+        <View style={styles.section}>
+          <SectionTitle icon="shield-lock-outline" title="Seguridad" />
+          {passwordSuccess ? (
+            <View style={styles.success}>
+              <Icon name="check-circle-outline" size={18} color={theme.colors.primary} />
+              <Text style={styles.successText}>Contraseña actualizada correctamente.</Text>
+            </View>
           ) : null}
-        </Card>
-
-        <Text style={styles.sectionTitle}>Seguridad</Text>
-        <Card style={styles.section}>
           {!showPasswordForm ? (
-            <>
-              {passwordSuccess ? (
-                <Text style={styles.success}>
-                  Contraseña actualizada correctamente.
-                </Text>
-              ) : null}
-              <Button
-                title="Cambiar contraseña"
-                variant="ghost"
-                onPress={() => {
-                  setPasswordSuccess(false);
-                  setShowPasswordForm(true);
-                }}
-              />
-            </>
+            <ListRow
+              icon="lock-reset"
+              title="Cambiar contraseña"
+              onPress={() => {
+                setPasswordSuccess(false);
+                setShowPasswordForm(true);
+              }}
+            />
           ) : (
-            <View>
+            <View style={[styles.panel, styles.formPanel]}>
               <TextField
                 label="Contraseña actual"
                 value={currentPassword}
@@ -302,130 +303,152 @@ export function SettingsScreen(_props: Props): JSX.Element {
                 autoComplete="new-password"
                 textContentType="newPassword"
               />
-              {passwordError ? (
-                <Text style={styles.error}>{passwordError}</Text>
-              ) : null}
+              {passwordError ? <Text style={styles.error}>{passwordError}</Text> : null}
               <View style={styles.formActions}>
-                <Button
-                  title="Cancelar"
-                  variant="ghost"
+                <PillButton
+                  icon="close"
+                  label="Cancelar"
                   onPress={() => {
                     resetPasswordForm();
                     setShowPasswordForm(false);
                   }}
                   disabled={savingPassword}
+                  style={styles.flex}
                 />
-                <View style={{ width: theme.spacing.sm }} />
-                <Button
-                  title="Guardar"
+                <PillButton
+                  icon="content-save-outline"
+                  label="Guardar"
+                  variant="primary"
                   onPress={handleSavePassword}
                   loading={savingPassword}
+                  style={styles.flex}
                 />
               </View>
             </View>
           )}
-        </Card>
-
-        <Card style={styles.section}>
-          <Text style={styles.helper}>
-            Si crees que alguien más ha entrado en tu cuenta, cierra todas las
-            sesiones para invalidar los accesos en otros dispositivos.
-          </Text>
-          <Button
-            title="Cerrar sesión en todos los dispositivos"
-            variant="ghost"
-            onPress={confirmSignOutEverywhere}
+          <ListRow
+            icon="devices"
+            title="Cerrar todas las sesiones"
+            meta="Si crees que alguien ha entrado en tu cuenta: invalida el acceso en todos los dispositivos, incluido este."
+            metaLines={3}
+            onPress={() => void confirmSignOutEverywhere()}
             loading={signingOutEverywhere}
             disabled={signingOut || exportingBackup}
           />
-        </Card>
+        </View>
 
-        <Text style={styles.sectionTitle}>Datos</Text>
-        <Card style={styles.section}>
-          <Text style={styles.helper}>
-            Descarga una copia completa de tus fincas, parcelas, campañas,
-            actividades y tickets en un único archivo JSON. Las fotos se
-            incluyen como enlaces (no se descargan).
-          </Text>
-          <Button
+        {/* Datos */}
+        <View style={styles.section}>
+          <SectionTitle icon="database-outline" title="Datos" />
+          <ListRow
+            icon="database-export-outline"
             title="Descargar mis datos"
-            variant="ghost"
-            onPress={handleExportBackup}
+            meta={
+              exportingBackup && backupStage
+                ? backupStage
+                : 'Fincas, parcelas, campañas, actividades y tickets en un archivo JSON (fotos como enlaces).'
+            }
+            metaLines={3}
+            onPress={() => void handleExportBackup()}
             loading={exportingBackup}
             disabled={signingOut || signingOutEverywhere}
           />
-          {exportingBackup && backupStage ? (
-            <Text style={styles.helper}>{backupStage}</Text>
-          ) : null}
-          {backupError ? (
-            <Text style={styles.error}>{backupError}</Text>
-          ) : null}
-        </Card>
+          {backupError ? <Text style={styles.error}>{backupError}</Text> : null}
+        </View>
 
-        <Text style={styles.sectionTitle}>Sesión</Text>
-        <Card style={styles.section}>
-          <Button
-            title="Cerrar sesión"
-            onPress={confirmSignOut}
-            loading={signingOut}
-            disabled={signingOutEverywhere || exportingBackup}
-          />
-        </Card>
+        <PillButton
+          icon="logout"
+          label="Cerrar sesión"
+          variant="danger"
+          onPress={() => void confirmSignOut()}
+          loading={signingOut}
+          disabled={signingOutEverywhere || exportingBackup}
+          style={styles.signOut}
+        />
       </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    paddingBottom: theme.spacing.xl,
+  scroll: { paddingBottom: theme.spacing.xl },
+  flex: { flex: 1, minWidth: 0 },
+  section: { marginTop: theme.spacing.lg },
+
+  profile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.md,
   },
-  sectionTitle: {
-    ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    fontWeight: '700',
-    marginTop: theme.spacing.md,
-    marginBottom: theme.spacing.xs,
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  profileCard: {
-    marginBottom: theme.spacing.sm,
+  avatarText: {
+    ...typography.display,
+    fontSize: 24,
+    color: theme.colors.primaryText,
   },
-  profileSpacer: {
-    height: theme.spacing.sm,
-  },
-  label: {
-    ...typography.label,
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    marginBottom: 2,
-  },
-  value: {
-    ...typography.bodyMedium,
-    color: theme.colors.text,
+  email: {
+    ...typography.headline,
     fontSize: 16,
-    fontWeight: '600',
+    color: theme.colors.text,
   },
-  blockedNote: {
-    color: theme.colors.danger,
+  roleChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginTop: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: theme.radius.pill,
+    backgroundColor: 'rgba(62, 82, 25, 0.10)',
+  },
+  roleText: {
+    ...typography.label,
+    fontSize: 12,
+    color: theme.colors.primary,
+  },
+  blocked: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: 'rgba(178, 59, 59, 0.08)',
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
     marginTop: theme.spacing.sm,
+  },
+  blockedText: {
+    ...typography.bodyMedium,
+    color: theme.colors.danger,
     fontSize: 13,
   },
-  section: {
+
+  panel: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
     marginBottom: theme.spacing.sm,
   },
+  formPanel: { paddingBottom: theme.spacing.md },
   helper: {
+    ...typography.body,
     color: theme.colors.textMuted,
     fontSize: 12,
     marginBottom: theme.spacing.sm,
   },
   formActions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    marginTop: theme.spacing.sm,
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.xs,
   },
   error: {
     color: theme.colors.danger,
@@ -433,55 +456,45 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   success: {
-    color: theme.colors.primary,
-    marginBottom: theme.spacing.sm,
-    fontSize: 13,
-  },
-  pendingRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+    marginBottom: theme.spacing.sm,
+  },
+  successText: {
+    ...typography.bodyMedium,
+    color: theme.colors.primary,
+    fontSize: 13,
+  },
+
+  pendingRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
     paddingVertical: theme.spacing.sm,
   },
-  pendingRowSep: {
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-  },
-  pendingMain: {
-    flex: 1,
-    marginRight: theme.spacing.sm,
-  },
   pendingLabel: {
+    ...typography.bodyMedium,
     color: theme.colors.text,
     fontSize: 14,
-    fontWeight: '600',
   },
   pendingMeta: {
+    ...typography.body,
     color: theme.colors.textMuted,
     fontSize: 12,
     marginTop: 2,
   },
   pendingError: {
+    ...typography.body,
     color: theme.colors.danger,
     fontSize: 12,
     marginTop: 2,
   },
   pendingActions: {
     flexDirection: 'row',
-    alignItems: 'center',
+    gap: theme.spacing.xs,
+    marginTop: theme.spacing.sm,
   },
-  pendingBtn: {
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-    marginLeft: theme.spacing.xs,
-  },
-  pendingBtnText: {
-    color: theme.colors.primary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  pendingBtnDangerText: {
-    color: theme.colors.danger,
-    fontSize: 13,
-    fontWeight: '700',
-  },
+
+  signOut: { marginTop: theme.spacing.xl, paddingVertical: 14 },
 });

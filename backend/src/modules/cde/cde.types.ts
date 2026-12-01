@@ -26,6 +26,8 @@ export interface CdePreview {
   /** Una fila por tratamiento, solo con datos introducidos por el usuario. */
   rows: string[][];
   problems: CdeProblem[];
+  /** Lo que falta para enviar cada tratamiento a la Junta por IUWS (no bloquea el CSV). */
+  iuwsProblems: CdeProblem[];
   /** CSV listo para compartir; null mientras quede algún problema. */
   csv: string | null;
   fileName: string;

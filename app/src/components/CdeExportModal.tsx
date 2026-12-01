@@ -208,9 +208,44 @@ export function CdeExportModal({
                   : null}
 
                 <Text style={styles.hint}>
-                  El fichero solo contiene datos que has introducido tú. Súbelo al cuaderno digital
-                  de tu comunidad autónoma y comprueba la importación.
+                  El fichero solo contiene datos que has introducido tú. La Junta no publica ninguna
+                  forma de importarlo en SGA CEX: guárdalo como registro propio o para tu asesor.
                 </Text>
+              </>
+            ) : null}
+
+            {preview ? (
+              <>
+                <Text style={styles.sectionTitle}>Envío a la Junta</Text>
+                <Text style={styles.hint}>
+                  El envío por internet al Cuaderno Digital necesita estos códigos oficiales y que la
+                  app esté dada de alta en la Junta (aún no lo está).
+                </Text>
+                {(preview.iuwsProblems ?? []).length === 0 ? (
+                  <View style={styles.okBox}>
+                    <Text style={styles.okText}>
+                      ✓ Listo para enviar cuando la app esté dada de alta en la Junta.
+                    </Text>
+                  </View>
+                ) : (
+                  (preview.iuwsProblems ?? []).map((p) => (
+                    <View key={`iuws-${p.actividadId}`} style={styles.problem}>
+                      <Text style={styles.problemHeader}>
+                        {fmtDate(p.fecha)} · {p.parcelaName || 'Parcela'}
+                        {p.producto ? ` · ${p.producto}` : ''}
+                      </Text>
+                      {p.messages.map((m) => (
+                        <Text key={m} style={styles.problemMsg}>• {m}</Text>
+                      ))}
+                      <Button
+                        title={p.fixIn === 'parcela' ? 'Completar parcela' : 'Completar tratamiento'}
+                        variant="secondary"
+                        onPress={() => onFix(p)}
+                        style={styles.fixButton}
+                      />
+                    </View>
+                  ))
+                )}
               </>
             ) : null}
           </ScrollView>

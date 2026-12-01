@@ -31,7 +31,7 @@ export function errorHandler(
     const body: ErrorResponse = {
       success: false,
       error: {
-        message: 'Validation failed',
+        message: 'Hay datos no válidos.',
         code: 'VALIDATION_ERROR',
         details: err.flatten(),
       },
@@ -47,7 +47,7 @@ export function errorHandler(
 
   const body: ErrorResponse = {
     success: false,
-    error: { message: 'Internal Server Error', code: 'INTERNAL_ERROR' },
+    error: { message: 'Error interno del servidor. Inténtalo de nuevo.', code: 'INTERNAL_ERROR' },
   };
   res.status(500).json(body);
 }

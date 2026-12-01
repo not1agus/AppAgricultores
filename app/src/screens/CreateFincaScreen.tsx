@@ -1,14 +1,15 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
-import { Button } from '@/components/Button';
+import { FormActions } from '@/components/FormActions';
+import { FormHeader } from '@/components/FormHeader';
+import { FormSection } from '@/components/FormSection';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
 import { fincasService } from '@/services/fincas.service';
 import { theme } from '@/theme';
-import { typography } from '@/typography';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'CreateFinca'>;
 
@@ -36,50 +37,36 @@ export function CreateFincaScreen({ navigation }: Props): JSX.Element {
 
   return (
     <Screen>
-      <Text style={styles.title}>Nueva finca</Text>
-      <TextField
-        label="Nombre"
-        value={name}
-        onChangeText={setName}
-        placeholder="Ej. Olivar Los Encinares"
-        autoFocus
-      />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <View style={styles.actions}>
-        <Button
-          title="Cancelar"
-          variant="ghost"
-          onPress={() => navigation.goBack()}
-          style={styles.flex}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <FormHeader
+          icon="barn"
+          title="Nueva finca"
+          subtitle="Después podrás añadir sus parcelas, campañas y trabajadores."
         />
-        <View style={{ width: theme.spacing.sm }} />
-        <Button
-          title="Crear"
-          onPress={onSubmit}
-          loading={submitting}
-          disabled={name.trim().length === 0}
-          style={styles.flex}
+        <FormSection icon="form-textbox" title="Datos de la finca">
+          <TextField
+            label="Nombre"
+            icon="barn"
+            value={name}
+            onChangeText={setName}
+            placeholder="Ej. Olivar Los Encinares"
+            autoFocus
+          />
+        </FormSection>
+        <FormActions
+          error={error}
+          onCancel={() => navigation.goBack()}
+          onSubmit={() => void onSubmit()}
+          submitLabel="Crear"
+          submitIcon="plus"
+          submitting={submitting}
+          submitDisabled={name.trim().length === 0}
         />
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  title: {
-    ...typography.display,
-    fontSize: 24,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.lg,
-  },
-  actions: {
-    flexDirection: 'row',
-    marginTop: theme.spacing.md,
-  },
-  flex: { flex: 1 },
-  error: {
-    color: theme.colors.danger,
-    marginBottom: theme.spacing.md,
-  },
+  scroll: { paddingBottom: theme.spacing.xl },
 });

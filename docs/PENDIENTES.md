@@ -3,6 +3,7 @@
 ## Fusionar el trabajo
 - [ ] PR #2 `claude/heic-tickets` → `claude/awesome-ellis-77db1a` (fotos de iPhone en JPEG, aviso en tickets HEIC antiguos). Se fusiona sin conflictos.
 - [ ] Después, PR #1 `claude/awesome-ellis-77db1a` → `main`.
+- [ ] Fotos HEIC antiguas en las pantallas de actividades: siguen sin verse en web/Android (el PR #2 solo arregla los tickets).
 
 ## Envío real al Cuaderno Digital (bloqueado por trámites)
 No hay importación de ficheros en SGA CEX. La única vía es el servicio IUWS de la Junta (FEGA, Anexo VI v4.10). Antes de programar nada hace falta:

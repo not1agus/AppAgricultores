@@ -14,6 +14,8 @@ import { toPlainText } from './ai.format';
 import { buildCdeRows } from '../cde/cde.builder';
 import { loadCdeSource } from '../cde/cde.service';
 import type { CdePreviewInput } from '../cde/cde.types';
+import { AppError } from '../../common/errors';
+import { aiLimitReason } from './ai.types';
 import type { ChatMessage, ChatResponse, CdeReviewResponse } from './ai.types';
 
 // ─── System prompt ────────────────────────────────────────────────────────────
@@ -250,6 +252,18 @@ function completeText(response: EnhancedGenerateContentResponse): string {
   return toPlainText(response.text());
 }
 
+const AI_LIMIT_MESSAGES = {
+  credito: 'La IA no está disponible: se ha acabado el crédito del servicio.',
+  cupo: 'La IA ha llegado a su límite de uso por ahora. Inténtalo más tarde.',
+} as const;
+
+/** Traduce el crédito o el cupo agotados de Gemini a un aviso claro; el resto sigue igual. */
+function aiError(err: unknown): unknown {
+  const reason = aiLimitReason(err);
+  if (!reason) return err;
+  return new AppError(AI_LIMIT_MESSAGES[reason], 503, reason === 'credito' ? 'IA_SIN_CREDITO' : 'IA_SIN_CUPO');
+}
+
 function getClient(): GoogleGenerativeAI {
   if (!env.GEMINI_API_KEY) {
     throw new Error('GEMINI_API_KEY no configurada');
@@ -301,7 +315,7 @@ export async function chat(
     logger.warn('ai: Gemini call failed', {
       error: err instanceof Error ? err.message : String(err),
     });
-    throw err;
+    throw aiError(err);
   }
 
   return { reply };
@@ -389,6 +403,6 @@ export async function reviewCde(
     logger.warn('ai: Gemini CDE review failed', {
       error: err instanceof Error ? err.message : String(err),
     });
-    throw err;
+    throw aiError(err);
   }
 }

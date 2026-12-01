@@ -23,3 +23,19 @@ export interface ChatResponse {
 export interface CdeReviewResponse {
   review: string;
 }
+
+export type AiLimitReason = 'credito' | 'cupo';
+
+/**
+ * Gemini responde 402 cuando se acaba el crédito prepago del proyecto y 429
+ * (RESOURCE_EXHAUSTED) cuando se supera el límite de uso. null = otro fallo.
+ */
+export function aiLimitReason(err: unknown): AiLimitReason | null {
+  if (!(err instanceof Error)) return null;
+  const status = (err as { status?: unknown }).status;
+  if (status === 402 || /\b402\b|prepayment credits/i.test(err.message)) return 'credito';
+  if (status === 429 || /\b429\b|RESOURCE_EXHAUSTED|exceeded your current quota/i.test(err.message)) {
+    return 'cupo';
+  }
+  return null;
+}

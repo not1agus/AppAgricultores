@@ -17,10 +17,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { startNetSync, stopNetSync } from '@/services/netSync.service';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useTutorialStore } from '@/store/useTutorialStore';
 import { theme } from '@/theme';
 
 export default function App(): JSX.Element {
   const hydrate = useAuthStore((s) => s.hydrate);
+  const hydrateTutorial = useTutorialStore((s) => s.hydrate);
 
   const [jakartaLoaded] = usePlusJakarta({
     PlusJakartaSans_700Bold,
@@ -34,6 +36,10 @@ export default function App(): JSX.Element {
   useEffect(() => {
     hydrate();
   }, [hydrate]);
+
+  useEffect(() => {
+    void hydrateTutorial();
+  }, [hydrateTutorial]);
 
   useEffect(() => {
     startNetSync();

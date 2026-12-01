@@ -24,6 +24,7 @@ import { FincaMembersScreen } from '@/screens/FincaMembersScreen';
 import { FincasListScreen } from '@/screens/FincasListScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { LoginScreen } from '@/screens/LoginScreen';
+import { OnboardingScreen } from '@/screens/OnboardingScreen';
 import { ParcelaDetailScreen } from '@/screens/ParcelaDetailScreen';
 import { ParcelasListScreen } from '@/screens/ParcelasListScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
@@ -32,6 +33,7 @@ import { TicketDetailScreen } from '@/screens/TicketDetailScreen';
 import { TicketScanScreen } from '@/screens/TicketScanScreen';
 import { TicketsListScreen } from '@/screens/TicketsListScreen';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useTutorialStore } from '@/store/useTutorialStore';
 import { theme } from '@/theme';
 
 import type { AuthStackParamList, MainStackParamList } from './types';
@@ -48,9 +50,10 @@ function AuthNavigator(): JSX.Element {
   );
 }
 
-function MainNavigator(): JSX.Element {
+function MainNavigator({ showOnboarding }: { showOnboarding: boolean }): JSX.Element {
   return (
     <MainStack.Navigator
+      initialRouteName={showOnboarding ? 'Onboarding' : 'Home'}
       screenOptions={{
         headerStyle: { backgroundColor: theme.colors.background },
         headerTintColor: theme.colors.text,
@@ -58,6 +61,11 @@ function MainNavigator(): JSX.Element {
         headerShadowVisible: false,
       }}
     >
+      <MainStack.Screen
+        name="Onboarding"
+        component={OnboardingScreen}
+        options={{ headerShown: false, gestureEnabled: false, presentation: 'fullScreenModal' }}
+      />
       <MainStack.Screen
         name="Home"
         component={HomeScreen}
@@ -204,15 +212,22 @@ function MainNavigator(): JSX.Element {
 
 export function RootNavigator(): JSX.Element {
   const status = useAuthStore((s) => s.status);
+  const hasCompleted = useTutorialStore((s) => s.hasCompleted);
 
-  if (status === 'loading') {
+  // MainNavigator must not mount before the flag is known: initialRouteName
+  // is only read on mount.
+  if (status === 'loading' || (status === 'authenticated' && hasCompleted === null)) {
     return (
       <View style={styles.splash}>
         <ActivityIndicator color={theme.colors.primary} />
       </View>
     );
   }
-  return status === 'authenticated' ? <MainNavigator /> : <AuthNavigator />;
+  return status === 'authenticated' ? (
+    <MainNavigator showOnboarding={hasCompleted === false} />
+  ) : (
+    <AuthNavigator />
+  );
 }
 
 const styles = StyleSheet.create({

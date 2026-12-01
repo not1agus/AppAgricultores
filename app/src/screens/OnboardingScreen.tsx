@@ -58,12 +58,17 @@ export function OnboardingScreen({ navigation }: Props): JSX.Element {
     listRef.current?.scrollToIndex({ index: Math.min(index + 1, LAST_INDEX), animated: true });
   }
 
-  // reset (not replace) so Home always sits under whatever comes next —
-  // the tour can be the only route in the stack on first launch.
   async function finish(createFinca: boolean): Promise<void> {
     if (leaving) return;
     setLeaving(true);
     await markCompleted();
+    // Replayed from Settings: return to where the user was.
+    if (navigation.canGoBack()) {
+      if (createFinca) navigation.replace('CreateFinca', { fromOnboarding: true });
+      else navigation.goBack();
+      return;
+    }
+    // First launch: the tour is the only route, so put Home underneath.
     navigation.reset(
       createFinca
         ? {

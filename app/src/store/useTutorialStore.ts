@@ -8,7 +8,6 @@ interface TutorialState {
   hasCompleted: boolean | null;
   hydrate: () => Promise<void>;
   markCompleted: () => Promise<void>;
-  reset: () => Promise<void>;
 }
 
 export const useTutorialStore = create<TutorialState>((set) => ({
@@ -32,14 +31,5 @@ export const useTutorialStore = create<TutorialState>((set) => ({
       // is never blocked from leaving it now.
     }
     set({ hasCompleted: true });
-  },
-
-  async reset() {
-    try {
-      await AsyncStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // In-memory reset still lets the user replay the tour this session.
-    }
-    set({ hasCompleted: false });
   },
 }));

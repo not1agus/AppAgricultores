@@ -18,7 +18,6 @@ import {
   QueuedMutation,
 } from '@/services/mutationQueue.service';
 import { useAuthStore } from '@/store/useAuthStore';
-import { useTutorialStore } from '@/store/useTutorialStore';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 import { confirmDestructive } from '@/utils/confirm';
@@ -35,7 +34,6 @@ const MIN_PASSWORD_LENGTH = 8;
 
 export function SettingsScreen({ navigation }: Props): JSX.Element {
   const user = useAuthStore((s) => s.user);
-  const resetTutorial = useTutorialStore((s) => s.reset);
   const signOut = useAuthStore((s) => s.signOut);
   const signOutEverywhere = useAuthStore((s) => s.signOutEverywhere);
 
@@ -75,11 +73,6 @@ export function SettingsScreen({ navigation }: Props): JSX.Element {
       setExportingBackup(false);
       setBackupStage(null);
     }
-  }
-
-  async function handleRestartTutorial(): Promise<void> {
-    await resetTutorial();
-    navigation.navigate('Onboarding');
   }
 
   function resetPasswordForm(): void {
@@ -370,7 +363,7 @@ export function SettingsScreen({ navigation }: Props): JSX.Element {
             icon="school-outline"
             title="Ver tutorial de nuevo"
             meta="Repasa en un minuto dónde está cada función de la app."
-            onPress={() => void handleRestartTutorial()}
+            onPress={() => navigation.navigate('Onboarding')}
           />
         </View>
 

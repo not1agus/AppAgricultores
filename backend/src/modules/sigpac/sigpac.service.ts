@@ -1,6 +1,7 @@
 import { AppError, NotFoundError } from '../../common/errors';
 import {
   GeoJsonGeometry,
+  recintoNotFoundMessage,
   SigpacParcelResult,
   SigpacReference,
 } from './sigpac.types';
@@ -116,10 +117,33 @@ function extractAreaHa(geojson: unknown): number | null {
   return found ? totalHa : null;
 }
 
+function featureCount(geojson: unknown): number {
+  const features = (geojson as Record<string, unknown>)['features'];
+  return Array.isArray(features) ? features.length : -1;
+}
+
+/** Números de recinto que SIGPAC tiene para la parcela de la referencia. */
+async function recintosDeLaParcela(reference: SigpacReference): Promise<number[]> {
+  const { recinto: _omit, ...parcela } = reference;
+  const data = await fetchJson(buildUrl(parcela));
+  const features = (data as Record<string, unknown>)['features'];
+  if (!Array.isArray(features)) return [];
+  return features
+    .map((f) => Number((f as { properties?: Record<string, unknown> }).properties?.['recinto']))
+    .filter((n) => Number.isInteger(n));
+}
+
 export const sigpacService = {
   async fetchByReference(reference: SigpacReference): Promise<SigpacParcelResult> {
     const url = buildUrl(reference);
     const data = await fetchJson(url);
+    if (reference.recinto !== undefined && featureCount(data) === 0) {
+      const recintos = await recintosDeLaParcela(reference);
+      throw new NotFoundError(
+        recintoNotFoundMessage(reference.recinto, recintos),
+        'SIGPAC_NOT_FOUND',
+      );
+    }
     // Store the agregado/zona that SIGPAC actually confirmed (the query above
     // uses '0' when absent), so the saved reference is complete for the CDE.
     return {

@@ -7,8 +7,20 @@ import { z } from 'zod';
 const numericString = z
   .string()
   .trim()
-  .regex(/^\d+$/, 'Must contain digits only')
+  .regex(/^\d+$/, 'Solo números.')
   .min(1);
+
+/**
+ * Mensaje cuando SIGPAC no tiene el recinto pedido. Si la parcela sí existe,
+ * dice qué recintos tiene (los recintos empiezan en 1).
+ */
+export function recintoNotFoundMessage(recinto: string, recintosDeLaParcela: number[]): string {
+  if (recintosDeLaParcela.length === 0) {
+    return 'No existe ningún recinto SIGPAC con esa referencia.';
+  }
+  const lista = [...recintosDeLaParcela].sort((a, b) => a - b).join(', ');
+  return `Esa parcela existe en SIGPAC, pero no tiene el recinto ${recinto}. Sus recintos son: ${lista}.`;
+}
 
 export const sigpacReferenceSchema = z
   .object({

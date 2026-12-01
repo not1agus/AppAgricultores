@@ -185,7 +185,7 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
     return (
       <View key={key} style={styles.refCell}>
         <TextField
-          label={stored ? label : `${label} · falta`}
+          label={stored || sigpacForm[key].trim() ? label : `${label} · falta`}
           icon={stored ? 'lock-outline' : undefined}
           value={sigpacForm[key]}
           onChangeText={(v) => setSigpacForm((f) => ({ ...f, [key]: v }))}

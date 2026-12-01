@@ -1,6 +1,6 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FormActions } from '@/components/FormActions';
 import { FormHeader } from '@/components/FormHeader';
@@ -10,10 +10,12 @@ import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
 import { fincasService } from '@/services/fincas.service';
 import { theme } from '@/theme';
+import { typography } from '@/typography';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'CreateFinca'>;
 
-export function CreateFincaScreen({ navigation }: Props): JSX.Element {
+export function CreateFincaScreen({ navigation, route }: Props): JSX.Element {
+  const fromOnboarding = route.params?.fromOnboarding ?? false;
   const [name, setName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +40,13 @@ export function CreateFincaScreen({ navigation }: Props): JSX.Element {
   return (
     <Screen>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        {fromOnboarding ? (
+          <View style={styles.onboardingBanner}>
+            <Text style={styles.onboardingBannerText}>
+              Empieza añadiendo el nombre de tu explotación. Podrás añadir parcelas y campañas después.
+            </Text>
+          </View>
+        ) : null}
         <FormHeader
           icon="barn"
           title="Nueva finca"
@@ -69,4 +78,15 @@ export function CreateFincaScreen({ navigation }: Props): JSX.Element {
 
 const styles = StyleSheet.create({
   scroll: { paddingBottom: theme.spacing.xl },
+  onboardingBanner: {
+    backgroundColor: theme.colors.surfaceLow,
+    borderRadius: theme.radius.sm,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
+  onboardingBannerText: {
+    ...typography.body,
+    fontSize: 14,
+    color: theme.colors.textMuted,
+  },
 });

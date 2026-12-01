@@ -60,6 +60,10 @@ async function pickFromLibrary(): Promise<string | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ImagePicker.MediaTypeOptions.Images,
     quality: 0.85,
+    // iOS: que la galería entregue JPEG y no el HEIC original del iPhone,
+    // que la web y Android no saben pintar. Ver TicketScanScreen.
+    preferredAssetRepresentationMode:
+      ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
   });
   return result.canceled ? null : (result.assets[0]?.uri ?? null);
 }

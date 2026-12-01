@@ -4,9 +4,10 @@ export type AuthStackParamList = {
 };
 
 export type MainStackParamList = {
+  Onboarding: undefined;
   Home: undefined;
   FincasList: undefined;
-  CreateFinca: undefined;
+  CreateFinca: { fromOnboarding?: boolean } | undefined;
   FincaDetail: { fincaId: string; fincaName: string };
   EditFinca: { fincaId: string };
   FincaMembers: { fincaId: string; fincaName: string };

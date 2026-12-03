@@ -169,3 +169,16 @@ export interface OcrEngineResponse {
   avgConfidence: number | null;
   lines?: OcrLineBox[];
 }
+
+/**
+ * Cabeceras de la llamada al servicio OCR. Con OCR_SERVICE_TOKEN configurado
+ * se envía como clave compartida; el servicio rechaza a quien no la tenga.
+ */
+export function ocrServiceHeaders(token: string | undefined): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}

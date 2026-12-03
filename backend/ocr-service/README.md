@@ -20,12 +20,14 @@ newest releases). On Windows, if your default `python` is 3.13+, install
     py -3.12 -m venv .venv          # or: python -m venv .venv
     .venv\Scripts\activate          # Windows; on Unix: . .venv/bin/activate
     pip install -r requirements.txt
-    uvicorn app:app --host 0.0.0.0 --port 8001
+    uvicorn app:app --host 127.0.0.1 --port 8001
 
 Then set in the backend env:
 
     OCR_SERVICE_URL=http://localhost:8001
     OCR_SERVICE_TIMEOUT_MS=30000
+    # Opcional en local; obligatoria en producción (la misma en los dos lados):
+    # OCR_SERVICE_TOKEN=<al menos 32 caracteres aleatorios>
 
 ## Endpoints
 
@@ -38,9 +40,15 @@ Then set in the backend env:
 - `OCR_LANG` (default `es`) – PaddleOCR language model.
 - `OCR_FETCH_TIMEOUT_S` (default `20`) – timeout when downloading the image.
 - `OCR_MAX_IMAGE_BYTES` (default `15 MiB`) – reject larger images with 413.
+- `OCR_SERVICE_TOKEN` – shared key with the backend. When set, `/ocr` requires
+  `Authorization: Bearer <key>` and answers 401 otherwise. When unset the
+  service is open and logs a warning (local development only).
 
 ## Security
 
-No auth of its own — run on a private network or behind the same gateway
-as the Node backend. The Node side enforces user/role checks before
-forwarding the image URL.
+- Set `OCR_SERVICE_TOKEN` (same value in the backend and here) so only the
+  backend can use `/ocr`.
+- Keep the service off the internet: bind it to `127.0.0.1` when it runs on
+  the same machine as the backend, or to the hosting's private network.
+- The Node side enforces user/role checks and only forwards signed links to
+  its own Storage. Run the auth tests with `python -m unittest test_auth`.

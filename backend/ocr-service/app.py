@@ -5,9 +5,10 @@ Exposes a single endpoint the Node/TS backend calls:
     POST /ocr   { "imageUrl": "<url>" }
     -> 200      { "engine", "text", "avgConfidence", "lines": [...] }
 
-This service is stateless; authentication and authorization happen in the
-Node backend before the image URL is forwarded. Keep it on a private
-network or behind the same gateway.
+This service is stateless; user authentication and authorization happen in
+the Node backend before the image URL is forwarded. The backend proves who
+it is with a shared key (OCR_SERVICE_TOKEN, sent as `Authorization: Bearer`).
+In production, set that key and keep the service on a private network.
 
 OCR engine
 ----------
@@ -23,6 +24,7 @@ not care which engine produced the text.
 """
 from __future__ import annotations
 
+import hmac
 import io
 import logging
 import os
@@ -30,7 +32,7 @@ from typing import List, Optional
 
 import httpx
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from PIL import Image
 from pydantic import BaseModel, HttpUrl
 from rapidocr_onnxruntime import RapidOCR
@@ -54,6 +56,27 @@ FETCH_TIMEOUT_S = float(os.getenv("OCR_FETCH_TIMEOUT_S", "20"))
 MAX_IMAGE_BYTES = int(os.getenv("OCR_MAX_IMAGE_BYTES", str(15 * 1024 * 1024)))
 
 app = FastAPI(title="AppAgricultores OCR")
+
+if not os.getenv("OCR_SERVICE_TOKEN"):
+    logger.warning(
+        "OCR_SERVICE_TOKEN no está configurada: /ocr acepta peticiones de cualquiera. "
+        "Solo vale para desarrollo en local."
+    )
+
+def require_token(authorization: Optional[str] = Header(default=None)) -> None:
+    """Clave compartida con el backend (OCR_SERVICE_TOKEN).
+
+    Sin clave configurada el servicio queda abierto, solo para desarrollo en
+    local. En producción hay que configurarla y además dejar el servicio en
+    la red privada, sin acceso desde internet.
+    """
+    expected = os.getenv("OCR_SERVICE_TOKEN")
+    if not expected:
+        return
+    given = authorization[len("Bearer "):] if authorization and authorization.startswith("Bearer ") else ""
+    if not hmac.compare_digest(given.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
 
 # RapidOCR loads ~15 MB of ONNX models on first use; keep one instance per
 # process so subsequent requests are warm.
@@ -123,7 +146,7 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-@app.post("/ocr", response_model=OcrResponse)
+@app.post("/ocr", response_model=OcrResponse, dependencies=[Depends(require_token)])
 def ocr(req: OcrRequest) -> OcrResponse:
     image_bytes = fetch_image(str(req.imageUrl))
     img = decode_image(image_bytes)

@@ -7,6 +7,8 @@ import {
   NotFoundError,
 } from '../../common/errors';
 import { logger } from '../../common/utils/logger';
+import { assertOwnPhotos, signStorageUrls } from '../../common/utils/storageSigner';
+import { storageObjectPath } from '../../common/utils/storageUrl';
 import { fincasService } from '../fincas/fincas.service';
 import { transaccionesService } from '../transacciones/transacciones.service';
 import {
@@ -52,6 +54,18 @@ function toTicket(row: TicketRow): Ticket {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+/** Tickets listos para la app: la foto va como enlace firmado que caduca. */
+async function present(rows: TicketRow[]): Promise<Ticket[]> {
+  const tickets = rows.map(toTicket);
+  const signed = await signStorageUrls('tickets', tickets.map((t) => t.imageUrl));
+  return tickets.map((t, i) => ({ ...t, imageUrl: signed[i] ?? '' }));
+}
+
+async function presentOne(row: TicketRow): Promise<Ticket> {
+  const [ticket] = await present([row]);
+  return ticket!;
 }
 
 async function loadOrThrow(ticketId: string): Promise<TicketRow> {
@@ -221,7 +235,16 @@ async function callOcrEngine(imageUrl: string): Promise<OcrEngineResponse> {
 
 // ---------- OCR flow ----------
 
-async function runOcr(ticketId: string, imageUrl: string): Promise<TicketRow> {
+async function runOcr(ticketId: string, storedImageUrl: string): Promise<TicketRow> {
+  // Solo se lee la foto desde nuestro Storage, con un enlace firmado de pocos
+  // minutos: nunca se descarga una dirección que haya mandado el cliente.
+  if (!storageObjectPath(storedImageUrl, env.SUPABASE_URL, 'tickets')) {
+    throw new OcrServiceError('La foto del ticket no es válida.', 'OCR_IMAGE_INVALID', 400);
+  }
+  const [imageUrl] = await signStorageUrls('tickets', [storedImageUrl], 5 * 60);
+  if (!imageUrl) {
+    throw new OcrServiceError('No se encuentra la foto del ticket.', 'OCR_IMAGE_FETCH_ERROR');
+  }
   const supabase = getSupabaseServiceClient();
   await supabase
     .from('tickets')
@@ -278,13 +301,13 @@ export const ticketsService = {
 
     const { data, error } = await query;
     if (error) throw error;
-    return (data ?? []).map((row) => toTicket(row as unknown as TicketRow));
+    return present((data ?? []) as unknown as TicketRow[]);
   },
 
   async getById(ticketId: string, userId: string): Promise<Ticket> {
     const row = await loadOrThrow(ticketId);
     await fincasService.assertMember(row.finca_id, userId);
-    return toTicket(row);
+    return presentOne(row);
   },
 
   async create(userId: string, input: CreateTicketInput): Promise<Ticket> {
@@ -311,6 +334,7 @@ export const ticketsService = {
 
     // Tesseract.js está disponible incluso sin OCR_SERVICE_URL, así que
     // el OCR siempre puede correr si el cliente lo pide.
+    const [imageUrl] = assertOwnPhotos('tickets', [input.imageUrl], userId);
     const shouldRunOcr = Boolean(input.runOcr);
     const initialStatus = shouldRunOcr ? 'pending' : 'manual';
 
@@ -320,7 +344,7 @@ export const ticketsService = {
       .insert({
         finca_id: input.fincaId,
         campana_id: input.campanaId ?? null,
-        image_url: input.imageUrl,
+        image_url: imageUrl,
         status: initialStatus,
         kind: input.kind,
         notes: input.notes ?? null,
@@ -345,7 +369,7 @@ export const ticketsService = {
         row = await loadOrThrow(row.id);
       }
     }
-    return toTicket(row);
+    return presentOne(row);
   },
 
   async update(
@@ -382,7 +406,7 @@ export const ticketsService = {
     if (input.notes !== undefined) patch['notes'] = input.notes;
 
     if (Object.keys(patch).length === 0) {
-      return toTicket(row);
+      return presentOne(row);
     }
 
     const supabase = getSupabaseServiceClient();
@@ -395,14 +419,14 @@ export const ticketsService = {
     if (error || !data) {
       throw error ?? new NotFoundError('Ticket no encontrado.', 'TICKET_NOT_FOUND');
     }
-    return toTicket(data as unknown as TicketRow);
+    return presentOne(data as unknown as TicketRow);
   },
 
   async rescan(ticketId: string, userId: string): Promise<Ticket> {
     const row = await loadOrThrow(ticketId);
     await assertCanMutate(row, userId, 'edit');
     const updated = await runOcr(ticketId, row.image_url);
-    return toTicket(updated);
+    return presentOne(updated);
   },
 
   async confirm(
@@ -463,7 +487,7 @@ export const ticketsService = {
     if (error || !data) {
       throw error ?? new NotFoundError('Ticket no encontrado.', 'TICKET_NOT_FOUND');
     }
-    return toTicket(data as unknown as TicketRow);
+    return presentOne(data as unknown as TicketRow);
   },
 
   async remove(ticketId: string, userId: string): Promise<void> {

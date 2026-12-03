@@ -27,7 +27,9 @@ function extFromContentType(contentType: string): string {
 /**
  * Reads a local image URI (from expo-image-picker), uploads it to the given
  * Supabase Storage bucket under "<auth.uid()>/<timestamp>-<rand>.<ext>" and
- * returns its public URL. Storage RLS rejects anything outside that folder.
+ * returns its "public-style" URL. The buckets are private: that URL is only
+ * an identifier for the backend, which hands back signed links that expire.
+ * Storage RLS rejects anything outside that folder.
  *
  * Each caller (tickets, actividades) gets its own thin wrapper below so it's
  * obvious at the call site which bucket is being written to.

@@ -8,6 +8,7 @@ import {
   requestLogger,
 } from './common/middleware';
 import { ipLimiter } from './common/middleware/rateLimit';
+import { createProxyWarning } from './common/middleware/proxyWarning';
 import { logger } from './common/utils/logger';
 
 export function createApp(): Express {
@@ -22,6 +23,7 @@ export function createApp(): Express {
   app.use(requestLogger);
 
   // Tope por IP antes de comprobar la sesión (no cuenta /api/health).
+  app.use(createProxyWarning(env.TRUST_PROXY, (msg) => logger.warn(msg)));
   app.use('/api', ipLimiter, apiRouter);
 
   app.use(notFoundHandler);

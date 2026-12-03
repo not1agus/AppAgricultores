@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { requireAuth } from './common/middleware';
+import { userLimiter } from './common/middleware/rateLimit';
 import { aiRoutes } from './modules/ai/ai.routes';
 import { actividadesRoutes } from './modules/actividades/actividades.routes';
 import { authRoutes } from './modules/auth/auth.routes';
@@ -19,6 +21,11 @@ export const apiRouter: Router = Router();
 apiRouter.get('/health', (_req, res) => {
   res.json({ success: true, data: { status: 'ok' } });
 });
+
+// Todo lo que sigue necesita sesión: se comprueba una vez aquí y se aplica el
+// tope general por usuario. Las rutas de cada módulo mantienen su requireAuth
+// (no repite la consulta).
+apiRouter.use(requireAuth, userLimiter);
 
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/fincas', fincasRoutes);

@@ -5,4 +5,5 @@ export {
   ForbiddenError,
   NotFoundError,
   ConflictError,
+  TooManyRequestsError,
 } from './AppError';

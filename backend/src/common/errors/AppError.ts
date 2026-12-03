@@ -43,3 +43,12 @@ export class ConflictError extends AppError {
     super(message, 409, code);
   }
 }
+
+export class TooManyRequestsError extends AppError {
+  constructor(
+    message = 'Demasiadas peticiones. Espera un momento y vuelve a intentarlo.',
+    code = 'DEMASIADAS_PETICIONES',
+  ) {
+    super(message, 429, code);
+  }
+}

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth, validate } from '../../common/middleware';
+import { ocrLimiters } from '../../common/middleware/rateLimit';
 import { asyncHandler } from '../../common/utils/asyncHandler';
 import { ticketsController } from './tickets.controller';
 import {
@@ -22,6 +23,7 @@ ticketsRoutes.get(
 
 ticketsRoutes.post(
   '/',
+  ...ocrLimiters,
   validate(createTicketSchema, 'body'),
   asyncHandler(ticketsController.create),
 );
@@ -42,6 +44,7 @@ ticketsRoutes.patch(
 ticketsRoutes.post(
   '/:id/rescan',
   validate(ticketIdParamsSchema, 'params'),
+  ...ocrLimiters,
   asyncHandler(ticketsController.rescan),
 );
 

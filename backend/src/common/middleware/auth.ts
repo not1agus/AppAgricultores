@@ -32,6 +32,12 @@ export async function requireAuth(
   _res: Response,
   next: NextFunction,
 ): Promise<void> {
+  // La sesión se comprueba una vez para todo /api (routes.ts); las rutas de
+  // cada módulo también llaman a requireAuth y no deben repetir la consulta.
+  if (req.user) {
+    next();
+    return;
+  }
   try {
     const token = extractBearerToken(req);
     if (!token) {

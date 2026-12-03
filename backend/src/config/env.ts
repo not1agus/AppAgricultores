@@ -15,6 +15,9 @@ const envSchema = z.object({
   // Gemini Flash 2.0 for the AI assistant. Optional: when unset all /ai
   // endpoints return 503 with a clear message.
   GEMINI_API_KEY: z.string().min(1).optional(),
+  // Número de proxies delante del backend (el del hosting). Hace que req.ip
+  // sea la IP real del cliente para los topes por IP. 0 en local.
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });
 
 const parsed = envSchema.safeParse(process.env);

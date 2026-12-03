@@ -4,6 +4,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../../common/errors';
+import { assertOwnPhotos, signStorageUrls } from '../../common/utils/storageSigner';
 import { catalogosService } from '../catalogos/catalogos.service';
 import { onlyNewCodigos, siexCodigosOf } from '../catalogos/catalogos.types';
 import { fincasService } from '../fincas/fincas.service';
@@ -39,6 +40,23 @@ function toActividad(row: ActividadRow): Actividad {
 /** Verify a campaña exists and belongs to `fincaId`. The DB column has no
  * cross-table CHECK, so this guard is the integrity boundary: it stops a
  * grower from tagging an activity with a campaña of a different finca. */
+/** Actividades listas para la app: las fotos van como enlaces firmados que caducan. */
+async function present(rows: ActividadRow[]): Promise<Actividad[]> {
+  const actividades = rows.map(toActividad);
+  const all = actividades.flatMap((a) => a.photos);
+  const signed = await signStorageUrls('actividades', all);
+  let i = 0;
+  return actividades.map((a) => ({
+    ...a,
+    photos: a.photos.map(() => signed[i++] ?? '').filter((u) => u !== ''),
+  }));
+}
+
+async function presentOne(row: ActividadRow): Promise<Actividad> {
+  const [actividad] = await present([row]);
+  return actividad!;
+}
+
 async function assertCampanaInFinca(
   campanaId: string,
   fincaId: string,
@@ -142,13 +160,13 @@ export const actividadesService = {
 
     const { data, error } = await query;
     if (error) throw error;
-    return (data ?? []).map((row) => toActividad(row as unknown as ActividadRow));
+    return present((data ?? []) as unknown as ActividadRow[]);
   },
 
   async getById(actividadId: string, userId: string): Promise<Actividad> {
     const row = await loadWithFincaOrThrow(actividadId);
     await fincasService.assertMember(row.parcelas.finca_id, userId);
-    return toActividad(row);
+    return presentOne(row);
   },
 
   async create(userId: string, input: CreateActividadInput): Promise<Actividad> {
@@ -169,7 +187,7 @@ export const actividadesService = {
         performed_at: input.performedAt,
         description: input.description ?? null,
         cost_eur: input.costEur ?? null,
-        photos: input.photos,
+        photos: assertOwnPhotos('actividades', input.photos, userId),
         fitosanitario: input.fitosanitario ?? null,
         campana_id: input.campanaId ?? null,
         created_by: userId,
@@ -179,7 +197,7 @@ export const actividadesService = {
     if (error || !data) {
       throw error ?? new Error('Failed to create actividad');
     }
-    return toActividad(data as unknown as ActividadRow);
+    return presentOne(data as unknown as ActividadRow);
   },
 
   async update(
@@ -200,7 +218,9 @@ export const actividadesService = {
     if (input.performedAt !== undefined) patch['performed_at'] = input.performedAt;
     if (input.description !== undefined) patch['description'] = input.description;
     if (input.costEur !== undefined) patch['cost_eur'] = input.costEur;
-    if (input.photos !== undefined) patch['photos'] = input.photos;
+    if (input.photos !== undefined) {
+      patch['photos'] = assertOwnPhotos('actividades', input.photos, userId, row.photos ?? []);
+    }
     if (input.fitosanitario !== undefined)
       patch['fitosanitario'] = input.fitosanitario;
     if (input.campanaId !== undefined) {
@@ -233,7 +253,7 @@ export const actividadesService = {
     }
 
     if (Object.keys(patch).length === 0) {
-      return toActividad(row);
+      return presentOne(row);
     }
 
     const supabase = getSupabaseServiceClient();
@@ -246,7 +266,7 @@ export const actividadesService = {
     if (error || !data) {
       throw error ?? new NotFoundError('Actividad no encontrada.', 'ACTIVIDAD_NOT_FOUND');
     }
-    return toActividad(data as unknown as ActividadRow);
+    return presentOne(data as unknown as ActividadRow);
   },
 
   async remove(actividadId: string, userId: string): Promise<void> {

@@ -21,6 +21,7 @@ import {
   TicketFields,
   TicketRow,
   UpdateTicketInput,
+  ocrServiceHeaders,
 } from './tickets.types';
 import { parseTicketFields } from './tickets.parser';
 
@@ -191,7 +192,7 @@ async function callPaddleOcr(imageUrl: string): Promise<OcrEngineResponse> {
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: ocrServiceHeaders(env.OCR_SERVICE_TOKEN),
       body: JSON.stringify({ imageUrl }),
       signal: controller.signal,
     });

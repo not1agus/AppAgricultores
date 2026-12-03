@@ -18,6 +18,12 @@ const envSchema = z.object({
   // Número de proxies delante del backend (el del hosting). Hace que req.ip
   // sea la IP real del cliente para los topes por IP. 0 en local.
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  // Webs que pueden llamar a la API desde un navegador (separadas por comas).
+  // Ver resolveCorsOrigins: sin configurar, en producción no se permite ninguna.
+  CORS_ORIGINS: z.string().optional(),
+  // Clave compartida con el servicio OCR (cabecera Authorization: Bearer).
+  // Debe ser la misma que OCR_SERVICE_TOKEN en el servicio Python.
+  OCR_SERVICE_TOKEN: z.string().min(32).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

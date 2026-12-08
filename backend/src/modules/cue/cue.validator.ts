@@ -2,6 +2,7 @@ import Ajv, { type ErrorObject } from 'ajv';
 import esquemaOficial from './schema/BdcSix-DS-DisenoCUE_3.11.4.schema.json';
 import estructuraOficial from './schema/estructura-cuaderno-3.11.4.json';
 import { type Aviso, etiqueta } from './cue.types';
+import { CONTEXTO_VACIO, type ContextoRegla, aplicarReglas } from './cue.rules';
 
 /** Nodo de `estructura-cuaderno-3.11.4.json` (hoja EstructuraCuadernoWS del Excel). */
 interface NodoExcel {
@@ -239,11 +240,16 @@ export function validarNombresYTipos(cuaderno: unknown): Aviso[] {
 }
 
 /**
- * Validación completa antes del envío: esquema oficial más Excel, sin repetir
- * avisos de una ruta que ya señaló la comprobación del Excel.
+ * Validación completa antes del envío: esquema oficial, Excel y reglas entre campos,
+ * sin repetir avisos de una ruta que ya señaló la comprobación del Excel.
+ * Sin `ctx` no se comprueban las reglas que dependen del cultivo de cada DGC.
  */
-export function validarCuaderno(cuaderno: unknown): Aviso[] {
+export function validarCuaderno(cuaderno: unknown, ctx: ContextoRegla = CONTEXTO_VACIO): Aviso[] {
   const excel = validarNombresYTipos(cuaderno);
   const rutas = new Set(excel.map((a) => a.ruta));
-  return [...excel, ...validarEsquema(cuaderno).filter((a) => !rutas.has(a.ruta))];
+  return [
+    ...excel,
+    ...validarEsquema(cuaderno).filter((a) => !rutas.has(a.ruta)),
+    ...aplicarReglas(cuaderno, ctx),
+  ];
 }

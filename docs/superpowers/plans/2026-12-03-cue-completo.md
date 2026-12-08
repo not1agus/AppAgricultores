@@ -26,15 +26,18 @@
 - `SIEX_descriptor_registro_y_cuaderno.xlsx`;
 - los ejemplos.
 
-**Cuándo se ejecuta:** del tirón cuando haya acceso al entorno de integración del FEGA. Las tareas marcadas 🔒 necesitan ese acceso (respuestas reales); el resto no, pero se ejecutan en el mismo orden.
+**Cuándo se ejecuta:** las tareas sin 🔒 de las fases 0 y 1 se empiezan el 08/12/2026, sin esperar al FEGA. Las marcadas 🔒 necesitan respuestas reales del entorno de integración (ticket #1387 del Redmine).
 
 ## Global Constraints
 
-- El Excel (`EstructuraCuadernoWS` 3.11.4) manda sobre el esquema:
-  - si discrepan en obligatoriedad, se pide el dato;
+- **Obligatoriedad (corregido el 07/12/2026 con los 15 ejemplos oficiales de la wiki):**
+  - la marca el **JSON Schema oficial**;
+  - lo que el Excel marca obligatorio pero no está en el esquema (`Cosecha.GestionInsumos`, `DatosCubierta.ActividadCubierta`, `EnergiaUtilizada.DGCs`, `Fertilizacion.DeclaraBuenasPracticas`, `UsoSemillaTratada.DGCs`) se pide en pantalla y se envía si está, pero **no bloquea el envío**: da un aviso de nivel `recomendado`, no `obligatorio`;
   - si discrepan en tipo, se aplica el más restrictivo (`Maquinaria.Duracion` entero);
   - `CodigoSIEX`, si va, tiene exactamente 14 caracteres.
-- Nombres de campo del JSON enviado: exactamente los del Excel (el esquema no detecta erratas).
+- Nombres de campo del JSON enviado: los del Excel o los del esquema (el esquema no detecta erratas). `ActividadAgraria` queda al final de la fase 5, pendiente del ticket #1387.
+- Los 15 ejemplos de la wiki (`docs/iuws/ejemplos/wiki/`, fuera del repo) pasan el esquema: son la referencia de los tests. El esquema oficial repite `$id` internos y hay que quitarlos antes de compilarlo con ajv.
+- **Entornos:** integración y producción comparten catálogos, pero no DGC ni códigos de explotación. Cada explotación guarda su `entorno` (`integracion` | `produccion`) y nunca se mezclan.
 - Fechas en el JSON: `dd/mm/aaaa`. Horas: `HH:MM:SS`. Decimales: con punto.
 - Códigos DGC (`CodigoDGC`, `CodigoDGCAjena`, `CodigoCultivo`, number(16), pueden ser negativos):
   - se guardan como texto en toda la app;
@@ -217,7 +220,8 @@
   - `CATALOGOS_CUE`: lista cerrada con un nombre interno por catálogo citado en el Excel. Sale de la columna "Observaciones" y "Control de formato" y se cierra con la pregunta 3 del spec. Incluye provincias `LV-20`, municipios `CAT-10`, sistema de cultivo `LV-170` y nutrientes `CAT-870/880/890`.
   - `GET /api/catalogos?nombres=a,b`, con versión.
   - `CatalogPicker` (app) con prop `catalogo: CatalogoCue`, búsqueda y caché persistente por versión. Reemplaza la caducidad de 24 h.
-- 🔒 **Fuente de datos:** según la respuesta a la pregunta 3. Mientras, ficheros CSV del portal del FEGA descargados a mano.
+- **Fuente de datos (08/12/2026):** el Excel que exporta SgaCex → "Consulta Catálogos Auxiliares" (enlace "Excel"). Exporta el catálogo completo, no solo la página. Formato: una hoja; cabecera `Código`, `Descripción`, columnas propias del catálogo (p. ej. `Problemática fitosanitaria`) y `Fecha de baja` (`dd/mm/aaaa hh:mm:ss` o vacía); códigos como número. `vigente = Fecha de baja vacía`. Las columnas propias se guardan en `extra jsonb`. Los mismos catálogos valen para integración y producción.
+- Lector del xlsx sin dependencias nuevas: es un zip con `sharedStrings.xml` y `sheet1.xml`; se usa `zlib` de Node y `fast-xml-parser` (ya está).
 
 - [ ] **Step 1: Tests que fallan:**
   - `cargarCatalogo('plagas', filas, 'v2')` marca `vigente=false` los códigos que ya no vienen y no los borra;
@@ -240,7 +244,8 @@
 
 **Interfaces:**
 - Produces:
-  - Tabla `explotaciones (id uuid, owner_id, nombre, ca_explotacion text(2), id_titular text, codigo_rea text, unidad_gestora text, codigo_siex text null, id_cuaderno bigint null, autorizacion_estado text check in ('pendiente','autorizada','denegada'), rea_sincronizado_at timestamptz)`, con `unique(codigo_rea)`.
+  - Tabla `explotaciones (id uuid, owner_id, nombre, entorno text check in ('integracion','produccion') default 'produccion', ca_explotacion text(2), id_titular text, codigo_rea text, unidad_gestora text, codigo_siex text null, id_cuaderno bigint null, autorizacion_estado text check in ('pendiente','autorizada','denegada'), rea_sincronizado_at timestamptz)`, con `unique(codigo_rea, entorno)`.
+  - En los tests y fixtures del repo (público) solo códigos REA y NIF inventados, nunca los reales del dueño.
   - `fincas.explotacion_id uuid null` (FK).
   - `explotacion_members (explotacion_id, user_id, puede_enviar_cue boolean)`.
   - RLS: dueño y miembros leen; solo el dueño escribe.
@@ -323,7 +328,8 @@
   - un 401 vuelve a autenticar una vez y reintenta;
   - sin configuración → error 503 con el mensaje anterior.
 - [ ] **Step 2:** `npx jest src/modules/cue/cue.iuws.test.ts` → FAIL.
-- [ ] **Step 3:** Implementar: certificado cliente (mTLS) con `https.Agent` a partir del PFX, y las cabeceras `certificate-sscc`, `data-signed` e `IUWS-Consumer: SGA/IUWS` según el Anexo VI.
+- [ ] **Step 3:** Implementar: certificado cliente (mTLS) con `https.Agent` a partir del PFX en **todas** las llamadas, no solo en `comunicacion` (wiki "Autorización para invocar los métodos"), y las cabeceras `certificate-sscc`, `data-signed` e `IUWS-Consumer: SGA/IUWS` según el Anexo VI. Probado el 07-08/12/2026: el JWT llega en `resultado.detalleImportacion[0].descripcion` como `"Bearer …"`, se manda tal cual, dura un día; HTTP 200 también con `FALLO`.
+- Antes de la URL de callback de productor: el registro de peticiones no debe escribir la query (`?token=`).
 - [ ] **Step 4:** PASS. Prueba manual contra integración: `autenticar()` devuelve un JWT.
 - [ ] **Step 5: Commit** `feat(cue): cliente del servicio IUWS`.
 

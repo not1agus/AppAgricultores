@@ -13,6 +13,7 @@ import { CreateTransaccionScreen } from '@/screens/CreateTransaccionScreen';
 import { EditActividadScreen } from '@/screens/EditActividadScreen';
 import { EditCampanaScreen } from '@/screens/EditCampanaScreen';
 import { EditFincaScreen } from '@/screens/EditFincaScreen';
+import { ExplotacionScreen } from '@/screens/ExplotacionScreen';
 import { EditParcelaScreen } from '@/screens/EditParcelaScreen';
 import { EditTransaccionScreen } from '@/screens/EditTransaccionScreen';
 import { AiAssistantScreen } from '@/screens/AiAssistantScreen';
@@ -90,6 +91,14 @@ function MainNavigator({ showOnboarding }: { showOnboarding: boolean }): JSX.Ele
         name="EditFinca"
         component={EditFincaScreen}
         options={{ title: 'Editar finca', presentation: 'modal' }}
+      />
+      <MainStack.Screen
+        name="Explotacion"
+        component={ExplotacionScreen}
+        options={({ route }) => ({
+          title: route.params.explotacionId ? 'Explotación' : 'Nueva explotación',
+          presentation: 'modal',
+        })}
       />
       <MainStack.Screen
         name="FincaMembers"

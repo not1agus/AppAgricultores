@@ -7,6 +7,8 @@ export interface Finca {
   id: string;
   ownerId: string;
   name: string;
+  /** Explotación (cabecera del cuaderno de la Junta), si la tiene. */
+  explotacionId: string | null;
   role: MemberRole;
   createdAt: string;
   updatedAt: string;

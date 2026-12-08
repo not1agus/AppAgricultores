@@ -22,6 +22,7 @@ export interface FincaRow {
   id: string;
   owner_id: string;
   name: string;
+  explotacion_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -30,6 +31,8 @@ export interface Finca {
   id: string;
   ownerId: string;
   name: string;
+  /** Explotación (cabecera del cuaderno de la Junta) a la que pertenece, si la tiene. */
+  explotacionId: string | null;
   /** The calling user's role in this finca. */
   role: MemberRole;
   createdAt: string;

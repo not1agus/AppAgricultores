@@ -472,6 +472,12 @@
 
 ### Task 0.12 🔒: Envío y cola de respuestas
 
+> **Decidir antes de empezar (revisión de la rama, 08/12/2026):**
+> - **Idempotencia al crear:** una actividad creada sin conexión y reenviada por la cola crea dos filas (y dos IdAjena). Hace falta un id generado en el móvil o una clave de idempotencia, y que crear actividad + DGC sea atómico (RPC o transacción).
+> - **Partes al día:** hoy `cue_partes` solo se crea y actualiza al consultar el estado de una actividad. El envío tiene que recalcular las partes de toda la explotación antes de mandar (y el resumen, contar con ellas).
+> - **Borrado:** `cue_partes` se borra en cascada con la actividad, y cambiar el tipo a "otro" no marca sus partes para borrar. Elegir: borrado lógico de actividades o partes "tumba" que sobrevivan hasta que la Junta confirme el `Borrar`.
+> - **Orden de despliegue:** migraciones 0016-0022 (probadas antes en una rama de Supabase, en especial el trigger de 0021) → carga de catálogos (`catalogos.carga.ts`) → backend.
+
 **Files:**
 - Create: `backend/src/modules/cue/cue.cola.ts`
 - Modify: `cue.service.ts`, `cue.controller.ts`, `cue.routes.ts`

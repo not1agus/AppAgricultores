@@ -91,3 +91,20 @@ describe('collectPages', () => {
     expect(await collectPages(pager([]), 1000)).toEqual([]);
   });
 });
+
+describe('catalogosQuerySchema', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { catalogosQuerySchema } = require('./catalogos.types');
+
+  it('convierte "plaga,eficacia" en la lista de catálogos', () => {
+    expect(catalogosQuerySchema.parse({ nombres: 'plaga,eficacia' })).toEqual({ nombres: ['plaga', 'eficacia'] });
+  });
+
+  it('rechaza un catálogo que no existe', () => {
+    expect(catalogosQuerySchema.safeParse({ nombres: 'plaga,inventado' }).success).toBe(false);
+  });
+
+  it('rechaza una lista vacía', () => {
+    expect(catalogosQuerySchema.safeParse({ nombres: '' }).success).toBe(false);
+  });
+});

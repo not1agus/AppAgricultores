@@ -1,0 +1,130 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { ARCHIVOS_SGACEX, leerXlsx, separarProblematica, tablaACatalogo } from './catalogos.carga';
+import {
+  CAMPOS_SIN_CATALOGO,
+  CATALOGOS_CUE,
+  codigosInvalidos,
+  planificarCarga,
+  type FilaCatalogo,
+} from './catalogos.types';
+
+describe('leerXlsx', () => {
+  it('lee el Excel que exporta SgaCex con sus acentos', () => {
+    const tabla = leerXlsx(fs.readFileSync(path.join(__dirname, '__fixtures__/eficacia.xlsx')));
+    expect(tabla).toEqual([
+      ['Código', 'Descripción', 'Fecha de baja'],
+      ['1.0', 'Buena', ''],
+      ['2.0', 'Regular', ''],
+      ['3.0', 'Mala', ''],
+    ]);
+  });
+});
+
+describe('tablaACatalogo', () => {
+  it('pasa códigos "1.0" y "01" a enteros, la fecha de baja a vigente y el resto a extra', () => {
+    const filas = tablaACatalogo([
+      ['Código', 'Descripción', 'Abreviatura', 'Fecha de baja'],
+      ['1.0', 'Certificada', 'CE', ''],
+      ['02', 'Retirada', 'RE', '16/09/2022 00:00:00'],
+    ]);
+    expect(filas).toEqual([
+      { codigo: 1, descripcion: 'Certificada', vigente: true, extra: { Abreviatura: 'CE' } },
+      { codigo: 2, descripcion: 'Retirada', vigente: false, extra: { Abreviatura: 'RE' } },
+    ]);
+  });
+
+  it('acepta "Categoría" o "Nombre comercial" como descripción', () => {
+    expect(tablaACatalogo([['Código', 'Categoría', 'Fecha de baja'], ['1.0', 'Aceitunas', '']])[0]?.descripcion).toBe(
+      'Aceitunas',
+    );
+    expect(
+      tablaACatalogo([
+        ['Código', 'Número registro', 'Nombre comercial', 'Fecha de baja'],
+        ['15', 'ES-00001', 'Producto X', ''],
+      ])[0],
+    ).toEqual({ codigo: 15, descripcion: 'Producto X', vigente: true, extra: { 'Número registro': 'ES-00001' } });
+  });
+
+  it('rechaza una tabla sin columna Código', () => {
+    expect(() => tablaACatalogo([['Material', 'Otro'], ['1', 'x']])).toThrow(/Código/);
+  });
+});
+
+describe('separarProblematica', () => {
+  it('reparte el catálogo de problemática en enfermedad, plaga, mala hierba y regulador', () => {
+    const filas: FilaCatalogo[] = [
+      { codigo: 1, descripcion: 'Otros', vigente: true, extra: { 'Problemática fitosanitaria': 'Artrópodos y gasterópodos' } },
+      { codigo: 5, descripcion: 'Otros', vigente: true, extra: { 'Problemática fitosanitaria': 'Enfermedades' } },
+      { codigo: 6, descripcion: 'Abutilon', vigente: true, extra: { 'Problemática fitosanitaria': 'Malas Hierbas' } },
+      {
+        codigo: 1377,
+        descripcion: 'Topillos',
+        vigente: true,
+        extra: { 'Problemática fitosanitaria': 'Reguladores del crecimiento, rodenticidas y otros' },
+      },
+    ];
+    const r = separarProblematica(filas);
+    expect(r.plaga.map((f) => f.codigo)).toEqual([1]);
+    expect(r.enfermedad.map((f) => f.codigo)).toEqual([5]);
+    expect(r.mala_hierba.map((f) => f.codigo)).toEqual([6]);
+    expect(r.regulador.map((f) => f.codigo)).toEqual([1377]);
+  });
+
+  it('una problemática desconocida es un error, no se pierde en silencio', () => {
+    expect(() =>
+      separarProblematica([{ codigo: 9, descripcion: 'x', vigente: true, extra: { 'Problemática fitosanitaria': 'Virus' } }]),
+    ).toThrow(/Virus/);
+  });
+});
+
+describe('planificarCarga', () => {
+  it('marca vigente=false los códigos que ya no vienen y no los borra', () => {
+    const nuevas: FilaCatalogo[] = [{ codigo: 1, descripcion: 'Mosca', vigente: true, extra: {} }];
+    const plan = planificarCarga(nuevas, [
+      { codigo: 1, descripcion: 'Mosca del olivo' },
+      { codigo: 2, descripcion: 'Prays' },
+    ]);
+    expect(plan).toEqual([
+      { codigo: 1, descripcion: 'Mosca', vigente: true, extra: {} },
+      { codigo: 2, descripcion: 'Prays', vigente: false, extra: {} },
+    ]);
+  });
+});
+
+describe('codigosInvalidos', () => {
+  it('devuelve los códigos que no son vigentes en su catálogo', () => {
+    expect(codigosInvalidos([{ catalogo: 'plaga', codigo: 999 }], new Set(['plaga:1']))).toEqual(['plaga:999']);
+    expect(codigosInvalidos([{ catalogo: 'plaga', codigo: 1 }], new Set(['plaga:1']))).toEqual([]);
+  });
+});
+
+describe('CATALOGOS_CUE', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const estructura: { path: string; group: boolean; format: string; obs: string; desc: string }[] = require('../cue/schema/estructura-cuaderno-3.11.4.json');
+  const corta = (p: string) => p.replace(/^CUADERNO\.(ActividadesExplotacion|DatosExplotacion)\./, '');
+  const campos = new Map(CATALOGOS_CUE.flatMap((c) => c.campos.map((campo) => [campo, c.nombre])));
+
+  it('cada campo cuyo descriptor cita un catálogo tiene el suyo o una excepción justificada', () => {
+    const conCatalogo = estructura
+      .filter((n) => !n.group && /cat[aá]logo/i.test(`${n.format} ${n.obs} ${n.desc}`))
+      .map((n) => corta(n.path));
+    expect(conCatalogo.filter((p) => !campos.has(p) && !(p in CAMPOS_SIN_CATALOGO))).toEqual([]);
+  });
+
+  it('cada campo listado existe en el cuaderno oficial', () => {
+    const rutas = new Set(estructura.map((n) => corta(n.path)));
+    expect([...campos.keys(), ...Object.keys(CAMPOS_SIN_CATALOGO)].filter((p) => !rutas.has(p))).toEqual([]);
+  });
+
+  it('los nombres son únicos y en minúsculas con guiones bajos', () => {
+    const nombres = CATALOGOS_CUE.map((c) => c.nombre);
+    expect(new Set(nombres).size).toBe(nombres.length);
+    expect(nombres.filter((n) => !/^[a-z0-9_]+$/.test(n))).toEqual([]);
+  });
+
+  it('cada Excel de SgaCex va a un catálogo conocido', () => {
+    const nombres = new Set([...CATALOGOS_CUE.map((c) => c.nombre), 'problematica']);
+    expect(Object.values(ARCHIVOS_SGACEX).filter((n) => !nombres.has(n))).toEqual([]);
+  });
+});

@@ -1,0 +1,231 @@
+/**
+ * Carga de los catálogos oficiales desde los Excel que exporta SgaCex
+ * ("Catálogos Auxiliares" → enlace Excel). Integración y producción usan los mismos.
+ *
+ * Uso (escribe en la base de datos de SUPABASE_URL; pedir OK antes):
+ *   npx tsx src/modules/catalogos/catalogos.carga.ts <carpeta con los .xlsx> <versión, p. ej. 2026-12-08>
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { CATALOGOS_CUE, type FilaCatalogo, planificarCarga } from './catalogos.types';
+
+// ---------------------------------------------------------------------------
+// Lector mínimo de xlsx (un zip con XML), sin dependencias nuevas
+// ---------------------------------------------------------------------------
+
+function entradasZip(zip: Buffer): Map<string, Buffer> {
+  let fin = -1;
+  for (let i = zip.length - 22; i >= Math.max(0, zip.length - 65557); i--) {
+    if (zip.readUInt32LE(i) === 0x06054b50) {
+      fin = i;
+      break;
+    }
+  }
+  if (fin < 0) throw new Error('El fichero no es un Excel (.xlsx) válido.');
+  const total = zip.readUInt16LE(fin + 10);
+  let p = zip.readUInt32LE(fin + 16);
+  const entradas = new Map<string, Buffer>();
+  for (let n = 0; n < total; n++) {
+    if (zip.readUInt32LE(p) !== 0x02014b50) throw new Error('Excel dañado (directorio del zip).');
+    const metodo = zip.readUInt16LE(p + 10);
+    const tamComprimido = zip.readUInt32LE(p + 20);
+    const largoNombre = zip.readUInt16LE(p + 28);
+    const largoExtra = zip.readUInt16LE(p + 30);
+    const largoComentario = zip.readUInt16LE(p + 32);
+    const local = zip.readUInt32LE(p + 42);
+    const nombre = zip.toString('utf8', p + 46, p + 46 + largoNombre);
+    const inicio = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    const datos = zip.subarray(inicio, inicio + tamComprimido);
+    entradas.set(nombre, metodo === 8 ? zlib.inflateRawSync(datos) : Buffer.from(datos));
+    p += 46 + largoNombre + largoExtra + largoComentario;
+  }
+  return entradas;
+}
+
+const decodificar = (s: string) =>
+  s
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&amp;/g, '&');
+
+const columna = (ref: string) => {
+  let n = 0;
+  for (const ch of ref.match(/^[A-Z]+/)![0]) n = n * 26 + ch.charCodeAt(0) - 64;
+  return n - 1;
+};
+
+/** Primera hoja del Excel como filas de texto (las celdas vacías, ''). */
+export function leerXlsx(contenido: Buffer): string[][] {
+  const zip = entradasZip(contenido);
+  const ss = [...(zip.get('xl/sharedStrings.xml')?.toString('utf8') ?? '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
+    decodificar([...m[1]!.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join('')),
+  );
+  const hoja = [...zip.keys()].filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0];
+  if (!hoja) throw new Error('El Excel no tiene hojas.');
+  const xml = zip.get(hoja)!.toString('utf8');
+  const filas: string[][] = [];
+  for (const fila of xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+    const celdas: string[] = [];
+    for (const c of fila[1]!.matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const tipo = (c[2]!.match(/t="(\w+)"/) ?? [])[1];
+      const dentro = c[3] ?? '';
+      const v = (dentro.match(/<v>([\s\S]*?)<\/v>/) ?? [])[1];
+      let texto = '';
+      if (tipo === 's' && v !== undefined) texto = ss[Number(v)] ?? '';
+      else if (tipo === 'inlineStr') texto = decodificar((dentro.match(/<t[^>]*>([\s\S]*?)<\/t>/) ?? [])[1] ?? '');
+      else if (v !== undefined) texto = decodificar(v);
+      celdas[columna(c[1]!)] = texto;
+    }
+    filas.push(Array.from(celdas, (x) => x ?? ''));
+  }
+  return filas;
+}
+
+// ---------------------------------------------------------------------------
+// Tabla → filas de catálogo
+// ---------------------------------------------------------------------------
+
+const COLUMNAS_DESCRIPCION = ['Descripción', 'Categoría', 'Nombre comercial', 'Producto cultivado'];
+
+/** Interpreta la tabla de SgaCex: Código, una columna de descripción, extras y Fecha de baja. */
+export function tablaACatalogo(tabla: string[][]): FilaCatalogo[] {
+  const [cabecera = [], ...filas] = tabla;
+  const nombres = cabecera.map((c) => c.trim());
+  const iCodigo = nombres.indexOf('Código');
+  if (iCodigo < 0) throw new Error('El Excel no tiene la columna Código.');
+  const iDescripcion = nombres.findIndex((c) => COLUMNAS_DESCRIPCION.includes(c));
+  if (iDescripcion < 0) throw new Error('El Excel no tiene una columna de descripción.');
+  const iBaja = nombres.indexOf('Fecha de baja');
+  return filas
+    .filter((f) => (f[iCodigo] ?? '').trim() !== '')
+    .map((f) => {
+      const codigo = Math.trunc(Number((f[iCodigo] ?? '').trim()));
+      if (!Number.isFinite(codigo)) throw new Error(`Código no numérico: «${f[iCodigo]}».`);
+      const extra: Record<string, string> = {};
+      nombres.forEach((n, i) => {
+        if (i === iCodigo || i === iDescripcion || i === iBaja || !n) return;
+        const v = (f[i] ?? '').trim();
+        if (v) extra[n] = v;
+      });
+      return {
+        codigo,
+        descripcion: (f[iDescripcion] ?? '').trim(),
+        vigente: iBaja < 0 || (f[iBaja] ?? '').trim() === '',
+        extra,
+      };
+    });
+}
+
+const PROBLEMATICAS: Record<string, 'enfermedad' | 'plaga' | 'mala_hierba' | 'regulador'> = {
+  'Artrópodos y gasterópodos': 'plaga',
+  Enfermedades: 'enfermedad',
+  'Malas Hierbas': 'mala_hierba',
+  'Reguladores del crecimiento, rodenticidas y otros': 'regulador',
+};
+
+/** Reparte el Excel "Problemática y funciones fitosanitarias" en sus cuatro catálogos. */
+export function separarProblematica(filas: FilaCatalogo[]): Record<'enfermedad' | 'plaga' | 'mala_hierba' | 'regulador', FilaCatalogo[]> {
+  const r = { enfermedad: [] as FilaCatalogo[], plaga: [] as FilaCatalogo[], mala_hierba: [] as FilaCatalogo[], regulador: [] as FilaCatalogo[] };
+  for (const f of filas) {
+    const { 'Problemática fitosanitaria': problematica = '', ...extra } = f.extra;
+    const destino = PROBLEMATICAS[problematica];
+    if (!destino) throw new Error(`Problemática desconocida en el catálogo: «${problematica}».`);
+    r[destino].push({ ...f, extra });
+  }
+  return r;
+}
+
+/** Excel exportado de SgaCex (nombre del fichero) → catálogo interno. */
+export const ARCHIVOS_SGACEX: Record<string, string> = {
+  'excelProblemasFito.xlsx': 'problematica',
+  'justificaActuacion.xlsx': 'justificacion',
+  'tipoProductoFito.xlsx': 'tipo_producto',
+  'ProductosFito.xlsx': 'producto_fito',
+  'UnidadesMedida.xlsx': 'unidad',
+  'eficaciaTratamientosFito.xlsx': 'eficacia',
+  'estadoFenologico.xlsx': 'estado_fenologico',
+  'excelTAltNoQuimicas.xlsx': 'tipo_medida_fito',
+  'excelCumplimientoGIP.xlsx': 'medida_preventiva',
+  'TiposTratamientosSemillas.xlsx': 'tratamiento_semilla',
+  'excelProdVegetales.xlsx': 'producto_vegetal',
+  'excelDestCosecha.xlsx': 'finalidad_cosecha',
+  'excelDestRestVeg.xlsx': 'destino_resto_vegetal',
+  'TipoEnergia.xlsx': 'tipo_energia',
+  'excelOrigenAgua.xlsx': 'origen_agua',
+  'buenasPracticas.xlsx': 'buenas_practicas_fertilizantes',
+  'materialFerti.xlsx': 'material_fertilizante',
+  'TratamEstiercol.xlsx': 'tratamiento_estiercol',
+  'metodosFerti.xlsx': 'metodo_fertilizacion',
+  'tiposFerti.xlsx': 'tipo_fertilizacion',
+  'Macronutrientes.xlsx': 'macronutriente',
+  'Micronutrientes.xlsx': 'micronutriente',
+  'MetalesPesados.xlsx': 'metal_pesado',
+  'excelTipoAnalisis.xlsx': 'tipo_analisis',
+  'excelSustActivasAnalisis.xlsx': 'sustancia_analisis',
+  'materialAnalizado.xlsx': 'material_analizado',
+  'excelMicroOrganismos.xlsx': 'microorganismo',
+  'excelActCoberSuelo.xlsx': 'actividad_cubierta',
+  'OtrasLaborCult.xlsx': 'tipo_labor',
+  'EspeciesAnimales.xlsx': 'especie',
+  'DetActAgraria.xlsx': 'detalle_actividad_agraria',
+  'TipoMatVegetal.xlsx': 'tipo_material_vegetal',
+  'DetTipoMatVegetal.xlsx': 'detalle_material_vegetal',
+  'excelCateProd.xlsx': 'categoria_produccion',
+  'excelEstadosTratamientos.xlsx': 'estado_tratamiento',
+  'excelProductosExentos.xlsx': 'producto_exento',
+};
+
+/** Lee una carpeta de Excel de SgaCex y devuelve las filas de cada catálogo. */
+export function leerCarpeta(dir: string): Map<string, FilaCatalogo[]> {
+  const resultado = new Map<string, FilaCatalogo[]>();
+  for (const [fichero, catalogo] of Object.entries(ARCHIVOS_SGACEX)) {
+    const ruta = path.join(dir, fichero);
+    if (!fs.existsSync(ruta)) continue;
+    const filas = tablaACatalogo(leerXlsx(fs.readFileSync(ruta)));
+    if (catalogo === 'problematica') {
+      for (const [nombre, f] of Object.entries(separarProblematica(filas))) resultado.set(nombre, f);
+    } else {
+      resultado.set(catalogo, filas);
+    }
+  }
+  return resultado;
+}
+
+const LOTE = 500;
+
+/** Guarda cada catálogo con su versión: añade y actualiza, y marca no vigente lo retirado. */
+async function cargarEnBaseDeDatos(dir: string, version: string): Promise<void> {
+  const { getSupabaseServiceClient } = await import('../../config');
+  const supabase = getSupabaseServiceClient();
+  const conocidos = new Set(CATALOGOS_CUE.map((c) => c.nombre));
+  for (const [catalogo, filas] of leerCarpeta(dir)) {
+    if (!conocidos.has(catalogo)) throw new Error(`Catálogo no declarado en CATALOGOS_CUE: ${catalogo}`);
+    const { data: existentes, error } = await supabase.from('siex_catalogos').select('codigo, descripcion').eq('catalogo', catalogo);
+    if (error) throw error;
+    const plan = planificarCarga(filas, existentes ?? []);
+    for (let i = 0; i < plan.length; i += LOTE) {
+      const lote = plan.slice(i, i + LOTE).map((f) => ({ catalogo, ...f, fuente: 'SgaCex Catálogos Auxiliares', version }));
+      const { error: e } = await supabase.from('siex_catalogos').upsert(lote, { onConflict: 'catalogo,codigo' });
+      if (e) throw e;
+    }
+    const { error: ev } = await supabase.from('siex_catalogos_versiones').upsert({ catalogo, version }, { onConflict: 'catalogo,version' });
+    if (ev) throw ev;
+    console.log(`${catalogo}: ${filas.length} códigos (${plan.length - filas.length} retirados)`);
+  }
+}
+
+if (require.main === module) {
+  const [dir, version] = process.argv.slice(2);
+  if (!dir || !version) {
+    console.error('Uso: npx tsx src/modules/catalogos/catalogos.carga.ts <carpeta> <versión>');
+    process.exit(1);
+  }
+  cargarEnBaseDeDatos(dir, version).catch((e: unknown) => {
+    console.error(e);
+    process.exit(1);
+  });
+}

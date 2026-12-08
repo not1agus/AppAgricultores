@@ -164,14 +164,26 @@ async function leerActividad(actividadId: string): Promise<ActividadLeida> {
   };
 }
 
-async function explotacionCue(explotacionId: string): Promise<ExplotacionCue> {
+async function explotacionCue(explotacionId: string, anio?: number): Promise<ExplotacionCue> {
   const { data, error } = await getSupabaseServiceClient()
     .from('explotaciones')
     .select('ca_explotacion, id_titular, codigo_rea, codigo_siex, unidad_gestora, id_cuaderno')
     .eq('id', explotacionId)
     .single();
   if (error) throw error;
+  let medidasPreventivas: number[] | undefined;
+  if (anio !== undefined) {
+    const { data: m, error: em } = await getSupabaseServiceClient()
+      .from('explotacion_medidas_preventivas')
+      .select('id_medida')
+      .eq('explotacion_id', explotacionId)
+      .eq('anio', anio)
+      .order('id_medida');
+    if (em) throw em;
+    medidasPreventivas = (m ?? []).map((r) => r.id_medida as number);
+  }
   return {
+    medidasPreventivas,
     caExplotacion: data.ca_explotacion as string,
     idTitular: data.id_titular as string,
     codigoRea: data.codigo_rea as string,
@@ -229,7 +241,7 @@ export const cueService = {
       };
     }
 
-    const explotacion = await explotacionCue(leida.explotacionId);
+    const explotacion = await explotacionCue(leida.explotacionId, Number(leida.actividad.fechaInicio.slice(0, 4)));
     const conDatos: ParteConDatos[] = guardadas.map((g) => ({
       seccion: g.seccion,
       claveCultivo: g.claveCultivo,

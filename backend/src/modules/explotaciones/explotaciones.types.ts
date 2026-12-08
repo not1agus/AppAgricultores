@@ -121,3 +121,17 @@ export function toExplotacion(row: ExplotacionRow, userId: string, puedeEnviarMi
     fincaIds,
   };
 }
+
+/** Medidas preventivas/culturales de gestión integrada de plagas de una campaña (catálogo medida_preventiva). */
+export const medidasPreventivasSchema = z
+  .object({
+    anio: z.number().int().min(2000).max(2100),
+    medidas: z
+      .array(z.number().int().min(0).max(99))
+      .max(30)
+      .refine((l) => new Set(l).size === l.length, 'Hay medidas repetidas.'),
+  })
+  .strict();
+export type MedidasPreventivasInput = z.infer<typeof medidasPreventivasSchema>;
+
+export const medidasQuerySchema = z.object({ anio: z.coerce.number().int().min(2000).max(2100) });

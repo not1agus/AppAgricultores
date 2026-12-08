@@ -1,8 +1,9 @@
-import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../common/errors';
 import { getSupabaseServiceClient } from '../../config';
 import { fincasService } from '../fincas/fincas.service';
 import {
   type CreateExplotacionInput,
+  type MedidasPreventivasInput,
   type Explotacion,
   type ExplotacionRow,
   type UpdateExplotacionInput,
@@ -133,5 +134,46 @@ export const explotacionesService = {
     const { error } = await getSupabaseServiceClient().from('fincas').update({ explotacion_id: id }).eq('id', fincaId);
     if (error) throw error;
     return this.getById(id, userId);
+  },
+
+  async getMedidas(id: string, userId: string, anio: number): Promise<MedidasPreventivasInput> {
+    await assertMiembro(id, userId);
+    const { data, error } = await getSupabaseServiceClient()
+      .from('explotacion_medidas_preventivas')
+      .select('id_medida')
+      .eq('explotacion_id', id)
+      .eq('anio', anio)
+      .order('id_medida');
+    if (error) throw error;
+    return { anio, medidas: (data ?? []).map((r) => r.id_medida as number) };
+  },
+
+  /** Sustituye las medidas de la campaña. Solo códigos vigentes del catálogo oficial. */
+  async setMedidas(id: string, userId: string, input: MedidasPreventivasInput): Promise<MedidasPreventivasInput> {
+    await assertDueno(id, userId);
+    const supabase = getSupabaseServiceClient();
+    if (input.medidas.length) {
+      const { data, error } = await supabase
+        .from('siex_catalogos')
+        .select('codigo')
+        .eq('catalogo', 'medida_preventiva')
+        .eq('vigente', true)
+        .in('codigo', input.medidas);
+      if (error) throw error;
+      const validas = new Set((data ?? []).map((r) => r.codigo as number));
+      const mala = input.medidas.find((m) => !validas.has(m));
+      if (mala !== undefined) {
+        throw new BadRequestError(`La medida ${mala} no está en el catálogo oficial.`, 'MEDIDA_NO_VALIDA');
+      }
+    }
+    const { error: e1 } = await supabase.from('explotacion_medidas_preventivas').delete().eq('explotacion_id', id).eq('anio', input.anio);
+    if (e1) throw e1;
+    if (input.medidas.length) {
+      const { error: e2 } = await supabase
+        .from('explotacion_medidas_preventivas')
+        .insert(input.medidas.map((id_medida) => ({ explotacion_id: id, anio: input.anio, id_medida })));
+      if (e2) throw e2;
+    }
+    return input;
   },
 };

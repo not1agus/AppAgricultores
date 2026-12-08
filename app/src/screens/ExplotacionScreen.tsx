@@ -2,13 +2,16 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { CatalogPicker } from '@/components/CatalogPicker';
 import { Chip } from '@/components/Chip';
+import { opciones } from '@/components/cue/catalogoItems';
 import { FormActions } from '@/components/FormActions';
 import { FormHeader } from '@/components/FormHeader';
 import { FormSection } from '@/components/FormSection';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
+import { type CatalogoItem, catalogosService } from '@/services/catalogos.service';
 import { type Entorno, explotacionesService } from '@/services/explotaciones.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
@@ -32,6 +35,34 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
   const [loading, setLoading] = useState(Boolean(explotacionId));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Medidas de gestión integrada de plagas de la campaña en curso.
+  const anio = new Date().getFullYear();
+  const [medidas, setMedidas] = useState<number[]>([]);
+  const [medidasOriginales, setMedidasOriginales] = useState('');
+  const [catalogoMedidas, setCatalogoMedidas] = useState<CatalogoItem[]>([]);
+
+  useEffect(() => {
+    if (!explotacionId) return;
+    let cancelado = false;
+    explotacionesService
+      .getMedidas(explotacionId, anio)
+      .then((r) => {
+        if (cancelado) return;
+        setMedidas(r.medidas);
+        setMedidasOriginales(r.medidas.join(','));
+      })
+      .catch(() => undefined);
+    catalogosService
+      .getCatalogos(['medida_preventiva'])
+      .then((r) => {
+        if (!cancelado) setCatalogoMedidas(r.catalogos.medida_preventiva?.items ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelado = true;
+    };
+  }, [explotacionId, anio]);
 
   useEffect(() => {
     if (!explotacionId) return;
@@ -85,6 +116,7 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
     try {
       if (explotacionId) {
         await explotacionesService.update(explotacionId, { ...datos, codigoSiex: codigoSiex.trim() || null });
+        if (medidas.join(',') !== medidasOriginales) await explotacionesService.setMedidas(explotacionId, anio, medidas);
       } else {
         const creada = await explotacionesService.create({
           ...datos,
@@ -158,6 +190,22 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
             editable={esDueno}
           />
         </FormSection>
+        {explotacionId ? (
+          <FormSection
+            icon="shield-bug-outline"
+            title={`Gestión integrada de plagas (${anio})`}
+            hint="Medidas preventivas o culturales de esta campaña. Van en el cuaderno de la Junta."
+          >
+            <CatalogPicker
+              label="Medidas aplicadas"
+              items={opciones({ medida_preventiva: catalogoMedidas }, 'medida_preventiva', medidas)}
+              value={medidas}
+              onChange={setMedidas}
+              multiple
+              optional
+            />
+          </FormSection>
+        ) : null}
         {explotacionId ? null : (
           <FormSection
             icon="server-network"

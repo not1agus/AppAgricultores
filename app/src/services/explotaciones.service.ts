@@ -48,4 +48,10 @@ export const explotacionesService = {
   vincularFinca(id: string, fincaId: string): Promise<Explotacion> {
     return api.post<Explotacion>(`/explotaciones/${id}/fincas`, { fincaId });
   },
+  getMedidas(id: string, anio: number): Promise<{ anio: number; medidas: number[] }> {
+    return api.get<{ anio: number; medidas: number[] }>(`/explotaciones/${id}/medidas-preventivas`, { anio });
+  },
+  setMedidas(id: string, anio: number, medidas: number[]): Promise<{ anio: number; medidas: number[] }> {
+    return api.post<{ anio: number; medidas: number[] }>(`/explotaciones/${id}/medidas-preventivas`, { anio, medidas });
+  },
 };

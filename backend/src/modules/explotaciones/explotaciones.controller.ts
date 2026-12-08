@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { UnauthorizedError } from '../../common/errors';
 import { explotacionesService } from './explotaciones.service';
-import type { CreateExplotacionInput, LinkFincaInput, UpdateExplotacionInput } from './explotaciones.types';
+import type { CreateExplotacionInput, LinkFincaInput, MedidasPreventivasInput, UpdateExplotacionInput } from './explotaciones.types';
 
 function requireUserId(req: Request): string {
   if (!req.user) throw new UnauthorizedError('No has iniciado sesión.', 'NOT_AUTHENTICATED');
@@ -32,6 +32,17 @@ export const explotacionesController = {
   async vincularFinca(req: Request, res: Response): Promise<void> {
     const { fincaId } = req.body as LinkFincaInput;
     const data = await explotacionesService.vincularFinca(req.params.id as string, requireUserId(req), fincaId);
+    res.json({ success: true, data });
+  },
+
+  async getMedidas(req: Request, res: Response): Promise<void> {
+    const anio = (req.query as unknown as { anio: number }).anio;
+    const data = await explotacionesService.getMedidas(req.params.id as string, requireUserId(req), anio);
+    res.json({ success: true, data });
+  },
+
+  async setMedidas(req: Request, res: Response): Promise<void> {
+    const data = await explotacionesService.setMedidas(req.params.id as string, requireUserId(req), req.body as MedidasPreventivasInput);
     res.json({ success: true, data });
   },
 };

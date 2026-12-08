@@ -131,3 +131,15 @@ describe('construirCuaderno', () => {
     expect(c.CUADERNO[0]).toMatchObject({ CAExplotacion: '01', IdTitular: '12345678Z', CodigoRea: 'ES999999999999', UnidadGestora: 'B99999999' });
   });
 });
+
+describe('MedidaPreventivaCultural', () => {
+  it('las medidas de la campaña van en DatosExplotacion', () => {
+    const c = construirCuaderno(
+      { caExplotacion: '01', idTitular: '12345678Z', codigoRea: 'ES999999999999', unidadGestora: 'B99999999', codigoSiex: null, idCuaderno: null, medidasPreventivas: [1, 5] },
+      [],
+    );
+    expect(c.CUADERNO[0]!.DatosExplotacion).toEqual({
+      MedidaPreventivaCultural: [{ IdMedidaPreventCultural: 1 }, { IdMedidaPreventCultural: 5 }],
+    });
+  });
+});

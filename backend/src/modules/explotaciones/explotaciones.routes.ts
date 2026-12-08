@@ -6,6 +6,8 @@ import {
   createExplotacionSchema,
   explotacionIdParamsSchema,
   linkFincaSchema,
+  medidasPreventivasSchema,
+  medidasQuerySchema,
   updateExplotacionSchema,
 } from './explotaciones.types';
 
@@ -27,4 +29,16 @@ explotacionesRoutes.post(
   validate(explotacionIdParamsSchema, 'params'),
   validate(linkFincaSchema, 'body'),
   asyncHandler(explotacionesController.vincularFinca),
+);
+explotacionesRoutes.get(
+  '/:id/medidas-preventivas',
+  validate(explotacionIdParamsSchema, 'params'),
+  validate(medidasQuerySchema, 'query'),
+  asyncHandler(explotacionesController.getMedidas),
+);
+explotacionesRoutes.post(
+  '/:id/medidas-preventivas',
+  validate(explotacionIdParamsSchema, 'params'),
+  validate(medidasPreventivasSchema, 'body'),
+  asyncHandler(explotacionesController.setMedidas),
 );

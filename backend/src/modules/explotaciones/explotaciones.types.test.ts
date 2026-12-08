@@ -62,3 +62,21 @@ describe('linkFincaSchema', () => {
     expect(linkFincaSchema.safeParse({ fincaId: 'no-uuid' }).success).toBe(false);
   });
 });
+
+describe('medidasPreventivasSchema', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { medidasPreventivasSchema } = require('./explotaciones.types');
+
+  it('acepta las medidas de una campaña', () => {
+    expect(medidasPreventivasSchema.parse({ anio: 2026, medidas: [1, 5] })).toEqual({ anio: 2026, medidas: [1, 5] });
+  });
+
+  it('un código fuera de rango o repetido es un error', () => {
+    expect(medidasPreventivasSchema.safeParse({ anio: 2026, medidas: [100] }).success).toBe(false);
+    expect(medidasPreventivasSchema.safeParse({ anio: 2026, medidas: [1, 1] }).success).toBe(false);
+  });
+
+  it('el año es el de la campaña', () => {
+    expect(medidasPreventivasSchema.safeParse({ anio: 26, medidas: [1] }).success).toBe(false);
+  });
+});

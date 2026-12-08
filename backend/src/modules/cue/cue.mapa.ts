@@ -15,6 +15,9 @@ export const MAPA_CUE: Record<string, OrigenCampo> = {
   'CUADERNO.IdCuaderno': { origen: 'explotaciones.id_cuaderno (lo devuelve la Junta)' },
   'CUADERNO.UnidadGestora': { origen: 'explotaciones.unidad_gestora ?? CUE_UNIDAD_GESTORA_CIF ?? id_titular' },
   'CUADERNO.CodigoRea': { origen: 'explotaciones.codigo_rea' },
+  'CUADERNO.DatosExplotacion.MedidaPreventivaCultural.IdMedidaPreventCultural': {
+    origen: 'explotacion_medidas_preventivas.id_medida (por año de campaña)',
+  },
   // TratamFito (fase 1)
   'CUADERNO.ActividadesExplotacion.TratamFito.IdAjenaTratamFito': { origen: 'cue_partes.id_ajena' },
   'CUADERNO.ActividadesExplotacion.TratamFito.Borrar': { origen: 'cue_partes.borrar' },
@@ -66,7 +69,7 @@ export const MAPA_CUE: Record<string, OrigenCampo> = {
 };
 
 /** Secciones aún sin mapear; cada fase quita las suyas. Al final de la fase 5, vacía. */
-export const SECCIONES_PENDIENTES: CueSeccion[] = CUE_SECCIONES.filter((s) => s !== 'TratamFito');
+export const SECCIONES_PENDIENTES: CueSeccion[] = CUE_SECCIONES.filter((s) => s !== 'TratamFito' && s !== 'MedidaPreventivaCultural');
 
 const nodos = estructura as unknown as { path: string; group: boolean }[];
 

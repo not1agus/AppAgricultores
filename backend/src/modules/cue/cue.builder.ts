@@ -74,6 +74,8 @@ export interface ExplotacionCue {
   unidadGestora: string;
   codigoSiex: string | null;
   idCuaderno: number | null;
+  /** Medidas preventivas/culturales de la campaña (DatosExplotacion.MedidaPreventivaCultural). */
+  medidasPreventivas?: number[];
 }
 
 // ---------------------------------------------------------------------------
@@ -256,6 +258,9 @@ export function construirCuaderno(explotacion: ExplotacionCue, partes: ParteConD
   };
   const datos: Record<string, unknown[]> = {};
   const actividades: Record<string, unknown[]> = {};
+  if (explotacion.medidasPreventivas?.length) {
+    datos.MedidaPreventivaCultural = explotacion.medidasPreventivas.map((IdMedidaPreventCultural) => ({ IdMedidaPreventCultural }));
+  }
   for (const p of partes) {
     const destino = esDatosExplotacion(p.seccion) ? datos : actividades;
     destino[p.seccion] = [...(destino[p.seccion] ?? []), elementoDeParte(p)];

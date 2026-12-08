@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 /**
  * Tipos comunes del Cuaderno Único (CUE) que se envía a la Junta por el IUWS.
  * Referencia de campos: docs/cue/campos-cuaderno-3.11.4.md.
@@ -137,3 +139,5 @@ export const dgcsDeTipo = (tipo: TipoActividadCue): CardinalidadDgcs => {
   const seccion = SECCION_POR_TIPO[tipo];
   return seccion ? DGCS_POR_SECCION[seccion] : 'ninguna';
 };
+
+export const cueIdParamsSchema = z.object({ id: z.string().uuid() });

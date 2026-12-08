@@ -24,6 +24,9 @@ const envSchema = z.object({
   // Clave compartida con el servicio OCR (cabecera Authorization: Bearer).
   // Debe ser la misma que OCR_SERVICE_TOKEN en el servicio Python.
   OCR_SERVICE_TOKEN: z.string().min(32).optional(),
+  // CIF de la entidad que gestiona los cuadernos (UnidadGestora, modo CUE comercial).
+  // Sin él, la cabecera usa el NIF del titular (productor particular).
+  CUE_UNIDAD_GESTORA_CIF: z.string().regex(/^[A-Z0-9]{9}$/).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

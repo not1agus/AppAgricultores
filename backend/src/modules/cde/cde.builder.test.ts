@@ -306,6 +306,15 @@ describe('avisos para el envío a la Junta (IUWS)', () => {
     expect(r.iuwsProblems).toEqual([]);
   });
 
+  it('con DGC en la actividad (lista nueva de DGC) no pide los códigos antiguos de la parcela', () => {
+    const r = buildCdeRows(
+      [actividad({ fitosanitario: conCodigos, dgcs: [{ dgcId: 'd1', superficieHa: null, datos: {} }] })],
+      [parcela()],
+      TODAY,
+    );
+    expect(r.iuwsProblems).toEqual([]);
+  });
+
   it('el estado fenológico es opcional', () => {
     const r = buildCdeRows(
       [actividad({ fitosanitario: { ...conCodigos, siexEstadoFenologico: null } })],

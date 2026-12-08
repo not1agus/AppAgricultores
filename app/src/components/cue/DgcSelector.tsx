@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Chip } from '@/components/Chip';
@@ -54,11 +54,18 @@ export function DgcSelector({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids]);
 
-  // Propone las DGC de la parcela principal si no hay ninguna elegida.
+  // Lo ya guardado o tocado por el usuario no se sustituye solo.
+  const aMano = useRef(value.length > 0);
+  const ultimaPrincipal = useRef<string | null>(null);
+
+  // Al cargar o al cambiar la parcela principal, propone sus DGC (si el usuario no ha
+  // elegido a mano): así, corregir la parcela no deja elegidas las DGC de la anterior.
   useEffect(() => {
-    if (!porParcela || !parcelaPrincipalId || value.length > 0) return;
-    const propias = porParcela.get(parcelaPrincipalId) ?? [];
-    if (propias.length > 0) onChange(propias.map((d) => ({ dgcId: d.id })));
+    if (!porParcela || !parcelaPrincipalId) return;
+    const cambio = ultimaPrincipal.current !== parcelaPrincipalId;
+    ultimaPrincipal.current = parcelaPrincipalId;
+    if (!cambio || (aMano.current && value.length > 0)) return;
+    onChange((porParcela.get(parcelaPrincipalId) ?? []).map((d) => ({ dgcId: d.id })));
     // Solo al cargar o cambiar de parcela principal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [porParcela, parcelaPrincipalId]);
@@ -69,6 +76,7 @@ export function DgcSelector({
 
   function alternar(d: Dgc): void {
     if (disabled) return;
+    aMano.current = true;
     onChange(elegidas.has(d.id) ? value.filter((v) => v.dgcId !== d.id) : [...value, { dgcId: d.id }]);
   }
 

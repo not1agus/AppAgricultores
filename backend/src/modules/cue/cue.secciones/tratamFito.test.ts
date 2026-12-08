@@ -117,6 +117,12 @@ describe('TratamFito completo', () => {
     }
   });
 
+  it('un texto vacío no se envía (lo señala la validación como que falta)', () => {
+    const a = actividadCon({ ...datosCompletos, aplicadores: [{ numRopo: '', equipo: { aplicacionManual: true } }] });
+    const texto = serializarCuaderno(cuadernoDe(a));
+    expect(texto).not.toContain('"NumROPO":""');
+  });
+
   it('lo guardado se valida con nombres internos: un campo desconocido es un error', () => {
     expect(tratamFitoDatosSchema.safeParse({ ...datosCompletos, plaga: 'mosca' }).success).toBe(false);
     expect(tratamFitoDatosSchema.safeParse({}).success).toBe(true);

@@ -46,6 +46,10 @@ describe('aplicadorSchema', () => {
     expect(ok(aplicadorSchema, { ...base, equipo: { aplicacionManual: false, numRoma: 'R1', idEquipoAplicador: 'Atomizador' } })).toBe(false);
   });
 
+  it('un aplicador a medio rellenar (ROPO vacío) se puede guardar: lo exige el envío, no el guardado', () => {
+    expect(ok(aplicadorSchema, { numRopo: '', equipo: { aplicacionManual: false } })).toBe(true);
+  });
+
   it('AplicacionManual es obligatorio', () => {
     expect(ok(aplicadorSchema, { numRopo: '0123456789AB', equipo: {} })).toBe(false);
   });

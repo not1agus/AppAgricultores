@@ -1,7 +1,13 @@
 -- Registro de cambios de cada anotación (lo exige un cuaderno profesional: quién cambió
 -- qué y cuándo). Lo rellenan triggers en actividades y actividad_dgcs; solo lectura.
--- El backend escribe con service_role, donde auth.uid() es null: entonces se guarda
--- el usuario que el backend pone en la sesión (app.usuario_id) o, si no, el creador.
+--
+-- Quién: el backend escribe con service_role (auth.uid() es null), así que guarda el
+-- usuario en actividades.updated_by en cada edición y el trigger lo lee de ahí.
+-- Para no depender de columnas que solo existen en una de las dos tablas, el trigger
+-- trabaja con to_jsonb(fila).
+
+alter table public.actividades
+  add column if not exists updated_by uuid null references public.users(id) on delete set null;
 
 create table public.actividades_historial (
   id bigint generated always as identity primary key,
@@ -22,35 +28,36 @@ security definer
 set search_path = public
 as $$
 declare
+  v_nuevo jsonb := case when tg_op = 'DELETE' then null else to_jsonb(new) end;
+  v_viejo jsonb := case when tg_op = 'INSERT' then null else to_jsonb(old) end;
+  v_fila jsonb := coalesce(v_nuevo, v_viejo);
   v_actividad uuid;
   v_usuario uuid;
+  -- Columnas internas: un cambio solo en ellas no es un cambio del usuario.
+  v_internas text[] := array['updated_at', 'updated_by', 'explotacion_id'];
 begin
-  v_actividad := case when tg_table_name = 'actividades' then coalesce(new.id, old.id)
-                      else coalesce(new.actividad_id, old.actividad_id) end;
-  v_usuario := coalesce(
-    auth.uid(),
-    nullif(current_setting('app.usuario_id', true), '')::uuid,
-    (select created_by from public.actividades where id = v_actividad)
-  );
-  -- Al borrar la actividad se borra su historial (on delete cascade): no se registra.
+  v_actividad := (v_fila ->> case when tg_table_name = 'actividades' then 'id' else 'actividad_id' end)::uuid;
+
+  -- Borrar la actividad borra su historial (on delete cascade): no se registra, y
+  -- los borrados en cascada de actividad_dgcs ya no tienen actividad a la que colgarse.
   if tg_table_name = 'actividades' and tg_op = 'DELETE' then
     return old;
   end if;
-  if tg_op = 'UPDATE' and to_jsonb(new) = to_jsonb(old) then
+  if not exists (select 1 from public.actividades where id = v_actividad) then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'UPDATE' and (v_nuevo - v_internas) = (v_viejo - v_internas) then
     return new;
   end if;
-  insert into public.actividades_historial (actividad_id, usuario_id, tabla, operacion, antes, despues)
-  values (
-    v_actividad,
-    v_usuario,
-    tg_table_name,
-    tg_op,
-    case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) end,
-    case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) end
+
+  v_usuario := coalesce(
+    auth.uid(),
+    case when tg_table_name = 'actividades' then (v_fila ->> 'updated_by')::uuid end,
+    (select coalesce(a.updated_by, a.created_by) from public.actividades a where a.id = v_actividad)
   );
-  return coalesce(new, old);
-exception when foreign_key_violation then
-  -- Borrado en cascada de la actividad: ya no hay a quién colgarlo.
+
+  insert into public.actividades_historial (actividad_id, usuario_id, tabla, operacion, antes, despues)
+  values (v_actividad, v_usuario, tg_table_name, tg_op, v_viejo, v_nuevo);
   return coalesce(new, old);
 end;
 $$;

@@ -313,7 +313,10 @@ export function EditActividadScreen({
           : {}),
         // Always send campanaId: null explicitly unlinks, a string links.
         campanaId,
-        ...((dgcs.map((d) => d.dgcId).sort().join(',') !== dgcsOriginales || estadoFenologico !== estadoOriginal) &&
+        // Solo se mandan si hay alguna: sin DGC el backend no deja guardar (y una
+        // parcela sin DGC no tiene ninguna que elegir), y el resto de cambios se perdería.
+        ...(dgcs.length > 0 &&
+        (dgcs.map((d) => d.dgcId).sort().join(',') !== dgcsOriginales || estadoFenologico !== estadoOriginal) &&
         !TIPOS_SIN_DGC.includes(type)
           ? {
               dgcs: dgcs.map((d) => ({

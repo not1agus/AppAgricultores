@@ -71,6 +71,15 @@ describe('migrarFitosanitario', () => {
     expect(sinRoma.datos.aplicadores?.[0]?.equipo).toEqual({ aplicacionManual: false, idEquipoAplicador: 'Atomizador' });
   });
 
+  it('la dosis se redondea a 3 decimales (lo que admite el cuaderno)', () => {
+    expect(migrarFitosanitario(antiguo({ dosis: 0.12345 }), catalogos).datos.productos?.[0]?.dosis).toBe(0.123);
+  });
+
+  it('un ROPO demasiado largo queda pendiente en vez de cortarse en silencio', () => {
+    const r = migrarFitosanitario(antiguo({ operadorRopo: '0123456789ABCDEF' }), catalogos);
+    expect(r.pendientes.some((p) => p.campo === 'aplicador')).toBe(true);
+  });
+
   it('el asesor con ROPO pasa con su fecha', () => {
     const r = migrarFitosanitario(antiguo({ asesorRopo: 'R2', asesorFechaValidacion: '2026-04-27' }), catalogos);
     expect(r.datos.asesor).toEqual({ numRopo: 'R2', fecha: '2026-04-27' });

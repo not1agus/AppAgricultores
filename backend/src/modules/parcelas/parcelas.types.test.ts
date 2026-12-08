@@ -74,3 +74,19 @@ describe('DGC de la parcela', () => {
     expect(updateDgcSchema.parse({ superficieHa: 2.5 })).toEqual({ superficieHa: 2.5 });
   });
 });
+
+describe('errorDeBorrado', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { errorDeBorrado } = require('./parcelas.types');
+
+  it('una DGC usada en anotaciones da un 409 en español', () => {
+    const e = errorDeBorrado({ code: '23503' }, 'dgc');
+    expect(e.statusCode).toBe(409);
+    expect(e.message).toMatch(/anotaciones/);
+  });
+
+  it('otro error se deja pasar tal cual', () => {
+    const original = { code: '42P01' };
+    expect(errorDeBorrado(original, 'parcela')).toBe(original);
+  });
+});

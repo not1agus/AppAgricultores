@@ -92,6 +92,13 @@ describe('planificarCarga', () => {
   });
 });
 
+describe('planificarCarga con datos extra', () => {
+  it('un código retirado conserva sus columnas propias (p. ej. el número de registro)', () => {
+    const plan = planificarCarga([], [{ codigo: 7, descripcion: 'Producto Y', extra: { 'Número registro': 'ES-7' } }]);
+    expect(plan).toEqual([{ codigo: 7, descripcion: 'Producto Y', vigente: false, extra: { 'Número registro': 'ES-7' } }]);
+  });
+});
+
 describe('codigosInvalidos', () => {
   it('devuelve los códigos que no son vigentes en su catálogo', () => {
     expect(codigosInvalidos([{ catalogo: 'plaga', codigo: 999 }], new Set(['plaga:1']))).toEqual(['plaga:999']);

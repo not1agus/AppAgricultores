@@ -14,7 +14,7 @@ import {
   paraValidar,
   partirPorCultivo,
 } from './cue.builder';
-import { type EstadoCue, avisosDeCatalogo, calcularEstado, hashDe, referenciasDeCatalogo } from './cue.estado';
+import { type EstadoCue, avisosDeCatalogo, avisosDeElemento, calcularEstado, hashDe, referenciasDeCatalogo } from './cue.estado';
 import { type Aviso, type CueSeccion, SECCION_POR_TIPO, SECCIONES_DATOS_EXPLOTACION, type TipoActividadCue } from './cue.types';
 import { validarCuaderno } from './cue.validator';
 import { type CatalogosMigracion, type Migracion, migrarFitosanitario } from './cue.migracion-fito';
@@ -266,16 +266,15 @@ export const cueService = {
       const i = indicePorSeccion.get(p.seccion) ?? 0;
       indicePorSeccion.set(p.seccion, i + 1);
       const prefijo = `CUADERNO[0].${bloque(p.seccion)}.${p.seccion}[${i}]`;
-      const propios = avisos.filter((a) => a.ruta === prefijo || a.ruta.startsWith(`${prefijo}.`) || a.ruta.startsWith(`${prefijo}[`));
-      const deCabecera = avisos.filter((a) => !a.ruta.includes('Explotacion.'));
+      const suyos = avisosDeElemento(avisos, prefijo, p.borrar);
       const elemento = (cuaderno.CUADERNO[0]![bloque(p.seccion)] as Record<string, unknown[]>)[p.seccion]![i];
       const guardada = conEstado.get(guardadas.find((g) => g.idAjena === p.idAjena)!.id)!;
-      const estado = calcularEstado(guardada, hashDe(elemento), [...propios, ...deCabecera]);
+      const estado = calcularEstado(guardada, hashDe(elemento), suyos);
       if (estado !== guardada.estado) {
         const { error } = await supabase.from('cue_partes').update({ estado }).eq('id', guardada.id);
         if (error) throw error;
       }
-      resultado.push({ id: guardada.id, idAjena: p.idAjena, claveCultivo: p.claveCultivo, estado, avisos: [...propios, ...deCabecera] });
+      resultado.push({ id: guardada.id, idAjena: p.idAjena, claveCultivo: p.claveCultivo, estado, avisos: suyos });
     }
     return { estado: peor(resultado.filter((r) => r.estado !== 'borrada').map((r) => r.estado)), partes: resultado, avisos: [] };
   },

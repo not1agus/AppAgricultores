@@ -5,6 +5,8 @@ import {
   NotFoundError,
 } from '../../common/errors';
 import { assertOwnPhotos, signStorageUrls } from '../../common/utils/storageSigner';
+import { enTrozos } from '../../common/utils/trozos';
+import { collectPages } from '../catalogos/catalogos.types';
 import { catalogosService } from '../catalogos/catalogos.service';
 import { onlyNewCodigos, siexCodigosOf } from '../catalogos/catalogos.types';
 import { fincasService } from '../fincas/fincas.service';
@@ -96,12 +98,24 @@ interface ActividadWithFinca extends ActividadRow {
 async function dgcsDeActividades(ids: string[]): Promise<Map<string, Actividad['dgcs']>> {
   const m = new Map<string, Actividad['dgcs']>();
   if (ids.length === 0) return m;
-  const { data, error } = await getSupabaseServiceClient()
-    .from('actividad_dgcs')
-    .select('actividad_id, dgc_id, superficie_ha, datos')
-    .in('actividad_id', ids);
-  if (error) throw error;
-  for (const r of data ?? []) {
+  // En trozos de 100 ids (longitud de la URL) y por páginas (límite de 1000 filas).
+  const data: { actividad_id: string; dgc_id: string; superficie_ha: number | string | null; datos: unknown }[] = [];
+  for (const trozo of enTrozos(ids, 100)) {
+    data.push(
+      ...(await collectPages(async (from, to) => {
+        const { data: pagina, error } = await getSupabaseServiceClient()
+          .from('actividad_dgcs')
+          .select('actividad_id, dgc_id, superficie_ha, datos')
+          .in('actividad_id', trozo)
+          .order('actividad_id')
+          .order('dgc_id')
+          .range(from, to);
+        if (error) throw error;
+        return (pagina ?? []) as typeof data;
+      }, 1000)),
+    );
+  }
+  for (const r of data) {
     const lista = m.get(r.actividad_id as string) ?? [];
     lista.push({
       dgcId: r.dgc_id as string,
@@ -364,6 +378,12 @@ export const actividadesService = {
 
     const validados = datosCueValidados(resultingType as ActividadType, input.datosCue, input.dgcs);
     if (input.datosCue !== undefined) patch['datos_cue'] = validados.datos ?? null;
+    // Quién edita, para el historial (el trigger lo lee de aquí; con service_role no hay auth.uid()).
+    // Antes de tocar las DGC, para que sus filas del historial también lleven a este usuario.
+    {
+      const { error: e } = await getSupabaseServiceClient().from('actividades').update({ updated_by: userId }).eq('id', actividadId);
+      if (e) throw e;
+    }
     if (input.dgcs !== undefined) {
       assertCardinalidad(resultingType as ActividadType, input.dgcs.length);
       await parcelasDeDgcs(input.dgcs.map((d) => d.dgcId), row.parcelas.finca_id);

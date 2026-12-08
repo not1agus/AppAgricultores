@@ -87,7 +87,10 @@ export function migrarFitosanitario(antiguo: Fitosanitario, catalogos: Catalogos
   const producto: ProductoFito = {
     tipoProducto: antiguo.siexTipoProducto ?? 1,
     ...(registro && registro.length <= 10 ? { numRegistro: registro } : {}),
-    ...(antiguo.cantidadProducto ? { cantidad: antiguo.cantidadProducto } : { dosis: antiguo.dosis }),
+    // El cuaderno admite 2 decimales en la cantidad y 3 en la dosis.
+    ...(antiguo.cantidadProducto
+      ? { cantidad: Math.round(antiguo.cantidadProducto * 100) / 100 }
+      : { dosis: Math.round(antiguo.dosis * 1000) / 1000 }),
     unidad: antiguo.siexUnidad ?? 0,
   };
   if (registro && registro.length > 10) pendientes.push({ campo: 'numRegistro', textoOriginal: registro });
@@ -98,20 +101,24 @@ export function migrarFitosanitario(antiguo: Fitosanitario, catalogos: Catalogos
   datos.productos = [producto];
 
   // Aplicador: ROPO y uno solo de ROMA o descripción del equipo.
-  if (antiguo.operadorRopo?.trim()) {
+  // Lo que no cabe en el campo oficial no se corta en silencio: queda pendiente.
+  const ropo = antiguo.operadorRopo?.trim() ?? '';
+  if (ropo && ropo.length <= 14) {
     const equipo: EquipoAplicador = { aplicacionManual: false };
-    if (antiguo.equipoRoma?.trim()) equipo.numRoma = antiguo.equipoRoma.trim().slice(0, 12);
-    else if (antiguo.equipoDescripcion?.trim()) equipo.idEquipoAplicador = antiguo.equipoDescripcion.trim().slice(0, 50);
-    const aplicador: Aplicador = { numRopo: antiguo.operadorRopo.trim().slice(0, 14), equipo };
+    const roma = antiguo.equipoRoma?.trim() ?? '';
+    const descripcion = antiguo.equipoDescripcion?.trim() ?? '';
+    if (roma && roma.length <= 12) equipo.numRoma = roma;
+    else if (descripcion && descripcion.length <= 50) equipo.idEquipoAplicador = descripcion;
+    const aplicador: Aplicador = { numRopo: ropo, equipo };
     datos.aplicadores = [aplicador];
   } else {
-    pendientes.push({ campo: 'aplicador', textoOriginal: antiguo.operadorNombre ?? null });
+    pendientes.push({ campo: 'aplicador', textoOriginal: ropo || (antiguo.operadorNombre ?? null) });
   }
 
   // Asesor
-  if (antiguo.asesorRopo?.trim()) {
+  if (antiguo.asesorRopo?.trim() && antiguo.asesorRopo.trim().length <= 14) {
     datos.asesor = {
-      numRopo: antiguo.asesorRopo.trim().slice(0, 14),
+      numRopo: antiguo.asesorRopo.trim(),
       ...(antiguo.asesorFechaValidacion ? { fecha: antiguo.asesorFechaValidacion } : {}),
     };
   }

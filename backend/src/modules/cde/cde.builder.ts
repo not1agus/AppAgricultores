@@ -192,7 +192,10 @@ function buildRow(a: Actividad, p: Parcela, f: Fitosanitario): string[] {
  * Primero los de la parcela (REA) y luego los del tratamiento. El estado
  * fenológico es opcional en IUWS y no genera aviso.
  */
-function iuwsParcelaMissing(p: Parcela): string[] {
+function iuwsParcelaMissing(p: Parcela, a: Actividad): string[] {
+  // Con DGC de la lista nueva (actividad_dgcs), los códigos están en ellas; el estado del
+  // cuaderno (módulo cue) comprueba cada código. Los dos campos antiguos ya no se editan.
+  if ((a.dgcs ?? []).length > 0) return [];
   const out: string[] = [];
   if (isBlank(p.codigoDgc)) out.push('Falta el código DGC de la parcela (REA).');
   if (isBlank(p.codigoCultivoRea)) out.push('Falta el código de cultivo de la parcela (REA).');
@@ -261,7 +264,7 @@ export function buildCdeRows(
 
     if (p && a.fitosanitario) {
       const fitoMissing = iuwsFitoMissing(a.fitosanitario);
-      const missing = [...iuwsParcelaMissing(p), ...fitoMissing];
+      const missing = [...iuwsParcelaMissing(p, a), ...fitoMissing];
       if (missing.length > 0) {
         const fixIn = fitoMissing.length === 0 ? 'parcela' : 'actividad';
         iuwsProblems.push({ ...base, fixIn, messages: missing });

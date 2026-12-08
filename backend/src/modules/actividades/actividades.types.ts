@@ -285,7 +285,7 @@ export interface Actividad {
 // Historial de cambios (tabla actividades_historial)
 // ---------------------------------------------------------------------------
 
-const INTERNOS = new Set(['updated_at', 'created_at', 'id', 'explotacion_id']);
+const INTERNOS = new Set(['updated_at', 'updated_by', 'created_at', 'id', 'explotacion_id']);
 
 /** Columnas que cambiaron entre dos versiones de una fila (sin las internas). */
 export function camposCambiados(antes: Record<string, unknown> | null, despues: Record<string, unknown> | null): string[] {

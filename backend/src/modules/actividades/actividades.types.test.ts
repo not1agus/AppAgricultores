@@ -113,6 +113,10 @@ describe('camposCambiados', () => {
     expect(camposCambiados(null, { type: 'riego', description: null })).toEqual(['type']);
   });
 
+  it('quién editó (updated_by) no cuenta como cambio', () => {
+    expect(camposCambiados({ cost_eur: 1, updated_by: 'a' }, { cost_eur: 1, updated_by: 'b' })).toEqual([]);
+  });
+
   it('compara objetos por contenido', () => {
     expect(camposCambiados({ datos_cue: { a: 1 } }, { datos_cue: { a: 1 } })).toEqual([]);
   });

@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { CATALOGOS_CUE, type FilaCatalogo, planificarCarga } from './catalogos.types';
+import { CATALOGOS_CUE, type FilaCatalogo, collectPages, planificarCarga } from './catalogos.types';
 
 // ---------------------------------------------------------------------------
 // Lector mínimo de xlsx (un zip con XML), sin dependencias nuevas
@@ -204,9 +204,18 @@ async function cargarEnBaseDeDatos(dir: string, version: string): Promise<void> 
   const conocidos = new Set(CATALOGOS_CUE.map((c) => c.nombre));
   for (const [catalogo, filas] of leerCarpeta(dir)) {
     if (!conocidos.has(catalogo)) throw new Error(`Catálogo no declarado en CATALOGOS_CUE: ${catalogo}`);
-    const { data: existentes, error } = await supabase.from('siex_catalogos').select('codigo, descripcion').eq('catalogo', catalogo);
-    if (error) throw error;
-    const plan = planificarCarga(filas, existentes ?? []);
+    // Por páginas: Supabase corta en 1000 filas y hay catálogos más grandes (productos).
+    const existentes = await collectPages(async (from, to) => {
+      const { data, error } = await supabase
+        .from('siex_catalogos')
+        .select('codigo, descripcion, extra')
+        .eq('catalogo', catalogo)
+        .order('codigo')
+        .range(from, to);
+      if (error) throw error;
+      return (data ?? []) as { codigo: number; descripcion: string; extra: Record<string, string> | null }[];
+    }, 1000);
+    const plan = planificarCarga(filas, existentes);
     for (let i = 0; i < plan.length; i += LOTE) {
       const lote = plan.slice(i, i + LOTE).map((f) => ({ catalogo, ...f, fuente: 'SgaCex Catálogos Auxiliares', version }));
       const { error: e } = await supabase.from('siex_catalogos').upsert(lote, { onConflict: 'catalogo,codigo' });

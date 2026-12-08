@@ -12,6 +12,7 @@ import {
   ParcelaRow,
   UpdateDgcInput,
   UpdateParcelaInput,
+  errorDeBorrado,
   toDgc,
 } from './parcelas.types';
 
@@ -203,7 +204,7 @@ export const parcelasService = {
     const row = await loadParcelaOrThrow(parcelaId);
     await fincasService.assertOwner(row.finca_id, userId);
     const { error } = await getSupabaseServiceClient().from('dgcs').delete().eq('id', dgcId).eq('parcela_id', parcelaId);
-    if (error) throw error;
+    if (error) throw errorDeBorrado(error, 'dgc');
   },
 
   async remove(parcelaId: string, userId: string): Promise<void> {
@@ -211,6 +212,6 @@ export const parcelasService = {
     await fincasService.assertOwner(row.finca_id, userId);
     const supabase = getSupabaseServiceClient();
     const { error } = await supabase.from('parcelas').delete().eq('id', parcelaId);
-    if (error) throw error;
+    if (error) throw errorDeBorrado(error, 'parcela');
   },
 };

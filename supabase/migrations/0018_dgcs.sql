@@ -40,10 +40,8 @@ create policy dgcs_select_member
 on public.dgcs for select
 using (public.is_finca_member(public.parcela_finca_id(parcela_id)));
 
-create policy dgcs_write_owner
-on public.dgcs for all
-using (public.is_finca_owner(public.parcela_finca_id(parcela_id)))
-with check (public.is_finca_owner(public.parcela_finca_id(parcela_id)));
+-- Sin políticas de escritura: solo escribe el backend (service_role), que comprueba
+-- que el usuario es dueño de la finca.
 
 -- Una DGC por cada parcela que ya tenía su código copiado a mano.
 insert into public.dgcs (parcela_id, orden, codigo_dgc, codigo_cultivo, superficie_ha, origen)

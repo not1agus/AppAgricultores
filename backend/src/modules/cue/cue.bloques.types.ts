@@ -18,10 +18,14 @@ const decimal = (enteras: number, decimales: number) =>
     .min(0)
     .max(10 ** enteras - 10 ** -decimales)
     .refine((n) => (String(n).split('.')[1] ?? '').length <= decimales, `Como mucho ${decimales} decimales`);
-const texto = (max: number) => z.string().trim().min(1).max(max);
+/**
+ * Texto al guardar: puede quedar vacío (un borrador). Que falte lo señala la validación
+ * del envío (el constructor no manda textos vacíos).
+ */
+const texto = (max: number) => z.string().trim().max(max);
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD');
 const textoPersonal = (max: number) =>
-  texto(max).regex(SIN_PROHIBIDOS, 'No puede llevar ninguno de estos caracteres: = | * ¿ ? # @ % $');
+  texto(max).refine((t) => t === '' || SIN_PROHIBIDOS.test(t), 'No puede llevar ninguno de estos caracteres: = | * ¿ ? # @ % $');
 
 // ---------------------------------------------------------------------------
 // Productos fitosanitarios

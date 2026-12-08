@@ -88,10 +88,8 @@ create policy actividad_dgcs_select_member
 on public.actividad_dgcs for select
 using (public.is_finca_member(public.actividad_finca_id(actividad_id)));
 
-create policy actividad_dgcs_write_member
-on public.actividad_dgcs for all
-using (public.is_finca_member(public.actividad_finca_id(actividad_id)))
-with check (public.is_finca_member(public.actividad_finca_id(actividad_id)));
+-- Sin políticas de escritura: solo escribe el backend (service_role), que comprueba
+-- que quien edita puede editar la actividad y que las DGC son de la misma finca.
 
 -- Actividades existentes: su explotación y la primera DGC de su parcela.
 update public.actividades a

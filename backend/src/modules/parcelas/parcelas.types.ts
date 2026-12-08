@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ConflictError } from '../../common/errors';
 import { sigpacReferenceSchema, SigpacReference } from '../sigpac/sigpac.types';
 
 // Loose GeoJSON Geometry — accepts any object with a type + coordinates.
@@ -210,4 +211,18 @@ export function toDgc(r: DgcRow): Dgc {
     fechaFin: r.fecha_fin,
     origen: r.origen,
   };
+}
+
+/**
+ * Al borrar una DGC o una parcela, Postgres rechaza (23503) si alguna DGC está en
+ * anotaciones del cuaderno. Se traduce a un 409 que explica qué hacer.
+ */
+export function errorDeBorrado(error: unknown, que: 'dgc' | 'parcela'): unknown {
+  if ((error as { code?: string } | null)?.code !== '23503') return error;
+  return new ConflictError(
+    que === 'dgc'
+      ? 'Esta DGC está en anotaciones del cuaderno: quítala de esas actividades antes de borrarla.'
+      : 'Alguna DGC de esta parcela está en anotaciones del cuaderno (también de otras parcelas): quítala de esas actividades antes de borrar la parcela.',
+    que === 'dgc' ? 'DGC_EN_USO' : 'PARCELA_DGC_EN_USO',
+  );
 }

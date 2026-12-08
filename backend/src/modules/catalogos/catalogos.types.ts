@@ -301,11 +301,14 @@ export interface FilaCatalogo {
  * y ya no vienen, marcadas como no vigentes. Nunca se borra un código: puede estar
  * usado en anotaciones antiguas.
  */
-export function planificarCarga(nuevas: FilaCatalogo[], existentes: { codigo: number; descripcion: string }[]): FilaCatalogo[] {
+export function planificarCarga(
+  nuevas: FilaCatalogo[],
+  existentes: { codigo: number; descripcion: string; extra?: Record<string, string> | null }[],
+): FilaCatalogo[] {
   const enFichero = new Set(nuevas.map((f) => f.codigo));
   const retiradas = existentes
     .filter((e) => !enFichero.has(e.codigo))
-    .map((e) => ({ codigo: e.codigo, descripcion: e.descripcion, vigente: false, extra: {} }));
+    .map((e) => ({ codigo: e.codigo, descripcion: e.descripcion, vigente: false, extra: e.extra ?? {} }));
   return [...nuevas, ...retiradas].sort((a, b) => a.codigo - b.codigo);
 }
 

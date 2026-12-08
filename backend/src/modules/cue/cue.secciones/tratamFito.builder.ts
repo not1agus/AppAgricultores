@@ -9,7 +9,9 @@ type Json = Record<string, unknown>;
 /** Quita las claves sin valor (el cuaderno no quiere campos vacíos). */
 export function limpio(o: Json): Json {
   return Object.fromEntries(
-    Object.entries(o).filter(([, v]) => v !== undefined && v !== null && !(Array.isArray(v) && v.length === 0)),
+    Object.entries(o).filter(
+      ([, v]) => v !== undefined && v !== null && !(typeof v === 'string' && v.trim() === '') && !(Array.isArray(v) && v.length === 0),
+    ),
   );
 }
 
@@ -30,7 +32,7 @@ export function productoOficial(p: ProductoFito): Json {
 export function aplicadorOficial(a: Aplicador): Json {
   const e = a.equipo;
   return {
-    AplicadorEmpresa: { NumROPO: a.numRopo },
+    AplicadorEmpresa: limpio({ NumROPO: a.numRopo }),
     EquipoAplicador: limpio({
       NumROMA: e.numRoma,
       NumREGANIP: e.numReganip,

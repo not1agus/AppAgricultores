@@ -8,6 +8,12 @@ describe('validarDatosCue', () => {
     });
   });
 
+  it('los errores salen en español y nombran el campo', () => {
+    const r = validarDatosCue('tratamiento_fitosanitario', { observaciones: 'x'.repeat(151) });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.mensaje).toMatch(/Observaciones.*como máximo 150/);
+  });
+
   it('un campo desconocido es un error con mensaje', () => {
     const r = validarDatosCue('tratamiento_fitosanitario', { plaga: 'mosca' });
     expect(r.ok).toBe(false);

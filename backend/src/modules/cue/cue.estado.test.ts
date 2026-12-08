@@ -76,3 +76,26 @@ describe('hashDe', () => {
     expect(hashDe({ a: 1 })).not.toBe(hashDe({ a: 2 }));
   });
 });
+
+describe('avisosDeElemento', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { avisosDeElemento } = require('./cue.estado');
+  const base = 'CUADERNO[0].ActividadesExplotacion.TratamFito[1]';
+  const avisos = [
+    { ruta: `${base}.DGCs`, mensaje: 'Falta DGCs.', nivel: 'obligatorio' },
+    { ruta: `${base}[0]`, mensaje: 'x', nivel: 'obligatorio' },
+    { ruta: 'CUADERNO[0].ActividadesExplotacion.TratamFito[10].Eficacia', mensaje: 'otra parte', nivel: 'obligatorio' },
+    { ruta: 'CUADERNO[0].IdTitular', mensaje: 'Falta NIF del titular.', nivel: 'obligatorio' },
+  ];
+
+  it('toma los avisos de su elemento y los de la cabecera, no los de otras partes', () => {
+    expect(avisosDeElemento(avisos, base, false).map((a: { mensaje: string }) => a.mensaje)).toEqual([
+      'Falta DGCs.',
+      'Falta NIF del titular.',
+    ]);
+  });
+
+  it('una parte que se va a borrar no muestra avisos (no hay nada que corregir)', () => {
+    expect(avisosDeElemento(avisos, base, true)).toEqual([]);
+  });
+});

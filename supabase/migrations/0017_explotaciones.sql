@@ -21,7 +21,9 @@ create table public.explotaciones (
   rea_sincronizado_at timestamptz null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (codigo_rea, entorno)
+  -- Por dueño: hasta verificar el REA con la Junta (exportarREA), nadie puede
+  -- reservar el código de otro agricultor.
+  unique (owner_id, codigo_rea, entorno)
 );
 create index explotaciones_owner_id_idx on public.explotaciones (owner_id);
 
@@ -65,30 +67,13 @@ grant execute on function public.is_explotacion_member(uuid) to authenticated, s
 alter table public.explotaciones enable row level security;
 alter table public.explotacion_members enable row level security;
 
--- Leen el dueño y los miembros; escribe solo el dueño. El backend usa service_role
--- y comprueba lo mismo en explotaciones.service.ts.
+-- Leen el dueño y los miembros. No hay políticas de escritura: solo escribe el
+-- backend (service_role), que comprueba que es el dueño y no deja tocar los campos
+-- que pone el servidor (entorno, unidad_gestora, id_cuaderno, autorizacion_estado).
 create policy explotaciones_select_member
 on public.explotaciones for select
 using (public.is_explotacion_member(id));
 
-create policy explotaciones_insert_owner
-on public.explotaciones for insert
-with check (owner_id = auth.uid());
-
-create policy explotaciones_update_owner
-on public.explotaciones for update
-using (owner_id = auth.uid())
-with check (owner_id = auth.uid());
-
-create policy explotaciones_delete_owner
-on public.explotaciones for delete
-using (owner_id = auth.uid());
-
 create policy explotacion_members_select_member
 on public.explotacion_members for select
 using (public.is_explotacion_member(explotacion_id));
-
-create policy explotacion_members_write_owner
-on public.explotacion_members for all
-using (exists (select 1 from public.explotaciones e where e.id = explotacion_id and e.owner_id = auth.uid()))
-with check (exists (select 1 from public.explotaciones e where e.id = explotacion_id and e.owner_id = auth.uid()));

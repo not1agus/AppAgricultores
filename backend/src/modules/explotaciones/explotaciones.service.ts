@@ -105,7 +105,7 @@ export const explotacionesService = {
       .select(COLUMNAS)
       .single();
     if (esDuplicado(error)) {
-      throw new ConflictError('Ya hay una explotación con ese código REA en este entorno.', 'EXPLOTACION_DUPLICADA');
+      throw new ConflictError('Ya tienes una explotación con ese código REA en este entorno.', 'EXPLOTACION_DUPLICADA');
     }
     if (error) throw error;
     return toExplotacion(data as ExplotacionRow, userId, true, []);
@@ -121,7 +121,7 @@ export const explotacionesService = {
     if (input.codigoSiex !== undefined) cambios.codigo_siex = input.codigoSiex;
     const { error } = await getSupabaseServiceClient().from('explotaciones').update(cambios).eq('id', id);
     if (esDuplicado(error)) {
-      throw new ConflictError('Ya hay una explotación con ese código REA en este entorno.', 'EXPLOTACION_DUPLICADA');
+      throw new ConflictError('Ya tienes una explotación con ese código REA en este entorno.', 'EXPLOTACION_DUPLICADA');
     }
     if (error) throw error;
     return this.getById(id, userId);

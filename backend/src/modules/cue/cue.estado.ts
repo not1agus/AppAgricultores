@@ -91,3 +91,15 @@ export function avisosDeCatalogo(refs: ReferenciaCatalogo[], vigentes: Set<strin
       };
     });
 }
+
+/**
+ * Avisos que tocan a un elemento (una parte) del cuaderno: los de su ruta y los de la
+ * cabecera de la explotación. Una parte que se va a borrar no lleva avisos: no hay nada
+ * que el usuario pueda corregir en ella.
+ */
+export function avisosDeElemento(avisos: Aviso[], prefijo: string, borrar: boolean): Aviso[] {
+  if (borrar) return [];
+  return avisos.filter(
+    (a) => a.ruta === prefijo || a.ruta.startsWith(`${prefijo}.`) || !a.ruta.includes('Explotacion.'),
+  );
+}

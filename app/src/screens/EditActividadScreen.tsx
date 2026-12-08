@@ -21,7 +21,8 @@ import {
 import { DgcSelector } from '@/components/cue/DgcSelector';
 import { TratamFitoFields } from '@/components/cue/secciones/TratamFitoFields';
 import { type CatalogoConVersion, catalogosService } from '@/services/catalogos.service';
-import { CATALOGOS_TRATAMIENTO, type TratamFitoDatos } from '@/services/cue.service';
+import { CATALOGOS_TRATAMIENTO, type PendienteMigracion, type TratamFitoDatos, propuestaDesdeFitosanitario } from '@/services/cue.service';
+import { RevisarTratamiento } from '@/components/cue/RevisarTratamiento';
 import { FormActions } from '@/components/FormActions';
 import { FormSection } from '@/components/FormSection';
 import { FormHeader } from '@/components/FormHeader';
@@ -137,6 +138,7 @@ export function EditActividadScreen({
   const [estadoOriginal, setEstadoOriginal] = useState<number | null>(null);
   const [catalogos, setCatalogos] = useState<Record<string, CatalogoConVersion['items']>>({});
   const [cargandoCatalogos, setCargandoCatalogos] = useState(false);
+  const [pendientes, setPendientes] = useState<PendienteMigracion[]>([]);
 
   useEffect(() => {
     if (type !== 'tratamiento_fitosanitario' || Object.keys(catalogos).length > 0) return;
@@ -167,6 +169,17 @@ export function EditActividadScreen({
         const estado = (a.dgcs ?? [])[0]?.datos?.estadoFenologico;
         setEstadoFenologico(typeof estado === 'number' ? estado : null);
         setEstadoOriginal(typeof estado === 'number' ? estado : null);
+        // Tratamiento del formulario antiguo: se precarga el formato del cuaderno.
+        if (a.type === 'tratamiento_fitosanitario' && !a.datosCue && a.fitosanitario) {
+          void propuestaDesdeFitosanitario(actividadId)
+            .then((p) => {
+              if (cancelled || !p) return;
+              setDatosCue(p.datos);
+              if (p.estadoFenologico !== null && typeof estado !== 'number') setEstadoFenologico(p.estadoFenologico);
+              setPendientes(p.pendientes);
+            })
+            .catch(() => undefined);
+        }
         if (a.fitosanitario) {
           setFitoDraft(fitosanitarioToDraft(a.fitosanitario));
           setOriginalHadFito(true);
@@ -401,6 +414,8 @@ export function EditActividadScreen({
             />
           </FormSection>
         ) : null}
+
+        {type === 'tratamiento_fitosanitario' ? <RevisarTratamiento pendientes={pendientes} /> : null}
 
         {type === 'tratamiento_fitosanitario' ? (
           <TratamFitoFields

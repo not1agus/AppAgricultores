@@ -17,4 +17,9 @@ export const cueController = {
     const data = await cueService.resumenExplotacion(req.params.id as string, requireUserId(req));
     res.json({ success: true, data });
   },
+
+  async propuesta(req: Request, res: Response): Promise<void> {
+    const data = await cueService.propuestaDesdeFitosanitario(req.params.id as string, requireUserId(req));
+    res.json({ success: true, data });
+  },
 };

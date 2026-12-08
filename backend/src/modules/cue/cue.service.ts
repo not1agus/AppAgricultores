@@ -17,6 +17,9 @@ import {
 import { type EstadoCue, avisosDeCatalogo, calcularEstado, hashDe, referenciasDeCatalogo } from './cue.estado';
 import { type Aviso, type CueSeccion, SECCION_POR_TIPO, SECCIONES_DATOS_EXPLOTACION, type TipoActividadCue } from './cue.types';
 import { validarCuaderno } from './cue.validator';
+import { type CatalogosMigracion, type Migracion, migrarFitosanitario } from './cue.migracion-fito';
+import type { Fitosanitario } from '../actividades/actividades.types';
+import { collectPages } from '../catalogos/catalogos.types';
 
 export interface EstadoParte {
   id: string;
@@ -263,6 +266,49 @@ export const cueService = {
       resultado.push({ id: guardada.id, idAjena: p.idAjena, claveCultivo: p.claveCultivo, estado, avisos: [...propios, ...deCabecera] });
     }
     return { estado: peor(resultado.filter((r) => r.estado !== 'borrada').map((r) => r.estado)), partes: resultado, avisos: [] };
+  },
+
+  /**
+   * Propuesta de datos del cuaderno a partir del tratamiento antiguo (formulario
+   * fitosanitario). null si la actividad ya tiene datos del cuaderno o no es un tratamiento.
+   */
+  async propuestaDesdeFitosanitario(actividadId: string, userId: string): Promise<Migracion | null> {
+    const supabase = getSupabaseServiceClient();
+    const { data, error } = await supabase
+      .from('actividades')
+      .select('type, fitosanitario, datos_cue, parcelas!inner(finca_id)')
+      .eq('id', actividadId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new NotFoundError('Actividad no encontrada.', 'ACTIVIDAD_NOT_FOUND');
+    const fila = data as unknown as {
+      type: string;
+      fitosanitario: Fitosanitario | null;
+      datos_cue: unknown;
+      parcelas: { finca_id: string };
+    };
+    await fincasService.assertMember(fila.parcelas.finca_id, userId);
+    if (fila.type !== 'tratamiento_fitosanitario' || !fila.fitosanitario || fila.datos_cue) return null;
+
+    const nombres = ['plaga', 'enfermedad', 'mala_hierba', 'regulador', 'justificacion', 'eficacia'] as const;
+    // Más de 1000 filas entre los seis: se leen por páginas (límite de Supabase).
+    const filas = await collectPages(async (from, to) => {
+      const { data: pagina, error: e2 } = await supabase
+        .from('siex_catalogos')
+        .select('catalogo, codigo, descripcion')
+        .in('catalogo', [...nombres])
+        .eq('vigente', true)
+        .order('catalogo')
+        .order('codigo')
+        .range(from, to);
+      if (e2) throw e2;
+      return pagina ?? [];
+    }, 1000);
+    const catalogos = Object.fromEntries(nombres.map((n) => [n, [] as { codigo: number; descripcion: string }[]])) as CatalogosMigracion;
+    for (const f of (filas ?? []) as { catalogo: keyof CatalogosMigracion; codigo: number; descripcion: string }[]) {
+      catalogos[f.catalogo]?.push({ codigo: f.codigo, descripcion: f.descripcion });
+    }
+    return migrarFitosanitario(fila.fitosanitario, catalogos);
   },
 
   /** Cuántas partes hay en cada estado en la explotación y el plazo del mes. */

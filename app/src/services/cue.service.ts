@@ -121,3 +121,19 @@ export const CATALOGOS_TRATAMIENTO = [
   'tipo_medida_fito',
   'tipo_energia',
 ];
+
+/** Lo que no se pudo pasar solo del tratamiento antiguo al formato del cuaderno. */
+export interface PendienteMigracion {
+  campo: 'problematica' | 'justificaciones' | 'eficacia' | 'numRegistro' | 'unidad' | 'aplicador';
+  textoOriginal: string | null;
+  sugerencia?: { catalogo: string; codigo: number; descripcion: string };
+}
+
+export interface PropuestaTratamiento {
+  datos: TratamFitoDatos;
+  estadoFenologico: number | null;
+  pendientes: PendienteMigracion[];
+}
+
+export const propuestaDesdeFitosanitario = (actividadId: string): Promise<PropuestaTratamiento | null> =>
+  api.get<PropuestaTratamiento | null>(`/cue/actividades/${actividadId}/propuesta`);

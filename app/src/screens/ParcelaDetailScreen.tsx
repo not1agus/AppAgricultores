@@ -19,6 +19,7 @@ import { ParcelaMap } from '@/components/ParcelaMap';
 import { PillButton } from '@/components/PillButton';
 import { PlazoSeguridadBanner } from '@/components/PlazoSeguridadBanner';
 import { Screen } from '@/components/Screen';
+import { DgcList } from '@/components/DgcList';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
 import {
@@ -355,6 +356,11 @@ export function ParcelaDetailScreen({
           }
         />
 
+        <SectionTitle icon="bank-outline" title="DGC del Registro (REA)" />
+        <View style={styles.dgcs}>
+          <DgcList parcelaId={parcelaId} />
+        </View>
+
         <View style={styles.sectionHeader}>
           <View style={styles.flex}>
             <SectionTitle icon="notebook-outline" title="Actividades" />
@@ -584,6 +590,7 @@ function fmtHa(n: number): string {
 const PRIMARY_SOFT = 'rgba(62, 82, 25, 0.10)';
 
 const styles = StyleSheet.create({
+  dgcs: { marginBottom: theme.spacing.lg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.75 },

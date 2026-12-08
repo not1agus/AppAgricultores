@@ -3,12 +3,39 @@ import { NotFoundError } from '../../common/errors';
 import { fincasService } from '../fincas/fincas.service';
 import { sigpacService } from '../sigpac/sigpac.service';
 import {
+  CreateDgcInput,
   CreateParcelaFromSigpacInput,
   CreateParcelaInput,
+  Dgc,
+  DgcRow,
   Parcela,
   ParcelaRow,
+  UpdateDgcInput,
   UpdateParcelaInput,
+  toDgc,
 } from './parcelas.types';
+
+const DGC_COLUMNS =
+  'id, parcela_id, orden, codigo_dgc, codigo_dgc_ajena, codigo_cultivo, cultivo, variedad, sistema_explotacion, sist_cultivo, superficie_ha, fecha_inicio, fecha_fin, origen';
+
+/** camelCase de la API → columnas de `dgcs`, solo lo que viene. */
+function dgcPatch(input: CreateDgcInput | UpdateDgcInput): Record<string, unknown> {
+  const columnas: Record<string, string> = {
+    codigoDgc: 'codigo_dgc',
+    codigoDgcAjena: 'codigo_dgc_ajena',
+    codigoCultivo: 'codigo_cultivo',
+    cultivo: 'cultivo',
+    variedad: 'variedad',
+    sistemaExplotacion: 'sistema_explotacion',
+    sistCultivo: 'sist_cultivo',
+    superficieHa: 'superficie_ha',
+    fechaInicio: 'fecha_inicio',
+    fechaFin: 'fecha_fin',
+  };
+  const patch: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(input)) if (v !== undefined && columnas[k]) patch[columnas[k]!] = v;
+  return patch;
+}
 
 const PARCELA_COLUMNS =
   'id, finca_id, name, area_ha, sigpac_ref, geometry, codigo_dgc, codigo_cultivo_rea, created_at, updated_at';
@@ -128,6 +155,55 @@ export const parcelasService = {
       throw error ?? new NotFoundError('Parcela no encontrada.', 'PARCELA_NOT_FOUND');
     }
     return toParcela(data as ParcelaRow);
+  },
+
+  async listDgcs(parcelaId: string, userId: string): Promise<Dgc[]> {
+    const row = await loadParcelaOrThrow(parcelaId);
+    await fincasService.assertMember(row.finca_id, userId);
+    const { data, error } = await getSupabaseServiceClient()
+      .from('dgcs')
+      .select(DGC_COLUMNS)
+      .eq('parcela_id', parcelaId)
+      .order('orden');
+    if (error) throw error;
+    return (data ?? []).map((r) => toDgc(r as DgcRow));
+  },
+
+  async createDgc(parcelaId: string, userId: string, input: CreateDgcInput): Promise<Dgc> {
+    const row = await loadParcelaOrThrow(parcelaId);
+    await fincasService.assertOwner(row.finca_id, userId);
+    const supabase = getSupabaseServiceClient();
+    const { count, error: e1 } = await supabase.from('dgcs').select('id', { count: 'exact', head: true }).eq('parcela_id', parcelaId);
+    if (e1) throw e1;
+    const { data, error } = await supabase
+      .from('dgcs')
+      .insert({ parcela_id: parcelaId, orden: (count ?? 0) + 1, origen: input.codigoDgcAjena ? 'alta' : 'manual', ...dgcPatch(input) })
+      .select(DGC_COLUMNS)
+      .single();
+    if (error) throw error;
+    return toDgc(data as DgcRow);
+  },
+
+  async updateDgc(parcelaId: string, dgcId: string, userId: string, input: UpdateDgcInput): Promise<Dgc> {
+    const row = await loadParcelaOrThrow(parcelaId);
+    await fincasService.assertOwner(row.finca_id, userId);
+    const { data, error } = await getSupabaseServiceClient()
+      .from('dgcs')
+      .update(dgcPatch(input))
+      .eq('id', dgcId)
+      .eq('parcela_id', parcelaId)
+      .select(DGC_COLUMNS)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new NotFoundError('DGC no encontrada.', 'DGC_NOT_FOUND');
+    return toDgc(data as DgcRow);
+  },
+
+  async removeDgc(parcelaId: string, dgcId: string, userId: string): Promise<void> {
+    const row = await loadParcelaOrThrow(parcelaId);
+    await fincasService.assertOwner(row.finca_id, userId);
+    const { error } = await getSupabaseServiceClient().from('dgcs').delete().eq('id', dgcId).eq('parcela_id', parcelaId);
+    if (error) throw error;
   },
 
   async remove(parcelaId: string, userId: string): Promise<void> {

@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { UnauthorizedError } from '../../common/errors';
 import { parcelasService } from './parcelas.service';
 import {
+  CreateDgcInput,
+  UpdateDgcInput,
   CreateParcelaFromSigpacInput,
   CreateParcelaInput,
   ListParcelasQuery,
@@ -57,6 +59,31 @@ export const parcelasController = {
   async remove(req: Request, res: Response): Promise<void> {
     const userId = requireUserId(req);
     await parcelasService.remove(req.params.id as string, userId);
+    res.status(204).send();
+  },
+
+  async listDgcs(req: Request, res: Response): Promise<void> {
+    const data = await parcelasService.listDgcs(req.params.id as string, requireUserId(req));
+    res.json({ success: true, data });
+  },
+
+  async createDgc(req: Request, res: Response): Promise<void> {
+    const data = await parcelasService.createDgc(req.params.id as string, requireUserId(req), req.body as CreateDgcInput);
+    res.status(201).json({ success: true, data });
+  },
+
+  async updateDgc(req: Request, res: Response): Promise<void> {
+    const data = await parcelasService.updateDgc(
+      req.params.id as string,
+      req.params.dgcId as string,
+      requireUserId(req),
+      req.body as UpdateDgcInput,
+    );
+    res.json({ success: true, data });
+  },
+
+  async removeDgc(req: Request, res: Response): Promise<void> {
+    await parcelasService.removeDgc(req.params.id as string, req.params.dgcId as string, requireUserId(req));
     res.status(204).send();
   },
 };

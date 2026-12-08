@@ -38,3 +38,39 @@ describe('códigos REA de la parcela', () => {
     expect(r.codigoCultivoRea).toBe('10');
   });
 });
+
+describe('DGC de la parcela', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { createDgcSchema, updateDgcSchema } = require('./parcelas.types');
+
+  it('códigos negativos o de 16 cifras vuelven como el mismo texto (nunca pasan por Number)', () => {
+    expect(createDgcSchema.parse({ codigoDgc: '-19125' }).codigoDgc).toBe('-19125');
+    expect(createDgcSchema.parse({ codigoDgc: '9007199254740993', codigoCultivo: '9007199254740993' })).toMatchObject({
+      codigoDgc: '9007199254740993',
+      codigoCultivo: '9007199254740993',
+    });
+  });
+
+  it('un código con letras falla', () => {
+    expect(createDgcSchema.safeParse({ codigoDgc: '12a' }).success).toBe(false);
+  });
+
+  it('DGC y DGC ajena a la vez: "nunca ambos"', () => {
+    const r = createDgcSchema.safeParse({ codigoDgc: '1', codigoDgcAjena: '2' });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0]?.message).toMatch(/nunca ambos/);
+  });
+
+  it('sin ningún código falla', () => {
+    expect(createDgcSchema.safeParse({ superficieHa: 1 }).success).toBe(false);
+  });
+
+  it('sistema de explotación S (secano) o R (regadío)', () => {
+    expect(createDgcSchema.safeParse({ codigoDgc: '1', sistemaExplotacion: 'X' }).success).toBe(false);
+    expect(createDgcSchema.parse({ codigoDgc: '1', sistemaExplotacion: 'R' }).sistemaExplotacion).toBe('R');
+  });
+
+  it('al editar se puede cambiar solo la superficie', () => {
+    expect(updateDgcSchema.parse({ superficieHa: 2.5 })).toEqual({ superficieHa: 2.5 });
+  });
+});

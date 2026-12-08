@@ -50,3 +50,51 @@ describe('fitosanitarioSchema — códigos SIEX', () => {
     expect(r.success).toBe(true);
   });
 });
+
+describe('actividades sobre varias DGC', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { createActividadSchema: crear, resolverDgcs } = require('./actividades.types');
+  const PARCELA = '11111111-1111-4111-8111-111111111111';
+  const DGC1 = '22222222-2222-4222-8222-222222222222';
+  const DGC2 = '33333333-3333-4333-8333-333333333333';
+  const base = { performedAt: '2026-04-28' };
+  const mensajes = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
+    r.success ? [] : r.error!.issues.map((i) => i.message);
+
+  it('un riego con la lista de DGC vacía pide al menos una parcela', () => {
+    expect(mensajes(crear.safeParse({ ...base, type: 'riego', dgcs: [] })).join(' ')).toMatch(/al menos una parcela/);
+  });
+
+  it('una actividad agraria con 2 DGC: va sobre exactamente una', () => {
+    const r = crear.safeParse({ ...base, type: 'actividad_agraria', dgcs: [{ dgcId: DGC1 }, { dgcId: DGC2 }] });
+    expect(mensajes(r).join(' ')).toMatch(/exactamente una/);
+  });
+
+  it('un tratamiento de edificaciones con DGC: no lleva parcelas', () => {
+    const r = crear.safeParse({ ...base, type: 'tratamiento_edificacion', parcelaId: PARCELA, dgcs: [{ dgcId: DGC1 }] });
+    expect(mensajes(r).join(' ')).toMatch(/no lleva parcelas/);
+  });
+
+  it('se puede crear solo con dgcs (sin parcelaId)', () => {
+    expect(crear.safeParse({ ...base, type: 'riego', dgcs: [{ dgcId: DGC1, superficieHa: 1.5 }] }).success).toBe(true);
+  });
+
+  it('sin parcelaId ni dgcs falla', () => {
+    expect(crear.safeParse({ ...base, type: 'riego' }).success).toBe(false);
+  });
+
+  it('el parcelaId antiguo se convierte en dgcs de una sola DGC de esa parcela', () => {
+    const input = crear.parse({ ...base, type: 'riego', parcelaId: PARCELA });
+    expect(resolverDgcs(input, [DGC1, DGC2])).toEqual([{ dgcId: DGC1 }]);
+  });
+
+  it('con dgcs explícitas se usan tal cual', () => {
+    const input = crear.parse({ ...base, type: 'riego', dgcs: [{ dgcId: DGC2 }] });
+    expect(resolverDgcs(input, [DGC1])).toEqual([{ dgcId: DGC2 }]);
+  });
+
+  it('una actividad sin sección del cuaderno ("otro") no lleva DGC', () => {
+    const input = crear.parse({ ...base, type: 'otro', parcelaId: PARCELA });
+    expect(resolverDgcs(input, [DGC1])).toEqual([]);
+  });
+});

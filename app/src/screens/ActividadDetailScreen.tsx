@@ -269,6 +269,13 @@ export function ActividadDetailScreen({
                 : undefined
             }
           />
+          {(actividad.dgcs ?? []).length > 0 ? (
+            <InfoRow
+              icon="vector-square"
+              label="DGC del cuaderno"
+              value={(actividad.dgcs ?? []).length === 1 ? '1 DGC' : `${(actividad.dgcs ?? []).length} DGC`}
+            />
+          ) : null}
           <InfoRow
             icon="cash-multiple"
             label="Coste"

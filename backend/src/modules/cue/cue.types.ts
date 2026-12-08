@@ -79,3 +79,61 @@ export const ETIQUETAS: Record<string, string> = {
 };
 
 export const etiqueta = (campo: string): string => ETIQUETAS[campo] ?? campo;
+
+/**
+ * Sección del cuaderno de cada tipo de actividad de la app. `null`: no va al cuaderno.
+ * Las claves son los valores de `actividadTypeSchema` (actividades.types.ts).
+ */
+export const SECCION_POR_TIPO = {
+  tratamiento_fitosanitario: 'TratamFito',
+  riego: 'Riego',
+  poda: 'LaboresCulturales',
+  laboreo: 'LaboresCulturales',
+  cosecha: 'Cosecha',
+  abonado: 'Fertilizacion',
+  siembra: 'SiembraPlantacion',
+  otro: null,
+  cubierta: 'DatosCubierta',
+  pastoreo: 'Pastoreo',
+  analitica: 'Analitica',
+  plan_abonado: 'PlanAbonado',
+  energia: 'EnergiaUtilizada',
+  actividad_agraria: 'ActividadAgraria',
+  postcosecha: 'TratamientosPostCosecha',
+  tratamiento_edificacion: 'TratamientosEdifInstalaciones',
+  semilla_tratada: 'UsoSemillaTratada',
+  venta: 'ComercializacionVD',
+} as const satisfies Record<string, CueSeccion | null>;
+
+export type TipoActividadCue = keyof typeof SECCION_POR_TIPO;
+
+/** Cuántas DGC lleva cada sección (ocurrencia de `<Seccion>.DGCs` en el descriptor). */
+export type CardinalidadDgcs = 'ninguna' | 'opcional' | 'al_menos_una' | 'exactamente_una';
+
+export const DGCS_POR_SECCION: Record<CueSeccion, CardinalidadDgcs> = {
+  MedidaPreventivaCultural: 'ninguna',
+  AltaDGC: 'ninguna',
+  CambioCultivoDGC: 'ninguna',
+  EnergiaUtilizada: 'al_menos_una',
+  ActividadAgraria: 'exactamente_una',
+  TratamientosPostCosecha: 'ninguna',
+  TratamientosEdifInstalaciones: 'ninguna',
+  SiembraPlantacion: 'al_menos_una',
+  UsoSemillaTratada: 'al_menos_una',
+  Cosecha: 'al_menos_una',
+  TratamFito: 'al_menos_una',
+  Fertilizacion: 'al_menos_una',
+  PlanAbonado: 'al_menos_una',
+  ComercializacionVD: 'opcional',
+  Analitica: 'opcional',
+  Pastoreo: 'al_menos_una',
+  DatosCubierta: 'al_menos_una',
+  LaboresCulturales: 'al_menos_una',
+  Riego: 'al_menos_una',
+};
+
+/** Cardinalidad de DGC de un tipo de actividad; 'ninguna' si no va al cuaderno. */
+export const dgcsDeTipo = (tipo: TipoActividadCue): CardinalidadDgcs => {
+  const seccion = SECCION_POR_TIPO[tipo];
+  return seccion ? DGCS_POR_SECCION[seccion] : 'ninguna';
+};

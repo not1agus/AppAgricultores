@@ -18,14 +18,18 @@ import {
   fitosanitarioToDraft,
   parseFitosanitarioDraft,
 } from '@/components/FitosanitarioFields';
+import { DgcSelector } from '@/components/cue/DgcSelector';
 import { FormActions } from '@/components/FormActions';
+import { FormSection } from '@/components/FormSection';
 import { FormHeader } from '@/components/FormHeader';
 import { PhotoPickerSection } from '@/components/PhotoPickerSection';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import {
   Actividad,
+  ActividadDgc,
   ActividadType,
+  TIPOS_SIN_DGC,
   actividadesService,
 } from '@/services/actividades.service';
 import { Campana, campanasService } from '@/services/campanas.service';
@@ -34,7 +38,7 @@ import {
   cancelDeadlineNotification,
   scheduleDeadlineNotification,
 } from '@/services/notifications.service';
-import { parcelasService } from '@/services/parcelas.service';
+import { Parcela, parcelasService } from '@/services/parcelas.service';
 import { uploadActividadImage } from '@/services/storage.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
@@ -118,6 +122,12 @@ export function EditActividadScreen({
   const [campanas, setCampanas] = useState<Campana[]>([]);
   const [campanaId, setCampanaId] = useState<string | null>(null);
 
+  // DGC de la actividad; se envían solo si el usuario las cambia.
+  const [parcelaId, setParcelaId] = useState<string | null>(null);
+  const [parcelasFinca, setParcelasFinca] = useState<Parcela[]>([]);
+  const [dgcs, setDgcs] = useState<ActividadDgc[]>([]);
+  const [dgcsOriginales, setDgcsOriginales] = useState('');
+
   useEffect(() => {
     let cancelled = false;
     actividadesService
@@ -130,6 +140,9 @@ export function EditActividadScreen({
         setCostEur(a.costEur !== null ? String(a.costEur) : '');
         setRemoteUrls(a.photos);
         setCampanaId(a.campanaId);
+        setParcelaId(a.parcelaId);
+        setDgcs((a.dgcs ?? []).map((d) => ({ dgcId: d.dgcId, superficieHa: d.superficieHa ?? null })));
+        setDgcsOriginales((a.dgcs ?? []).map((d) => d.dgcId).sort().join(','));
         if (a.fitosanitario) {
           setFitoDraft(fitosanitarioToDraft(a.fitosanitario));
           setOriginalHadFito(true);
@@ -144,6 +157,12 @@ export function EditActividadScreen({
               setParcelaName(p.name);
               setParcelaAreaHa(p.areaHa);
             }
+            void parcelasService
+              .listByFinca(p.fincaId)
+              .then((l) => {
+                if (!cancelled) setParcelasFinca(l);
+              })
+              .catch(() => undefined);
             return campanasService.listByFinca(p.fincaId);
           })
           .then((list) => {
@@ -257,6 +276,9 @@ export function EditActividadScreen({
           : {}),
         // Always send campanaId: null explicitly unlinks, a string links.
         campanaId,
+        ...(dgcs.map((d) => d.dgcId).sort().join(',') !== dgcsOriginales && !TIPOS_SIN_DGC.includes(type)
+          ? { dgcs: dgcs.map((d) => ({ dgcId: d.dgcId, ...(d.superficieHa ? { superficieHa: d.superficieHa } : {}) })) }
+          : {}),
       });
 
       // Keep the plazo de seguridad notification in sync with the edit.
@@ -329,6 +351,22 @@ export function EditActividadScreen({
           description={description}
           onDescription={setDescription}
         />
+
+        {!TIPOS_SIN_DGC.includes(type) && parcelasFinca.length > 0 ? (
+          <FormSection
+            icon="vector-square"
+            title="Parcelas (DGC) del cuaderno"
+            hint="Las DGC del Registro sobre las que hiciste esta labor."
+          >
+            <DgcSelector
+              parcelas={parcelasFinca}
+              parcelaPrincipalId={parcelaId}
+              value={dgcs}
+              onChange={setDgcs}
+              disabled={submitting}
+            />
+          </FormSection>
+        ) : null}
 
         {type === 'tratamiento_fitosanitario' ? (
           <FitosanitarioFields

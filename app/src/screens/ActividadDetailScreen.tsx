@@ -19,6 +19,7 @@ import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
 import { AvisosCue } from '@/components/cue/AvisosCue';
 import { EstadoCuePill } from '@/components/cue/EstadoCuePill';
+import { HistorialActividad } from '@/components/HistorialActividad';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
 import {
@@ -99,6 +100,7 @@ export function ActividadDetailScreen({
 
   const [actividad, setActividad] = useState<Actividad | null>(null);
   const [estadoCue, setEstadoCue] = useState<EstadoActividadCue | null>(null);
+  const [recargaHistorial, setRecargaHistorial] = useState(0);
   const [parcela, setParcela] = useState<Parcela | null>(null);
   // Resolved name of the campaña this activity is tagged to (if any).
   const [campanaName, setCampanaName] = useState<string | null>(null);
@@ -167,6 +169,7 @@ export function ActividadDetailScreen({
     const unsub = navigation.addListener('focus', () => {
       void load();
       cargarEstado();
+      setRecargaHistorial((n) => n + 1);
     });
     return unsub;
   }, [load, navigation]);
@@ -480,6 +483,11 @@ export function ActividadDetailScreen({
             loading={deleting}
             style={styles.flex}
           />
+        </View>
+
+        <SectionTitle icon="history" title="Historial" />
+        <View style={styles.panel}>
+          <HistorialActividad actividadId={actividadId} recarga={recargaHistorial} />
         </View>
       </ScrollView>
     </Screen>

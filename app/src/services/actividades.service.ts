@@ -138,6 +138,15 @@ export interface Actividad {
   updatedAt: string;
 }
 
+/** Una entrada del historial de cambios de la actividad. */
+export interface CambioActividad {
+  cambiadoAt: string;
+  usuarioEmail: string | null;
+  tabla: 'actividades' | 'actividad_dgcs';
+  operacion: 'INSERT' | 'UPDATE' | 'DELETE';
+  campos: string[];
+}
+
 export interface ListActividadesQuery {
   fincaId?: string;
   parcelaId?: string;
@@ -211,5 +220,8 @@ export const actividadesService = {
     return api.delete<void>(`/actividades/${id}`, {
       enqueueOnOffline: { label: 'Eliminar actividad' },
     });
+  },
+  historial(id: string): Promise<CambioActividad[]> {
+    return api.get<CambioActividad[]>(`/actividades/${id}/historial`);
   },
 };

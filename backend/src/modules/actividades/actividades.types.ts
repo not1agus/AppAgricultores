@@ -273,3 +273,28 @@ export interface Actividad {
   createdAt: string;
   updatedAt: string;
 }
+
+// ---------------------------------------------------------------------------
+// Historial de cambios (tabla actividades_historial)
+// ---------------------------------------------------------------------------
+
+const INTERNOS = new Set(['updated_at', 'created_at', 'id', 'explotacion_id']);
+
+/** Columnas que cambiaron entre dos versiones de una fila (sin las internas). */
+export function camposCambiados(antes: Record<string, unknown> | null, despues: Record<string, unknown> | null): string[] {
+  const claves = new Set([...Object.keys(antes ?? {}), ...Object.keys(despues ?? {})]);
+  return [...claves].filter((k) => {
+    if (INTERNOS.has(k)) return false;
+    const a = antes?.[k] ?? null;
+    const d = despues?.[k] ?? null;
+    return JSON.stringify(a) !== JSON.stringify(d);
+  });
+}
+
+export interface CambioActividad {
+  cambiadoAt: string;
+  usuarioEmail: string | null;
+  tabla: 'actividades' | 'actividad_dgcs';
+  operacion: 'INSERT' | 'UPDATE' | 'DELETE';
+  campos: string[];
+}

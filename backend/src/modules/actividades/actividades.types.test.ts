@@ -98,3 +98,22 @@ describe('actividades sobre varias DGC', () => {
     expect(resolverDgcs(input, [DGC1])).toEqual([]);
   });
 });
+
+describe('camposCambiados', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { camposCambiados } = require('./actividades.types');
+
+  it('dice qué campos cambiaron, sin contar las fechas internas', () => {
+    expect(
+      camposCambiados({ cost_eur: 10, description: 'a', updated_at: '1' }, { cost_eur: 12, description: 'a', updated_at: '2' }),
+    ).toEqual(['cost_eur']);
+  });
+
+  it('una creación lista todos los campos con valor', () => {
+    expect(camposCambiados(null, { type: 'riego', description: null })).toEqual(['type']);
+  });
+
+  it('compara objetos por contenido', () => {
+    expect(camposCambiados({ datos_cue: { a: 1 } }, { datos_cue: { a: 1 } })).toEqual([]);
+  });
+});

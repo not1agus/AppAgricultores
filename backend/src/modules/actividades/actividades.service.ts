@@ -18,6 +18,8 @@ import {
   ListActividadesQuery,
   UpdateActividadInput,
   resolverDgcs,
+  CambioActividad,
+  camposCambiados,
 } from './actividades.types';
 
 const ACTIVIDAD_COLUMNS =
@@ -362,6 +364,35 @@ export const actividadesService = {
       throw error ?? new NotFoundError('Actividad no encontrada.', 'ACTIVIDAD_NOT_FOUND');
     }
     return presentOne(data as unknown as ActividadRow);
+  },
+
+  /** Quién cambió qué y cuándo (más reciente primero). Lo ve cualquier miembro de la finca. */
+  async historial(actividadId: string, userId: string): Promise<CambioActividad[]> {
+    const row = await loadWithFincaOrThrow(actividadId);
+    await fincasService.assertMember(row.parcelas.finca_id, userId);
+    const { data, error } = await getSupabaseServiceClient()
+      .from('actividades_historial')
+      .select('cambiado_at, tabla, operacion, antes, despues, users(email)')
+      .eq('actividad_id', actividadId)
+      .order('cambiado_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return (
+      (data ?? []) as unknown as {
+        cambiado_at: string;
+        tabla: CambioActividad['tabla'];
+        operacion: CambioActividad['operacion'];
+        antes: Record<string, unknown> | null;
+        despues: Record<string, unknown> | null;
+        users: { email: string } | null;
+      }[]
+    ).map((h) => ({
+      cambiadoAt: h.cambiado_at,
+      usuarioEmail: h.users?.email ?? null,
+      tabla: h.tabla,
+      operacion: h.operacion,
+      campos: camposCambiados(h.antes, h.despues),
+    }));
   },
 
   async remove(actividadId: string, userId: string): Promise<void> {

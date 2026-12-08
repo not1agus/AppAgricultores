@@ -32,3 +32,55 @@ export const cueService = {
     return api.get<ResumenExplotacionCue>(`/cue/explotaciones/${explotacionId}/resumen`);
   },
 };
+
+// ---------------------------------------------------------------------------
+// Bloques comunes del cuaderno (mismos nombres que backend cue.bloques.types.ts)
+// ---------------------------------------------------------------------------
+
+export interface ProductoFito {
+  tipoProducto: number;
+  numRegistro?: string;
+  materiasActivas?: number[];
+  dosis?: number;
+  cantidad?: number;
+  unidad: number;
+}
+
+export interface Problematica {
+  enfermedades?: number[];
+  plagas?: number[];
+  malasHierbas?: number[];
+  reguladores?: number[];
+}
+
+export interface EquipoAplicador {
+  aplicacionManual: boolean;
+  equipoPropio?: boolean;
+  numRoma?: string;
+  numReganip?: string;
+  idEquipoAplicador?: string;
+  tipoMaquinariaUne?: string;
+  potencia?: number;
+  unidadesMedida?: number;
+  tipoEnergia?: number;
+  numRepeticiones?: number;
+  duracion?: number;
+  horasUtilizacion?: number;
+}
+
+export interface Aplicador {
+  numRopo: string;
+  equipo: EquipoAplicador;
+}
+
+export interface Asesor {
+  numRopo: string;
+  fecha?: string;
+  validacion?: boolean;
+  observaciones?: string;
+  confirmacion?: boolean;
+  contrato?: boolean;
+}
+
+/** TipoProducto 4: autorización excepcional (exige materia activa). */
+export const TIPO_PRODUCTO_EXCEPCIONAL = 4;

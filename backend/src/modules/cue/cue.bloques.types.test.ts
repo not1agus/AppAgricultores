@@ -42,6 +42,10 @@ describe('aplicadorSchema', () => {
     );
   });
 
+  it('ROMA y descripción del equipo a la vez también es un error (oneOf del esquema)', () => {
+    expect(ok(aplicadorSchema, { ...base, equipo: { aplicacionManual: false, numRoma: 'R1', idEquipoAplicador: 'Atomizador' } })).toBe(false);
+  });
+
   it('AplicacionManual es obligatorio', () => {
     expect(ok(aplicadorSchema, { numRopo: '0123456789AB', equipo: {} })).toBe(false);
   });
@@ -54,7 +58,6 @@ describe('aplicadorSchema', () => {
           aplicacionManual: false,
           equipoPropio: true,
           numRoma: 'ROMA1',
-          idEquipoAplicador: 'Atomizador',
           tipoMaquinariaUne: '010101',
           potencia: 75,
           unidadesMedida: 40,

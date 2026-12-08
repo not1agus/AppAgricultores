@@ -67,6 +67,7 @@ function actividad(over: Partial<Actividad> = {}): Actividad {
     fitosanitario: fito(),
     campanaId: null,
     dgcs: [],
+    datosCue: null,
     createdBy: 'u1',
     createdAt: '2026-10-05T10:00:00Z',
     updatedAt: '2026-10-05T10:00:00Z',

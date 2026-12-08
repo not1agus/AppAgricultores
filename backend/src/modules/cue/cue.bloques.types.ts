@@ -113,8 +113,9 @@ export const equipoAplicadorSchema = z
     horasUtilizacion: decimal(6, 2).optional(),
   })
   .strict()
-  .refine((e) => !(e.numRoma && e.numReganip), {
-    message: 'Indica el ROMA o el REGANIP del equipo, nunca los dos.',
+  // El esquema oficial exige exactamente uno de los tres (oneOf); al guardar, nunca más de uno.
+  .refine((e) => [e.numRoma, e.numReganip, e.idEquipoAplicador].filter(Boolean).length <= 1, {
+    message: 'Indica solo uno: el ROMA, el REGANIP o la descripción del equipo, nunca más de uno.',
     path: ['numRoma'],
   });
 export type EquipoAplicador = z.infer<typeof equipoAplicadorSchema>;

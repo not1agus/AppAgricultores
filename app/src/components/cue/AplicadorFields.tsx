@@ -3,21 +3,16 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { CatalogPicker } from '@/components/CatalogPicker';
 import { Chip } from '@/components/Chip';
+import { CampoNumero } from '@/components/cue/CampoNumero';
 import { type Catalogos, opciones } from '@/components/cue/catalogoItems';
 import { TextField } from '@/components/TextField';
 import type { Aplicador, EquipoAplicador } from '@/services/cue.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
-import { leerNumero, numeroATexto } from '@/utils/numero';
 
 const NUEVO: Aplicador = { numRopo: '', equipo: { aplicacionManual: false } };
 
 const texto = (t: string) => (t.trim() ? t.trim() : undefined);
-const numero = (t: string) => leerNumero(t) ?? undefined;
-const entero = (t: string) => {
-  const n = leerNumero(t);
-  return n === null ? undefined : Math.trunc(n);
-};
 
 /**
  * Quién aplicó el tratamiento (ROPO) y con qué equipo. El equipo lleva ROMA o
@@ -87,26 +82,24 @@ export function AplicadorFields({
             optional
             loading={loading}
           />
-          <TextField
+          <CampoNumero
             label="Potencia"
             icon="engine-outline"
-            value={numeroATexto(a.equipo.potencia)}
-            onChangeText={(t) => equipo(i, a, { potencia: numero(t) })}
-            keyboardType="decimal-pad"
+            value={a.equipo.potencia}
+            onChange={(v) => equipo(i, a, { potencia: v })}
           />
-          <TextField
+          <CampoNumero
             label="Número de pasadas"
             icon="repeat"
-            value={numeroATexto(a.equipo.numRepeticiones)}
-            onChangeText={(t) => equipo(i, a, { numRepeticiones: entero(t) })}
-            keyboardType="number-pad"
+            value={a.equipo.numRepeticiones}
+            onChange={(v) => equipo(i, a, { numRepeticiones: v })}
+            entero
           />
-          <TextField
+          <CampoNumero
             label="Duración (horas)"
             icon="timer-outline"
-            value={numeroATexto(a.equipo.duracion)}
-            onChangeText={(t) => equipo(i, a, { duracion: numero(t) })}
-            keyboardType="decimal-pad"
+            value={a.equipo.duracion}
+            onChange={(v) => equipo(i, a, { duracion: v })}
           />
           <Button title="Quitar aplicador" icon="trash-can-outline" variant="ghost" onPress={() => onChange(value.filter((_, j) => j !== i))} />
         </View>

@@ -19,6 +19,9 @@ import {
   parseFitosanitarioDraft,
 } from '@/components/FitosanitarioFields';
 import { DgcSelector } from '@/components/cue/DgcSelector';
+import { TratamFitoFields } from '@/components/cue/secciones/TratamFitoFields';
+import { type CatalogoConVersion, catalogosService } from '@/services/catalogos.service';
+import { CATALOGOS_TRATAMIENTO, type TratamFitoDatos } from '@/services/cue.service';
 import { FormActions } from '@/components/FormActions';
 import { FormSection } from '@/components/FormSection';
 import { FormHeader } from '@/components/FormHeader';
@@ -128,6 +131,23 @@ export function EditActividadScreen({
   const [dgcs, setDgcs] = useState<ActividadDgc[]>([]);
   const [dgcsOriginales, setDgcsOriginales] = useState('');
 
+  // Datos del cuaderno de la Junta (sección TratamFito).
+  const [datosCue, setDatosCue] = useState<TratamFitoDatos>({});
+  const [estadoFenologico, setEstadoFenologico] = useState<number | null>(null);
+  const [estadoOriginal, setEstadoOriginal] = useState<number | null>(null);
+  const [catalogos, setCatalogos] = useState<Record<string, CatalogoConVersion['items']>>({});
+  const [cargandoCatalogos, setCargandoCatalogos] = useState(false);
+
+  useEffect(() => {
+    if (type !== 'tratamiento_fitosanitario' || Object.keys(catalogos).length > 0) return;
+    setCargandoCatalogos(true);
+    catalogosService
+      .getCatalogos(CATALOGOS_TRATAMIENTO)
+      .then((r) => setCatalogos(Object.fromEntries(Object.entries(r.catalogos).map(([k, v]) => [k, v.items]))))
+      .catch(() => undefined)
+      .finally(() => setCargandoCatalogos(false));
+  }, [type, catalogos]);
+
   useEffect(() => {
     let cancelled = false;
     actividadesService
@@ -143,6 +163,10 @@ export function EditActividadScreen({
         setParcelaId(a.parcelaId);
         setDgcs((a.dgcs ?? []).map((d) => ({ dgcId: d.dgcId, superficieHa: d.superficieHa ?? null })));
         setDgcsOriginales((a.dgcs ?? []).map((d) => d.dgcId).sort().join(','));
+        setDatosCue((a.datosCue as TratamFitoDatos | null | undefined) ?? {});
+        const estado = (a.dgcs ?? [])[0]?.datos?.estadoFenologico;
+        setEstadoFenologico(typeof estado === 'number' ? estado : null);
+        setEstadoOriginal(typeof estado === 'number' ? estado : null);
         if (a.fitosanitario) {
           setFitoDraft(fitosanitarioToDraft(a.fitosanitario));
           setOriginalHadFito(true);
@@ -276,8 +300,18 @@ export function EditActividadScreen({
           : {}),
         // Always send campanaId: null explicitly unlinks, a string links.
         campanaId,
-        ...(dgcs.map((d) => d.dgcId).sort().join(',') !== dgcsOriginales && !TIPOS_SIN_DGC.includes(type)
-          ? { dgcs: dgcs.map((d) => ({ dgcId: d.dgcId, ...(d.superficieHa ? { superficieHa: d.superficieHa } : {}) })) }
+        ...((dgcs.map((d) => d.dgcId).sort().join(',') !== dgcsOriginales || estadoFenologico !== estadoOriginal) &&
+        !TIPOS_SIN_DGC.includes(type)
+          ? {
+              dgcs: dgcs.map((d) => ({
+                dgcId: d.dgcId,
+                ...(d.superficieHa ? { superficieHa: d.superficieHa } : {}),
+                ...(type === 'tratamiento_fitosanitario' && estadoFenologico !== null ? { datos: { estadoFenologico } } : {}),
+              })),
+            }
+          : {}),
+        ...(type === 'tratamiento_fitosanitario'
+          ? { datosCue: Object.keys(datosCue).length > 0 ? { ...datosCue } : null }
           : {}),
       });
 
@@ -366,6 +400,17 @@ export function EditActividadScreen({
               disabled={submitting}
             />
           </FormSection>
+        ) : null}
+
+        {type === 'tratamiento_fitosanitario' ? (
+          <TratamFitoFields
+            value={datosCue}
+            onChange={setDatosCue}
+            estadoFenologico={estadoFenologico}
+            onEstadoFenologico={setEstadoFenologico}
+            catalogos={catalogos}
+            loading={cargandoCatalogos}
+          />
         ) : null}
 
         {type === 'tratamiento_fitosanitario' ? (

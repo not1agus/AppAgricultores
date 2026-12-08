@@ -98,7 +98,7 @@ describe('reglas de los bloques comunes en el cuaderno', () => {
     expect(aplicarReglas(c, CONTEXTO_VACIO)).toContainEqual(
       expect.objectContaining({
         regla: 'R-TratamFito-11',
-        ruta: 'CUADERNO[0].ActividadesExplotacion.TratamFito[0].ProductosFito[0].MateriaActivaFormulado.MateriaActiva',
+        ruta: 'CUADERNO[0].ActividadesExplotacion.TratamFito[0].ProductosFito[0].MateriaActiva',
       }),
     );
   });

@@ -78,6 +78,45 @@ export const ETIQUETAS: Record<string, string> = {
   IdCuaderno: 'Identificador del cuaderno en la Junta',
   UnidadGestora: 'NIF de la entidad que gestiona el cuaderno',
   CodigoRea: 'Código REA de la explotación',
+  // TratamFito
+  FechaInicio: 'Fecha de inicio',
+  FechaFin: 'Fecha de fin',
+  HoraTratamiento: 'Hora del tratamiento',
+  FechaSeca: 'Fecha de seca (arroz)',
+  Actividad: 'Actividad sobre la cubierta',
+  DGCs: 'Parcelas (DGC)',
+  CodigoDGC: 'Código de la DGC',
+  CodigoDGCAjena: 'Código de la DGC nueva',
+  CodigoCultivo: 'Código de cultivo de la DGC',
+  Superficie: 'Superficie tratada',
+  EstadoFenologico: 'Estado fenológico',
+  ProblematicaFito: 'Problemática',
+  TipoPlaga: 'Plagas',
+  TipoEnfermedad: 'Enfermedades',
+  TipoMalaHierba: 'Malas hierbas',
+  TipoRegulador: 'Reguladores',
+  Justificaciones: 'Justificación del tratamiento',
+  JustAct: 'Justificación',
+  OtrasActuacionesFito: 'Otras actuaciones fitosanitarias',
+  TipoMedida: 'Tipo de medida (otras actuaciones)',
+  NumRegistroMDF: 'Nº de registro del medio de defensa',
+  BuenasPracticas: 'Buenas prácticas',
+  ProductosFito: 'Productos aplicados',
+  TipoProducto: 'Tipo de producto',
+  NumRegistro: 'Número de registro del producto',
+  MateriaActiva: 'Materia activa',
+  Dosis: 'Dosis',
+  Cantidad: 'Cantidad',
+  Unidad: 'Unidad',
+  IdentificadorAplicador: 'Aplicadores',
+  NumROPO: 'Nº ROPO',
+  NumROMA: 'Nº ROMA del equipo',
+  NumREGANIP: 'Nº REGANIP del equipo',
+  IdEquipoAplicador: 'Descripción del equipo',
+  AplicacionManual: 'Aplicación manual',
+  AsesorValidacion: 'Asesor',
+  Eficacia: 'Eficacia',
+  Observaciones: 'Observaciones',
 };
 
 export const etiqueta = (campo: string): string => ETIQUETAS[campo] ?? campo;
@@ -141,3 +180,9 @@ export const dgcsDeTipo = (tipo: TipoActividadCue): CardinalidadDgcs => {
 };
 
 export const cueIdParamsSchema = z.object({ id: z.string().uuid() });
+
+/** AAAA-MM-DD → dd/mm/aaaa (formato de fechas del cuaderno). */
+export const fechaCue = (iso: string): string => {
+  const [a, m, d] = iso.split('-');
+  return `${d}/${m}/${a}`;
+};

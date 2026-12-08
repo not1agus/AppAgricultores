@@ -9,6 +9,7 @@ import { catalogosService } from '../catalogos/catalogos.service';
 import { onlyNewCodigos, siexCodigosOf } from '../catalogos/catalogos.types';
 import { fincasService } from '../fincas/fincas.service';
 import { dgcsDeTipo } from '../cue/cue.types';
+import { validarDatosCue, validarDatosDgc } from '../cue/cue.secciones/secciones';
 import {
   Actividad,
   ActividadDgcInput,
@@ -24,7 +25,7 @@ import {
 
 const ACTIVIDAD_COLUMNS =
   'id, parcela_id, type, performed_at, description, cost_eur, photos, ' +
-  'fitosanitario, campana_id, created_by, created_at, updated_at';
+  'fitosanitario, datos_cue, campana_id, created_by, created_at, updated_at';
 
 function toActividad(row: ActividadRow): Actividad {
   return {
@@ -37,6 +38,7 @@ function toActividad(row: ActividadRow): Actividad {
     photos: row.photos ?? [],
     fitosanitario: row.fitosanitario ?? null,
     campanaId: row.campana_id ?? null,
+    datosCue: row.datos_cue ?? null,
     dgcs: [],
     createdBy: row.created_by,
     createdAt: row.created_at,
@@ -151,6 +153,23 @@ async function guardarDgcs(actividadId: string, dgcs: ActividadDgcInput[]): Prom
   if (error) throw error;
 }
 
+/** Valida datos_cue y los datos de cada DGC con el esquema de la sección del tipo. */
+function datosCueValidados(tipo: ActividadType, datosCue: Record<string, unknown> | undefined | null, dgcs: ActividadDgcInput[] | undefined) {
+  let datos: Record<string, unknown> | null | undefined = datosCue;
+  if (datosCue) {
+    const r = validarDatosCue(tipo, datosCue);
+    if (!r.ok) throw new BadRequestError(`Datos del cuaderno no válidos: ${r.mensaje}`, 'DATOS_CUE_INVALIDOS');
+    datos = r.datos;
+  }
+  const dgcsValidadas = dgcs?.map((d) => {
+    if (!d.datos) return d;
+    const r = validarDatosDgc(tipo, d.datos);
+    if (!r.ok) throw new BadRequestError(`Datos de la parcela (DGC) no válidos: ${r.mensaje}`, 'DATOS_DGC_INVALIDOS');
+    return { ...d, datos: r.datos };
+  });
+  return { datos, dgcs: dgcsValidadas };
+}
+
 /** Comprobación en el servidor de cuántas DGC admite el tipo (al editar, zod no ve la fila). */
 function assertCardinalidad(tipo: ActividadType, n: number): void {
   const c = dgcsDeTipo(tipo);
@@ -259,7 +278,8 @@ export const actividadesService = {
     if (deDgcs.some((d) => d.fincaId !== fincaId)) {
       throw new BadRequestError('Todas las parcelas (DGC) tienen que ser de la misma finca.', 'DGC_FINCA_MISMATCH');
     }
-    const dgcs = resolverDgcs(input, input.dgcs ? [] : await dgcIdsDeParcela(parcelaId));
+    const validados = datosCueValidados(input.type, input.datosCue, input.dgcs);
+    const dgcs = resolverDgcs({ ...input, dgcs: validados.dgcs }, input.dgcs ? [] : await dgcIdsDeParcela(parcelaId));
 
     if (input.campanaId !== undefined) {
       await assertCampanaInFinca(input.campanaId, fincaId);
@@ -277,6 +297,7 @@ export const actividadesService = {
         cost_eur: input.costEur ?? null,
         photos: assertOwnPhotos('actividades', input.photos, userId),
         fitosanitario: input.fitosanitario ?? null,
+        datos_cue: validados.datos ?? null,
         campana_id: input.campanaId ?? null,
         created_by: userId,
       })
@@ -341,10 +362,12 @@ export const actividadesService = {
       );
     }
 
+    const validados = datosCueValidados(resultingType as ActividadType, input.datosCue, input.dgcs);
+    if (input.datosCue !== undefined) patch['datos_cue'] = validados.datos ?? null;
     if (input.dgcs !== undefined) {
       assertCardinalidad(resultingType as ActividadType, input.dgcs.length);
       await parcelasDeDgcs(input.dgcs.map((d) => d.dgcId), row.parcelas.finca_id);
-      await guardarDgcs(actividadId, input.dgcs);
+      await guardarDgcs(actividadId, validados.dgcs ?? input.dgcs);
     } else if (input.type !== undefined && dgcsDeTipo(input.type) === 'ninguna') {
       await guardarDgcs(actividadId, []);
     }

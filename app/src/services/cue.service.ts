@@ -84,3 +84,40 @@ export interface Asesor {
 
 /** TipoProducto 4: autorización excepcional (exige materia activa). */
 export const TIPO_PRODUCTO_EXCEPCIONAL = 4;
+
+/** Datos de un tratamiento para el cuaderno (backend cue.secciones/tratamFito.types.ts). */
+export interface TratamFitoDatos {
+  fechaFin?: string;
+  horaTratamiento?: string;
+  fechaSeca?: string;
+  actividadCubierta?: 0 | 1;
+  problematica?: Problematica;
+  justificaciones?: number[];
+  otrasActuaciones?: {
+    tipoMedida: number;
+    cantidad?: number;
+    unidad?: number;
+    numRegistroMdf?: string;
+    buenasPracticas?: number;
+  };
+  productos?: ProductoFito[];
+  aplicadores?: Aplicador[];
+  asesor?: Asesor;
+  eficacia?: number;
+  observaciones?: string;
+}
+
+/** Catálogos que usa el formulario del tratamiento. */
+export const CATALOGOS_TRATAMIENTO = [
+  'enfermedad',
+  'plaga',
+  'mala_hierba',
+  'regulador',
+  'justificacion',
+  'tipo_producto',
+  'unidad',
+  'eficacia',
+  'estado_fenologico',
+  'tipo_medida_fito',
+  'tipo_energia',
+];

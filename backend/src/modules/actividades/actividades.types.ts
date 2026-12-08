@@ -187,6 +187,8 @@ export const createActividadSchema = z
     // Antes era obligatorio; ahora basta con `dgcs` (la parcela sale de la primera DGC).
     parcelaId: z.string().uuid().optional(),
     dgcs: z.array(actividadDgcSchema).max(500).optional(),
+    // Datos de la sección del cuaderno (se validan con el esquema de su sección en el servicio).
+    datosCue: z.record(z.unknown()).optional(),
     type: actividadTypeSchema,
     performedAt: isoDate,
     description: z.string().trim().max(2000).optional(),
@@ -237,6 +239,8 @@ export const updateActividadSchema = z
     campanaId: z.string().uuid().nullable().optional(),
     // Sustituye las DGC de la actividad (la cardinalidad se comprueba en el servicio).
     dgcs: z.array(actividadDgcSchema).max(500).optional(),
+    // Sustituye los datos del cuaderno; null los borra.
+    datosCue: z.record(z.unknown()).nullable().optional(),
   })
   .strict();
 export type UpdateActividadInput = z.infer<typeof updateActividadSchema>;
@@ -250,6 +254,7 @@ export interface ActividadRow {
   cost_eur: string | number | null;
   photos: string[] | null;
   fitosanitario: Fitosanitario | null;
+  datos_cue?: Record<string, unknown> | null;
   campana_id: string | null;
   created_by: string;
   created_at: string;
@@ -267,6 +272,8 @@ export interface Actividad {
   fitosanitario: Fitosanitario | null;
   /** Optional campaña this activity belongs to. null = not tagged. */
   campanaId: string | null;
+  /** Datos de la sección del cuaderno de la Junta (null si no tiene). */
+  datosCue: Record<string, unknown> | null;
   /** DGC sobre las que se hizo (vacío en las que no van al cuaderno). */
   dgcs: { dgcId: string; superficieHa: number | null; datos: Record<string, unknown> }[];
   createdBy: string;

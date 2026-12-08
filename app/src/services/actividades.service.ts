@@ -133,6 +133,8 @@ export interface Actividad {
   campanaId: string | null;
   /** DGC sobre las que se hizo. */
   dgcs: ActividadDgc[];
+  /** Datos de la sección del cuaderno de la Junta. */
+  datosCue?: Record<string, unknown> | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -167,6 +169,7 @@ export interface CreateActividadInput {
   campanaId?: string;
   /** DGC de la actividad; si falta, el backend usa la primera DGC de la parcela. */
   dgcs?: ActividadDgc[];
+  datosCue?: Record<string, unknown>;
 }
 
 export interface UpdateActividadInput {
@@ -181,6 +184,8 @@ export interface UpdateActividadInput {
   campanaId?: string | null;
   /** Sustituye las DGC de la actividad. */
   dgcs?: ActividadDgc[];
+  /** Sustituye los datos del cuaderno; null los borra. */
+  datosCue?: Record<string, unknown> | null;
 }
 
 function toQueryRecord(q: ListActividadesQuery): Record<string, string> {

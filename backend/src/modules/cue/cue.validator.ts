@@ -99,6 +99,17 @@ function mensajeAjv(e: ErrorObject): { ruta: string; mensaje: string } {
     case 'minimum':
     case 'maximum':
       return { ruta, mensaje: `${campo} está fuera del rango permitido (${String(p.comparison)} ${String(p.limit)}).` };
+    case 'oneOf': {
+      const opciones = ((e.parentSchema as { oneOf?: { required?: string[] }[] } | undefined)?.oneOf ?? [])
+        .flatMap((o) => o.required ?? [])
+        .map(etiqueta);
+      return {
+        ruta,
+        mensaje: opciones.length
+          ? `${campo}: indica exactamente uno de estos datos: ${opciones.join(', ')}.`
+          : `${campo}: tiene que cumplir exactamente una de las opciones.`,
+      };
+    }
     case 'enum':
       return { ruta, mensaje: `${campo} no es uno de los valores permitidos.` };
     default:
@@ -109,7 +120,10 @@ function mensajeAjv(e: ErrorObject): { ruta: string; mensaje: string } {
 /** Valida contra el JSON Schema oficial 3.11.4. Todo lo que señala bloquea el envío. */
 export function validarEsquema(cuaderno: unknown): Aviso[] {
   if (validarConAjv(cuaderno)) return [];
-  return (validarConAjv.errors ?? []).map((e) => ({ ...mensajeAjv(e), nivel: 'obligatorio' as const }));
+  return (validarConAjv.errors ?? [])
+    // Los "required" de cada rama de un oneOf se resumen en el aviso del propio oneOf.
+    .filter((e) => !(e.keyword === 'required' && e.schemaPath.includes('/oneOf/')))
+    .map((e) => ({ ...mensajeAjv(e), nivel: 'obligatorio' as const }));
 }
 
 // ---------------------------------------------------------------------------

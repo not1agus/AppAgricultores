@@ -160,6 +160,11 @@ export function cubiertasUniformes(rutaDgcs: string): Comprobacion {
   };
 }
 
+/** Producto SIEX del arroz. */
+const PRODUCTO_ARROZ = 80;
+/** Tipos de producto con número de registro: registrado (1) e importación paralela (3). */
+const TIPOS_CON_REGISTRO = [1, 3];
+
 const definir = (id: string, seccion: Regla['seccion'], descripcion: string, comprobacion: Comprobacion): Regla => ({
   id,
   seccion,
@@ -248,7 +253,39 @@ export const REGLAS: Regla[] = [
   dgcNuncaAmbas('R-TratamFito-03', 'TratamFito'),
   cultivoConDgc('R-TratamFito-05', 'TratamFito'),
   dgcsCubiertas('R-TratamFito-06', 'TratamFito'),
-  materiaActivaSiExcepcional('R-TratamFito-11', 'TratamFito', 'ProductosFito.MateriaActivaFormulado.MateriaActiva'),
+  // El esquema 3.11.4 pone MateriaActiva en el producto (no en MateriaActivaFormulado).
+  materiaActivaSiExcepcional('R-TratamFito-11', 'TratamFito', 'ProductosFito.MateriaActiva'),
+  definir(
+    'R-TratamFito-01',
+    'TratamFito',
+    'FechaSeca obligatoria en arroz (producto 80)',
+    obligatorioSi('FechaSeca', (item, ctx) =>
+      ((item.DGCs as { CodigoDGC?: unknown }[] | undefined) ?? []).some((d) => ctx.cultivoDe(String(d.CodigoDGC)) === PRODUCTO_ARROZ),
+    ),
+  ),
+  definir(
+    'R-TratamFito-07',
+    'TratamFito',
+    'Al menos una problemática',
+    alMenosUno([
+      'ProblematicaFito.ArtropodosGasteropodos.TipoPlaga',
+      'ProblematicaFito.Enfermedades.TipoEnfermedad',
+      'ProblematicaFito.MalasHierbas.TipoMalaHierba',
+      'ProblematicaFito.ReguladoresOtros.TipoRegulador',
+    ]),
+  ),
+  definir(
+    'R-TratamFito-08',
+    'TratamFito',
+    'Al menos otra actuación fitosanitaria o un producto',
+    alMenosUno(['ProductosFito', 'OtrasActuacionesFito.TipoMedida']),
+  ),
+  definir(
+    'R-TratamFito-10',
+    'TratamFito',
+    'NumRegistro obligatorio en productos registrados (1) e importaciones paralelas (3)',
+    obligatorioSi('ProductosFito.NumRegistro', (p) => TIPOS_CON_REGISTRO.includes(p.TipoProducto as number)),
+  ),
   dosisOCantidad('R-TratamFito-12', 'TratamFito'),
   romaOReg('R-TratamFito-14', 'TratamFito', 'IdentificadorAplicador.EquipoAplicador', 'NumREGANIP'),
 
@@ -288,7 +325,6 @@ export const REGLAS: Regla[] = [
  * en REGLAS o aquí.
  */
 export const PENDIENTES_POR_FASE: Record<string, string[]> = {
-  'Fase 1 (TratamFito)': ['R-TratamFito-01', 'R-TratamFito-07', 'R-TratamFito-08', 'R-TratamFito-10'],
   'Fase 2 (Cosecha y venta)': [],
   'Fase 3 (Abonado y análisis)': ['R-Fertilizacion-01', 'R-Fertilizacion-05'],
   'Fase 4 (Pastoreo)': ['R-Pastoreo-01'],

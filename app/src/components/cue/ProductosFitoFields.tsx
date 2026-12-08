@@ -3,12 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { CatalogPicker } from '@/components/CatalogPicker';
 import { Chip } from '@/components/Chip';
+import { CampoNumero } from '@/components/cue/CampoNumero';
 import { type Catalogos, opciones } from '@/components/cue/catalogoItems';
 import { TextField } from '@/components/TextField';
 import { type ProductoFito, TIPO_PRODUCTO_EXCEPCIONAL } from '@/services/cue.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
-import { leerNumero, numeroATexto } from '@/utils/numero';
 
 const NUEVO: ProductoFito = { tipoProducto: 1, unidad: 0 };
 
@@ -81,15 +81,11 @@ export function ProductosFitoFields({
                 onPress={() => cambiar(i, { ...p, dosis: p.cantidad ?? p.dosis ?? 0, cantidad: undefined })}
               />
             </View>
-            <TextField
+            <CampoNumero
               label={porDosis ? 'Dosis' : 'Cantidad aplicada'}
               icon="beaker-outline"
-              value={numeroATexto(porDosis ? p.dosis : p.cantidad)}
-              onChangeText={(t) => {
-                const n = leerNumero(t) ?? undefined;
-                cambiar(i, porDosis ? { ...p, dosis: n } : { ...p, cantidad: n });
-              }}
-              keyboardType="decimal-pad"
+              value={porDosis ? p.dosis : p.cantidad}
+              onChange={(n) => cambiar(i, porDosis ? { ...p, dosis: n } : { ...p, cantidad: n })}
             />
             <CatalogPicker
               label="Unidad"

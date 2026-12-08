@@ -6,7 +6,10 @@
  * (R-*-DGCs), así que se parte en una "parte" por cultivo:variedad. Cada parte tiene su
  * IdAjena, estable entre ediciones (tabla cue_partes).
  */
+import { construirTratamFito, dgcTratamFitoOficial } from './cue.secciones/tratamFito.builder';
+import type { DgcTratamFito } from './cue.secciones/tratamFito.types';
 import {
+  fechaCue,
   type CuadernoCue,
   type CuadernoItem,
   type CueSeccion,
@@ -191,23 +194,25 @@ const CON_FECHAS = new Set<CueSeccion>([
   'TratamFito',
 ]);
 
-/** AAAA-MM-DD → dd/mm/aaaa. */
-export const fechaCue = (iso: string): string => {
-  const [a, m, d] = iso.split('-');
-  return `${d}/${m}/${a}`;
-};
+export { fechaCue };
 
 const literal = (v: string | null) => (v === null ? undefined : new NumeroLiteral(v));
 
+/** Datos propios de cada DGC en una sección (nombres internos → oficiales). */
+const DATOS_DGC: Partial<Record<CueSeccion, (datos: Record<string, unknown>) => Record<string, unknown>>> = {
+  TratamFito: (d) => dgcTratamFitoOficial(d as DgcTratamFito),
+};
+
 /** Bloque DGCs común: código (o ajena), cultivo, superficie y los datos propios de cada DGC. */
 export function bloqueDgcs(parte: ParteCue): Record<string, unknown>[] {
+  const propios = DATOS_DGC[parte.seccion];
   return parte.dgcs.map((d) =>
     quitarVacios({
       CodigoDGC: literal(d.codigoDgc),
       CodigoDGCAjena: d.codigoDgc ? undefined : literal(d.codigoDgcAjena),
       CodigoCultivo: literal(d.codigoCultivo),
       Superficie: d.superficieHa ?? undefined,
-      ...d.datos,
+      ...(propios ? propios(d.datos) : d.datos),
     }),
   );
 }
@@ -218,7 +223,9 @@ function quitarVacios(o: Record<string, unknown>): Record<string, unknown> {
 
 /** Campos propios de cada sección; se registran en su fase. */
 export type BuilderSeccion = (parte: ParteConDatos) => Record<string, unknown>;
-export const BUILDERS: Partial<Record<CueSeccion, BuilderSeccion>> = {};
+export const BUILDERS: Partial<Record<CueSeccion, BuilderSeccion>> = {
+  TratamFito: construirTratamFito,
+};
 
 /** Un elemento de sección: IdAjena, fechas, DGC, los campos de la sección y Borrar. */
 function elementoDeParte(parte: ParteConDatos): Record<string, unknown> {

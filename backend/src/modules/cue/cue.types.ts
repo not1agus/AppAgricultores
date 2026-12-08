@@ -1,0 +1,81 @@
+/**
+ * Tipos comunes del Cuaderno Único (CUE) que se envía a la Junta por el IUWS.
+ * Referencia de campos: docs/cue/campos-cuaderno-3.11.4.md.
+ */
+
+/** Secciones que van en `DatosExplotacion`. */
+export const SECCIONES_DATOS_EXPLOTACION = ['MedidaPreventivaCultural', 'AltaDGC', 'CambioCultivoDGC'] as const;
+
+/** Secciones que van en `ActividadesExplotacion`. */
+export const SECCIONES_ACTIVIDADES = [
+  'EnergiaUtilizada',
+  'ActividadAgraria',
+  'TratamientosPostCosecha',
+  'TratamientosEdifInstalaciones',
+  'SiembraPlantacion',
+  'UsoSemillaTratada',
+  'Cosecha',
+  'TratamFito',
+  'Fertilizacion',
+  'PlanAbonado',
+  'ComercializacionVD',
+  'Analitica',
+  'Pastoreo',
+  'DatosCubierta',
+  'LaboresCulturales',
+  'Riego',
+] as const;
+
+export const CUE_SECCIONES = [...SECCIONES_DATOS_EXPLOTACION, ...SECCIONES_ACTIVIDADES] as const;
+export type CueSeccion = (typeof CUE_SECCIONES)[number];
+
+/**
+ * `obligatorio`: lo exige el JSON Schema oficial y bloquea el envío.
+ * `recomendado`: solo lo pide el descriptor Excel; se avisa, pero no bloquea
+ * (los 15 ejemplos oficiales de la wiki se aceptan sin esos campos).
+ */
+export type NivelAviso = 'obligatorio' | 'recomendado';
+
+export interface Aviso {
+  /** Ruta en el JSON enviado, p. ej. `CUADERNO[0].ActividadesExplotacion.TratamFito[0].Eficacia`. */
+  ruta: string;
+  /** En español, diciendo qué falta o qué está mal. */
+  mensaje: string;
+  nivel: NivelAviso;
+  /** Id de la regla de `docs/cue/reglas-3.11.4.md`, si el aviso sale de una. */
+  regla?: string;
+}
+
+export type SeccionesDatosExplotacion = Partial<Record<(typeof SECCIONES_DATOS_EXPLOTACION)[number], unknown[]>>;
+export type SeccionesActividades = Partial<Record<(typeof SECCIONES_ACTIVIDADES)[number], unknown[]>>;
+
+/** Cabecera de un cuaderno (una explotación). Las secciones se tipan en su fase. */
+export interface CuadernoItem {
+  CodigoSIEX?: string;
+  CAExplotacion: string;
+  IdTitular: string;
+  IdCuaderno?: number;
+  UnidadGestora: string;
+  CodigoRea: string;
+  DatosExplotacion?: SeccionesDatosExplotacion;
+  ActividadesExplotacion?: SeccionesActividades;
+}
+
+export interface CuadernoCue {
+  CUADERNO: CuadernoItem[];
+}
+
+/**
+ * Cómo ve el usuario cada campo en los mensajes. La clave es el nombre del campo
+ * en el cuaderno oficial; crece en cada fase con los campos de su sección.
+ */
+export const ETIQUETAS: Record<string, string> = {
+  CodigoSIEX: 'Código SIEX de la explotación',
+  CAExplotacion: 'Comunidad autónoma de la explotación',
+  IdTitular: 'NIF del titular',
+  IdCuaderno: 'Identificador del cuaderno en la Junta',
+  UnidadGestora: 'NIF de la entidad que gestiona el cuaderno',
+  CodigoRea: 'Código REA de la explotación',
+};
+
+export const etiqueta = (campo: string): string => ETIQUETAS[campo] ?? campo;

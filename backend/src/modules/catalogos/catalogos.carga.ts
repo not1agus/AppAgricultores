@@ -4,6 +4,8 @@
  *
  * Uso (escribe en la base de datos de SUPABASE_URL; pedir OK antes):
  *   npx tsx src/modules/catalogos/catalogos.carga.ts <carpeta con los .xlsx> <versión, p. ej. 2026-12-08>
+ *   (opcional) tercer argumento: carpeta con los CSV del portal SIEX del FEGA (PLAGAS.csv…),
+ *   descargados de https://www3.sede.fega.gob.es/bdcsixpor/descarga-csv/<TABLA>/csv
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -207,6 +209,100 @@ export function unirRepetidos(filas: FilaCatalogo[]): FilaCatalogo[] {
   });
 }
 
+/**
+ * CSV del portal público SIEX del FEGA (`/bdcsixpor/descarga-csv/<TABLA>/csv`):
+ * campos separados por ";", entre comillas (con "" dentro), y en Latin-1.
+ */
+export function leerCsvFega(buf: Buffer): string[][] {
+  const texto = buf.toString('latin1');
+  const filas: string[][] = [];
+  let fila: string[] = [];
+  let campo = '';
+  let comillas = false;
+  const cerrarFila = () => {
+    fila.push(campo);
+    campo = '';
+    if (fila.some((c) => c !== '')) filas.push(fila);
+    fila = [];
+  };
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i]!;
+    if (comillas) {
+      if (c === '"' && texto[i + 1] === '"') {
+        campo += '"';
+        i++;
+      } else if (c === '"') comillas = false;
+      else if (c !== '\r') campo += c;
+    } else if (c === '"') comillas = true;
+    else if (c === ';') {
+      fila.push(campo);
+      campo = '';
+    } else if (c === '\n') cerrarFila();
+    else if (c !== '\r') campo += c;
+  }
+  if (campo !== '' || fila.length) cerrarFila();
+  return filas;
+}
+
+/**
+ * Tabla del FEGA → catálogo. El código que acepta la Junta es el "Código SIEX"; el
+ * "Código" jerárquico (6.2.4.23.1), el nombre científico y el EPPO van en `extra`.
+ */
+export function tablaFegaACatalogo(tabla: string[][]): FilaCatalogo[] {
+  const [cabecera = [], ...filas] = tabla;
+  const nombres = cabecera.map((c) => c.trim());
+  const i = (n: string) => nombres.indexOf(n);
+  const iSiex = i('Código SIEX');
+  const iCategoria = i('Categoría');
+  if (iSiex < 0 || iCategoria < 0) throw new Error('El CSV del FEGA no tiene las columnas Código SIEX y Categoría.');
+  const iJerarquico = i('Código');
+  const iCientifico = nombres.findIndex((n) => n.startsWith('Nombre científico'));
+  const iEppo = i('EPPO cd');
+  const iBaja = i('Fecha de baja');
+  return filas
+    .filter((f) => (f[iSiex] ?? '').trim() !== '')
+    .map((f) => {
+      const codigo = Number((f[iSiex] ?? '').trim());
+      if (!Number.isInteger(codigo)) throw new Error(`Código SIEX no numérico: «${f[iSiex]}».`);
+      const extra: Record<string, string> = {};
+      const poner = (clave: string, idx: number) => {
+        const v = idx >= 0 ? (f[idx] ?? '').trim() : '';
+        if (v) extra[clave] = v;
+      };
+      poner('Código', iJerarquico);
+      poner('Nombre científico', iCientifico);
+      poner('EPPO', iEppo);
+      return {
+        codigo,
+        descripcion: (f[iCategoria] ?? '').trim(),
+        vigente: iBaja < 0 || (f[iBaja] ?? '').trim() === '',
+        extra,
+      };
+    });
+}
+
+/**
+ * CSV del portal SIEX del FEGA (nombre del fichero) → catálogo interno. Sustituyen a
+ * la problemática de SgaCex: SgaCex numera las cuatro clases en una sola lista, y la
+ * Junta valida contra el "Código SIEX" de cada catálogo (comprobado con un envío real).
+ */
+export const ARCHIVOS_FEGA: Record<string, string> = {
+  'PLAGAS.csv': 'plaga',
+  'ENFERMEDADES.csv': 'enfermedad',
+  'MALAS_HIERBAS.csv': 'mala_hierba',
+  'REGULADORES_CRECIMIENTO.csv': 'regulador',
+};
+
+/** Lee los CSV del FEGA que haya en la carpeta. */
+export function leerCarpetaFega(dir: string): Map<string, FilaCatalogo[]> {
+  const resultado = new Map<string, FilaCatalogo[]>();
+  for (const [fichero, catalogo] of Object.entries(ARCHIVOS_FEGA)) {
+    const ruta = path.join(dir, fichero);
+    if (fs.existsSync(ruta)) resultado.set(catalogo, unirRepetidos(tablaFegaACatalogo(leerCsvFega(fs.readFileSync(ruta)))));
+  }
+  return resultado;
+}
+
 /** Lee una carpeta de Excel de SgaCex y devuelve las filas de cada catálogo. */
 export function leerCarpeta(dir: string): Map<string, FilaCatalogo[]> {
   const resultado = new Map<string, FilaCatalogo[]>();
@@ -226,11 +322,15 @@ export function leerCarpeta(dir: string): Map<string, FilaCatalogo[]> {
 const LOTE = 500;
 
 /** Guarda cada catálogo con su versión: añade y actualiza, y marca no vigente lo retirado. */
-async function cargarEnBaseDeDatos(dir: string, version: string): Promise<void> {
+async function cargarEnBaseDeDatos(dir: string, version: string, dirFega?: string): Promise<void> {
   const { getSupabaseServiceClient } = await import('../../config');
   const supabase = getSupabaseServiceClient();
   const conocidos = new Set(CATALOGOS_CUE.map((c) => c.nombre));
-  for (const [catalogo, filas] of leerCarpeta(dir)) {
+  const catalogos = leerCarpeta(dir);
+  // Los del FEGA sustituyen a los de SgaCex con el mismo nombre.
+  const fega = dirFega ? leerCarpetaFega(dirFega) : new Map<string, FilaCatalogo[]>();
+  for (const [catalogo, filas] of fega) catalogos.set(catalogo, filas);
+  for (const [catalogo, filas] of catalogos) {
     if (!conocidos.has(catalogo)) throw new Error(`Catálogo no declarado en CATALOGOS_CUE: ${catalogo}`);
     // Por páginas: Supabase corta en 1000 filas y hay catálogos más grandes (productos).
     const existentes = await collectPages(async (from, to) => {
@@ -245,7 +345,8 @@ async function cargarEnBaseDeDatos(dir: string, version: string): Promise<void> 
     }, 1000);
     const plan = planificarCarga(filas, existentes);
     for (let i = 0; i < plan.length; i += LOTE) {
-      const lote = plan.slice(i, i + LOTE).map((f) => ({ catalogo, ...f, fuente: 'SgaCex Catálogos Auxiliares', version }));
+      const fuente = fega.has(catalogo) ? 'Portal SIEX del FEGA' : 'SgaCex Catálogos Auxiliares';
+      const lote = plan.slice(i, i + LOTE).map((f) => ({ catalogo, ...f, fuente, version }));
       const { error: e } = await supabase.from('siex_catalogos').upsert(lote, { onConflict: 'catalogo,codigo' });
       if (e) throw e;
     }
@@ -256,12 +357,12 @@ async function cargarEnBaseDeDatos(dir: string, version: string): Promise<void> 
 }
 
 if (require.main === module) {
-  const [dir, version] = process.argv.slice(2);
+  const [dir, version, dirFega] = process.argv.slice(2);
   if (!dir || !version) {
-    console.error('Uso: npx tsx src/modules/catalogos/catalogos.carga.ts <carpeta> <versión>');
+    console.error('Uso: npx tsx src/modules/catalogos/catalogos.carga.ts <carpeta SgaCex> <versión> [carpeta CSV del FEGA]');
     process.exit(1);
   }
-  cargarEnBaseDeDatos(dir, version).catch((e: unknown) => {
+  cargarEnBaseDeDatos(dir, version, dirFega).catch((e: unknown) => {
     console.error(e);
     process.exit(1);
   });

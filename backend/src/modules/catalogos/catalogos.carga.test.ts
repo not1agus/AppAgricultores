@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ARCHIVOS_SGACEX, leerXlsx, separarProblematica, tablaACatalogo, unirRepetidos } from './catalogos.carga';
+import { ARCHIVOS_SGACEX, leerCsvFega, leerXlsx, separarProblematica, tablaACatalogo, tablaFegaACatalogo, unirRepetidos } from './catalogos.carga';
 import {
   CAMPOS_SIN_CATALOGO,
   CATALOGOS_CUE,
@@ -173,5 +173,37 @@ describe('unirRepetidos', () => {
   it('vigente si lo está alguna de las filas', () => {
     expect(unirRepetidos([fila(2, 'A', {}, false), fila(2, 'B', {}, true)])[0]!.vigente).toBe(true);
     expect(unirRepetidos([fila(3, 'A', {}, false), fila(3, 'B', {}, false)])[0]!.vigente).toBe(false);
+  });
+});
+
+describe('catálogos del portal SIEX del FEGA (CSV)', () => {
+  // Forma real de descarga-csv/PLAGAS/csv: ";" entre campos, comillas, Latin-1.
+  const csv = Buffer.from(
+    [
+      '"Código SIEX";"Código";"Categoría";"Nombre científico";"EPPO cd";"Observaciones";Fecha de alta;Fecha de modificación;Fecha de baja',
+      '"315";"6.2.4.23.1";"Prays, polilla de los cítricos, Prays citri";"Prays citri";"PRAYCI";;30/06/2023;03/07/2024;',
+      '"1";"6";"Artrópodos";"Arthropoda";"1ARTHP";"Incluye ácaros; insectos ""y"" otros,',
+      'en dos líneas";30/06/2023;03/07/2024;',
+      '"9";"6.9";"Dada de baja";"X";"XX";;30/06/2023;;01/01/2025',
+    ].join('\r\n'),
+    'latin1',
+  );
+
+  it('lee el CSV con comillas, punto y coma y saltos de línea dentro de un campo', () => {
+    const t = leerCsvFega(csv);
+    expect(t).toHaveLength(4);
+    expect(t[1]![2]).toBe('Prays, polilla de los cítricos, Prays citri');
+    expect(t[2]![5]).toBe('Incluye ácaros; insectos "y" otros,\nen dos líneas');
+  });
+
+  it('usa el Código SIEX (el que acepta la Junta) y guarda el jerárquico, el científico y el EPPO', () => {
+    const filas = tablaFegaACatalogo(leerCsvFega(csv));
+    expect(filas[0]).toEqual({
+      codigo: 315,
+      descripcion: 'Prays, polilla de los cítricos, Prays citri',
+      vigente: true,
+      extra: { Código: '6.2.4.23.1', 'Nombre científico': 'Prays citri', EPPO: 'PRAYCI' },
+    });
+    expect(filas.find((f) => f.codigo === 9)!.vigente).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ARCHIVOS_SGACEX, leerXlsx, separarProblematica, tablaACatalogo } from './catalogos.carga';
+import { ARCHIVOS_SGACEX, leerXlsx, separarProblematica, tablaACatalogo, unirRepetidos } from './catalogos.carga';
 import {
   CAMPOS_SIN_CATALOGO,
   CATALOGOS_CUE,
@@ -133,5 +133,45 @@ describe('CATALOGOS_CUE', () => {
   it('cada Excel de SgaCex va a un catálogo conocido', () => {
     const nombres = new Set([...CATALOGOS_CUE.map((c) => c.nombre), 'problematica']);
     expect(Object.values(ARCHIVOS_SGACEX).filter((n) => !nombres.has(n))).toEqual([]);
+  });
+});
+
+describe('unirRepetidos', () => {
+  const fila = (codigo: number, descripcion: string, extra: Record<string, string> = {}, vigente = true) => ({
+    codigo,
+    descripcion,
+    vigente,
+    extra,
+  });
+
+  it('un producto con varios nombres comerciales queda en una fila con los demás nombres aparte', () => {
+    const r = unirRepetidos([
+      fila(100354, 'ELUVIA', { 'Número registro': 'ES-01535' }),
+      fila(100354, 'SAP50MEBF', { 'Número registro': 'ES-01535' }),
+      fila(7, 'OTRO'),
+    ]);
+    expect(r).toEqual([
+      fila(100354, 'ELUVIA', { 'Número registro': 'ES-01535', 'Otros nombres': 'SAP50MEBF' }),
+      fila(7, 'OTRO'),
+    ]);
+  });
+
+  it('prefiere un nombre de verdad a uno que solo son cifras', () => {
+    const [r] = unirRepetidos([fila(100328, '102000031456'), fila(100328, 'SANIUM')]);
+    expect(r!.descripcion).toBe('SANIUM');
+    expect(r!.extra['Otros nombres']).toBe('102000031456');
+  });
+
+  it('el mismo cultivo en secano y regadío junta los dos valores del extra', () => {
+    const [r] = unirRepetidos([
+      fila(1, 'TRIGO BLANDO', { 'Sistema de Explotación': 'Secano' }),
+      fila(1, 'TRIGO BLANDO', { 'Sistema de Explotación': 'Regadío' }),
+    ]);
+    expect(r).toEqual(fila(1, 'TRIGO BLANDO', { 'Sistema de Explotación': 'Secano, Regadío' }));
+  });
+
+  it('vigente si lo está alguna de las filas', () => {
+    expect(unirRepetidos([fila(2, 'A', {}, false), fila(2, 'B', {}, true)])[0]!.vigente).toBe(true);
+    expect(unirRepetidos([fila(3, 'A', {}, false), fila(3, 'B', {}, false)])[0]!.vigente).toBe(false);
   });
 });

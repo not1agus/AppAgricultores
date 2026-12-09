@@ -179,13 +179,41 @@ export const ARCHIVOS_SGACEX: Record<string, string> = {
   'excelProductosExentos.xlsx': 'producto_exento',
 };
 
+const SOLO_CIFRAS = /^\d+$/;
+
+/**
+ * Una fila por código. SgaCex repite códigos legítimamente: un producto fitosanitario
+ * con varios nombres comerciales (mismo registro) o un cultivo exento en secano y en
+ * regadío. Se queda un nombre (mejor uno que no sean solo cifras), los demás van a
+ * `Otros nombres`, y los extras distintos se juntan separados por comas.
+ */
+export function unirRepetidos(filas: FilaCatalogo[]): FilaCatalogo[] {
+  const grupos = new Map<number, FilaCatalogo[]>();
+  for (const f of filas) grupos.set(f.codigo, [...(grupos.get(f.codigo) ?? []), f]);
+  return [...grupos.values()].map((grupo) => {
+    if (grupo.length === 1) return grupo[0]!;
+    const nombres = [...new Set(grupo.map((f) => f.descripcion).filter(Boolean))];
+    const principal = nombres.find((n) => !SOLO_CIFRAS.test(n)) ?? nombres[0] ?? '';
+    const extra: Record<string, string> = {};
+    for (const f of grupo) {
+      for (const [k, v] of Object.entries(f.extra)) {
+        const valores = extra[k] ? extra[k]!.split(', ') : [];
+        if (!valores.includes(v)) extra[k] = [...valores, v].join(', ');
+      }
+    }
+    const otros = nombres.filter((n) => n !== principal);
+    if (otros.length) extra['Otros nombres'] = otros.join(', ');
+    return { codigo: grupo[0]!.codigo, descripcion: principal, vigente: grupo.some((f) => f.vigente), extra };
+  });
+}
+
 /** Lee una carpeta de Excel de SgaCex y devuelve las filas de cada catálogo. */
 export function leerCarpeta(dir: string): Map<string, FilaCatalogo[]> {
   const resultado = new Map<string, FilaCatalogo[]>();
   for (const [fichero, catalogo] of Object.entries(ARCHIVOS_SGACEX)) {
     const ruta = path.join(dir, fichero);
     if (!fs.existsSync(ruta)) continue;
-    const filas = tablaACatalogo(leerXlsx(fs.readFileSync(ruta)));
+    const filas = unirRepetidos(tablaACatalogo(leerXlsx(fs.readFileSync(ruta))));
     if (catalogo === 'problematica') {
       for (const [nombre, f] of Object.entries(separarProblematica(filas))) resultado.set(nombre, f);
     } else {

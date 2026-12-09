@@ -62,7 +62,24 @@ export interface ClienteIuws {
   autenticar(): Promise<string>;
   /** Explotaciones del titular en el REA. Los códigos DGC y de cultivo llegan como texto. */
   exportarRea(nifTitular: string): Promise<unknown>;
+  /**
+   * Envía un cuaderno (`{CUADERNO:[…]}`) ya serializado, para no perder cifras de los
+   * códigos DGC. La Junta lo procesa después: devuelve el número de petición.
+   */
+  crear(cuerpoJson: string): Promise<{ idPeticion: string }>;
+  /** Resultado de un envío. Un FALLO con errores por actividad es un resultado, no un error. */
+  comprobarEstado(idPeticion: string): Promise<EstadoPeticion>;
 }
+
+export type EstadoPeticion =
+  | { estado: 'pendiente' }
+  | {
+      estado: 'procesado';
+      codigoResultado: 'OK' | 'PARCIAL' | 'FALLO' | string;
+      detalle: ResultadoIuws['detalle'];
+      /** El cuaderno cargado, con `esValida` e `IdCuaderno` en cada actividad. */
+      cuadernos: unknown[];
+    };
 
 export interface ResultadoIuws {
   codigoResultado: string;
@@ -74,6 +91,10 @@ const CONSUMIDOR = { 'IUWS-Consumer': 'SGA/IUWS' };
 const VIDA_JWT_MS = 20 * 3600 * 1000;
 const TIMEOUT_MS = 30_000;
 const NIF = /^[A-Z0-9]{9}$/;
+/** Tamaño máximo de un envío a `crear` (Anexo VI). */
+export const MAX_ENVIO_BYTES = 2 * 1024 * 1024;
+/** `comprobarEstado` responde OK con este código mientras la petición está en cola. */
+const CODIGO_PENDIENTE = 3;
 
 const errorJunta = (mensaje: string) => new AppError(mensaje, 502, 'IUWS_FALLO');
 
@@ -93,22 +114,30 @@ function leerJson(r: RespuestaHttp): unknown {
   }
 }
 
+/** El resultado viene dentro de `resultado` o en la raíz; el detalle, en lista o suelto. */
 export function leerResultado(json: unknown): ResultadoIuws {
-  const r = (json as { resultado?: Record<string, unknown> } | null)?.resultado ?? {};
-  const detalle = (r.detalleImportacion ?? r.detalleOperacion ?? []) as ResultadoIuws['detalle'];
-  return { codigoResultado: String(r.codigoResultado ?? ''), detalle: Array.isArray(detalle) ? detalle : [] };
+  const raiz = (json ?? {}) as Record<string, unknown>;
+  const r = (raiz.resultado ?? raiz) as Record<string, unknown>;
+  const detalle = r.detalleImportacion ?? r.detalleOperacion ?? [];
+  const lista = Array.isArray(detalle) ? detalle : detalle && typeof detalle === 'object' ? [detalle] : [];
+  return { codigoResultado: String(r.codigoResultado ?? ''), detalle: lista as ResultadoIuws['detalle'] };
 }
 
-function comprobarOk(json: unknown): void {
+function comprobarAutorizado(json: unknown): void {
   const { codigoResultado, detalle } = leerResultado(json);
-  if (codigoResultado === 'OK') return;
-  if (detalle.some((d) => d.codigo === 2)) {
+  if (codigoResultado !== 'OK' && detalle.some((d) => d.codigo === 2)) {
     throw new AppError(
       'La Junta no autoriza a Campolivo a leer esta explotación. El titular tiene que dar acceso a Campolivo como entidad en su cuaderno.',
       403,
       'IUWS_NO_AUTORIZADO',
     );
   }
+}
+
+function comprobarOk(json: unknown): void {
+  const { codigoResultado, detalle } = leerResultado(json);
+  if (codigoResultado === 'OK') return;
+  comprobarAutorizado(json);
   const texto = detalle.map((d) => d.descripcion).filter(Boolean).join('; ');
   throw errorJunta(`La Junta ha rechazado la petición${texto ? `: ${texto}` : '.'}`);
 }
@@ -138,16 +167,30 @@ export function crearClienteIuws(config: IuwsConfig, deps: DepsIuws): ClienteIuw
     return jwt && ahora() < jwt.hasta ? jwt.valor : autenticar();
   }
 
-  async function get(ruta: string): Promise<unknown> {
+  /** Una llamada con el JWT; tras un 401 se reautentica y se repite una sola vez. */
+  async function llamar(metodo: 'GET' | 'POST', ruta: string, cuerpo?: string): Promise<unknown> {
     const pedir = async () =>
-      deps.transporte({ metodo: 'GET', ruta, cabeceras: { Authorization: await token(), ...CONSUMIDOR } });
+      deps.transporte({
+        metodo,
+        ruta,
+        cabeceras: {
+          Authorization: await token(),
+          ...(cuerpo !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...CONSUMIDOR,
+        },
+        ...(cuerpo !== undefined ? { cuerpo } : {}),
+      });
     let r = await pedir();
     if (r.status === 401) {
       jwt = null;
       r = await pedir();
       if (r.status === 401) throw errorJunta('La Junta no acepta el permiso de acceso de Campolivo.');
     }
-    const json = leerJson(r);
+    return leerJson(r);
+  }
+
+  async function get(ruta: string): Promise<unknown> {
+    const json = await llamar('GET', ruta);
     comprobarOk(json);
     return json;
   }
@@ -159,6 +202,34 @@ export function crearClienteIuws(config: IuwsConfig, deps: DepsIuws): ClienteIuw
       if (!NIF.test(nif)) throw new BadRequestError('El NIF del titular no es válido.', 'NIF_NO_VALIDO');
       const sufijo = nif === config.nifEntidad ? '' : `_${config.nifEntidad}`;
       return get(`exportarREA/${nif}${sufijo}`);
+    },
+
+    async crear(cuerpoJson) {
+      if (Buffer.byteLength(cuerpoJson, 'utf8') > MAX_ENVIO_BYTES) {
+        throw new BadRequestError('El envío supera los 2 MB que admite la Junta: hay que partirlo.', 'IUWS_ENVIO_GRANDE');
+      }
+      const json = await llamar('POST', 'crear/', cuerpoJson);
+      comprobarOk(json);
+      const id = leerResultado(json).detalle[0]?.codigo;
+      if (typeof id !== 'number' && typeof id !== 'string') {
+        throw errorJunta('La Junta no ha devuelto el número de petición del envío.');
+      }
+      return { idPeticion: String(id) };
+    },
+
+    async comprobarEstado(idPeticion) {
+      if (!/^\d{1,19}$/.test(idPeticion)) {
+        throw new BadRequestError('El número de petición no es válido.', 'IUWS_PETICION_NO_VALIDA');
+      }
+      const json = await llamar('GET', `comprobarEstado/${idPeticion}`);
+      comprobarAutorizado(json);
+      const { codigoResultado, detalle } = leerResultado(json);
+      if (codigoResultado === 'OK' && detalle.length === 1 && detalle[0]?.codigo === CODIGO_PENDIENTE) {
+        return { estado: 'pendiente' };
+      }
+      const raiz = (json ?? {}) as Record<string, unknown>;
+      const cuadernos = (raiz.CUADERNO ?? (raiz.resultado as Record<string, unknown> | undefined)?.CUADERNO ?? []) as unknown;
+      return { estado: 'procesado', codigoResultado, detalle, cuadernos: Array.isArray(cuadernos) ? cuadernos : [] };
     },
   };
 }

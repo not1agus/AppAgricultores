@@ -214,3 +214,85 @@ describe('firmadorPfx', () => {
     expect(crypto.verify('sha256', Buffer.from('12345678Z'), pem, Buffer.from(firma, 'base64'))).toBe(true);
   });
 });
+
+describe('crear y comprobarEstado', () => {
+  const OK_CREAR: RespuestaHttp = {
+    status: 200,
+    body: JSON.stringify({
+      resultado: {
+        codigoResultado: 'OK',
+        detalleImportacion: [{ codigo: 64672, descripcion: 'Tratamientos registrados correctamente.' }],
+      },
+    }),
+  };
+  const CUERPO = '{"CUADERNO":[{"CodigoRea":"ES999999999999","ActividadesExplotacion":{"TratamFito":[{"DGCs":[{"CodigoDGC":9007199254740993}]}]}}]}';
+
+  it('crear manda el JSON tal cual por POST a crear/ y devuelve el número de petición', async () => {
+    const { cliente, peticiones } = montar([OK_COMUNICACION, OK_CREAR]);
+    await expect(cliente.crear(CUERPO)).resolves.toEqual({ idPeticion: '64672' });
+    expect(peticiones[1]).toMatchObject({
+      metodo: 'POST',
+      ruta: 'crear/',
+      cuerpo: CUERPO,
+      cabeceras: { Authorization: `Bearer ${JWT}`, 'Content-Type': 'application/json', 'IUWS-Consumer': 'SGA/IUWS' },
+    });
+  });
+
+  it('crear rechaza un envío de más de 2 MB sin llamar a la Junta', async () => {
+    const { cliente, peticiones } = montar([]);
+    const e = await error(cliente.crear('x'.repeat(2 * 1024 * 1024 + 1)));
+    expect(e.statusCode).toBe(400);
+    expect(peticiones).toHaveLength(0);
+  });
+
+  it('comprobarEstado: pendiente de procesar (código 3)', async () => {
+    const pendiente: RespuestaHttp = {
+      status: 200,
+      body: JSON.stringify({
+        resultado: { codigoResultado: 'OK', detalleOperacion: { codigo: 3, descripcion: 'El pedido 64672 está pendiente de procesamiento' } },
+      }),
+    };
+    const { cliente, peticiones } = montar([OK_COMUNICACION, pendiente]);
+    await expect(cliente.comprobarEstado('64672')).resolves.toEqual({ estado: 'pendiente' });
+    expect(peticiones[1]).toMatchObject({ metodo: 'GET', ruta: 'comprobarEstado/64672' });
+  });
+
+  it('comprobarEstado: un FALLO con errores por actividad es un resultado, no una excepción', async () => {
+    const conErrores: RespuestaHttp = {
+      status: 200,
+      body: JSON.stringify({
+        codigoResultado: 'FALLO',
+        detalleImportacion: [{ codigo: 12, descripcion: 'la referencia al recinto: 341806 no es válida' }],
+      }),
+    };
+    const { cliente } = montar([OK_COMUNICACION, conErrores]);
+    await expect(cliente.comprobarEstado('64672')).resolves.toEqual({
+      estado: 'procesado',
+      codigoResultado: 'FALLO',
+      detalle: [{ codigo: 12, descripcion: 'la referencia al recinto: 341806 no es válida' }],
+      cuadernos: [],
+    });
+  });
+
+  it('comprobarEstado: OK devuelve los cuadernos cargados, con los códigos DGC como texto', async () => {
+    const ok: RespuestaHttp = {
+      status: 200,
+      body: '{"codigoResultado":"OK","detalleImportacion":[],"CUADERNO":[{"ActividadesExplotacion":{"TratamFito":[{"esValida":true,"IdCuaderno":36,"DGCs":[{"CodigoDGC":-19267}]}]}}]}',
+    };
+    const { cliente } = montar([OK_COMUNICACION, ok]);
+    const r = await cliente.comprobarEstado('64672');
+    expect(r).toMatchObject({ estado: 'procesado', codigoResultado: 'OK', detalle: [] });
+    expect(JSON.stringify(r)).toContain('"CodigoDGC":"-19267"');
+  });
+
+  it('comprobarEstado: "no autorizado" sigue siendo un error', async () => {
+    const { cliente } = montar([OK_COMUNICACION, fallo(2, 'No Autorizado')]);
+    expect((await error(cliente.comprobarEstado('64672'))).statusCode).toBe(403);
+  });
+
+  it('comprobarEstado: el número de petición solo lleva cifras', async () => {
+    const { cliente, peticiones } = montar([]);
+    expect((await error(cliente.comprobarEstado('1/../x'))).statusCode).toBe(400);
+    expect(peticiones).toHaveLength(0);
+  });
+});

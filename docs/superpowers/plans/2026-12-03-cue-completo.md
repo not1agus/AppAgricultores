@@ -371,6 +371,11 @@
 - Los recintos sin parcela se pueden crear en una finca de la explotación, con el dibujo (WKT) y la superficie de la Junta.
 - Pendiente: la prueba manual con la base de datos, que necesita las migraciones 0016–0022 aplicadas.
 
+**Primer envío real (09/12/2026, peticiones 224271 y 224277):**
+- `crear` y `comprobarEstado` funcionan; la Junta acepta el formato, la DGC con su cultivo, la superficie en hectáreas, el producto por número de registro, la unidad, el estado fenológico, la justificación y la eficacia.
+- La problemática (plagas, enfermedades, malas hierbas y reguladores) se valida contra el **Código SIEX de los catálogos del portal SIEX del FEGA** (`descarga-csv/PLAGAS/csv`…), no contra la lista conjunta de SgaCex. El cargador acepta esos CSV y sustituyen a los de SgaCex.
+- El `NumROPO` se comprueba contra un servicio del MAPA; en integración falla por un problema de su entorno. En producción hará falta un ROPO real.
+
 ### Task 0.9: Actividades sobre varias DGC
 
 **Files:**

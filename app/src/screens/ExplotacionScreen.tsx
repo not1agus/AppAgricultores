@@ -5,6 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { CatalogPicker } from '@/components/CatalogPicker';
 import { Chip } from '@/components/Chip';
 import { opciones } from '@/components/cue/catalogoItems';
+import { ReaSincronizar } from '@/components/cue/ReaSincronizar';
 import { FormActions } from '@/components/FormActions';
 import { FormHeader } from '@/components/FormHeader';
 import { FormSection } from '@/components/FormSection';
@@ -32,6 +33,8 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
   const [codigoRea, setCodigoRea] = useState('');
   const [codigoSiex, setCodigoSiex] = useState('');
   const [esDueno, setEsDueno] = useState(true);
+  const [fincaIds, setFincaIds] = useState<string[]>([]);
+  const [reaSincronizadoAt, setReaSincronizadoAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(Boolean(explotacionId));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +81,8 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
         setCodigoRea(e.codigoRea);
         setCodigoSiex(e.codigoSiex ?? '');
         setEsDueno(e.esDueno);
+        setFincaIds(e.fincaIds);
+        setReaSincronizadoAt(e.reaSincronizadoAt);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : 'No se pudo cargar la explotación');
@@ -190,6 +195,15 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
             editable={esDueno}
           />
         </FormSection>
+        {explotacionId && esDueno ? (
+          <FormSection
+            icon="cloud-sync-outline"
+            title="Recintos de la Junta"
+            hint="Trae del Registro (REA) los recintos de esta explotación, con su DGC, cultivo y variedad, y los empareja con tus parcelas."
+          >
+            <ReaSincronizar explotacionId={explotacionId} entorno={entorno} fincaIds={fincaIds} reaSincronizadoAt={reaSincronizadoAt} />
+          </FormSection>
+        ) : null}
         {explotacionId ? (
           <FormSection
             icon="shield-bug-outline"

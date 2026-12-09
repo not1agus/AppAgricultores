@@ -135,3 +135,21 @@ export const medidasPreventivasSchema = z
 export type MedidasPreventivasInput = z.infer<typeof medidasPreventivasSchema>;
 
 export const medidasQuerySchema = z.object({ anio: z.coerce.number().int().min(2000).max(2100) });
+
+/** Traer los recintos del REA. Con `fincaIdParaNuevas`, crea ahí las parcelas que falten. */
+export const sincronizarReaSchema = z.object({ fincaIdParaNuevas: z.string().uuid().optional() }).strict();
+export type SincronizarReaInput = z.infer<typeof sincronizarReaSchema>;
+
+export interface ResumenRea {
+  codigoRea: string;
+  sincronizadoAt: string;
+  parcelasCreadas: number;
+  dgcsNuevas: number;
+  dgcsActualizadas: number;
+  enlazadas: Array<{ parcelaId: string; parcelaNombre: string; codigoDgc: string; cultivo: number | null; variedad: number | null }>;
+  /** Recintos del REA sin parcela en la app. `referencia`: prov-mun-agr-zona-pol-parc-rec. */
+  sinParcela: Array<{ referencia: string; codigoDgc: string; superficieHa: number | null; cultivo: number | null; variedad: number | null }>;
+  parcelasSinDgc: Array<{ id: string; nombre: string }>;
+  /** DGC que se trajeron antes del REA y ya no vienen: no se tocan, solo se avisa. */
+  yaNoEstan: Array<{ parcelaId: string; parcelaNombre: string; codigoDgc: string }>;
+}

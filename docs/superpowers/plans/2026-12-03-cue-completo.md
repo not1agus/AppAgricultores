@@ -359,6 +359,18 @@
 - [ ] **Step 4:** PASS. Manual con una explotación de integración.
 - [ ] **Step 5: Commit** `feat(explotaciones): importar recintos del REA`.
 
+**Hecho el 09/12/2026 (0.7 en parte y 0.8), con estas decisiones:**
+- `exportarREA` funciona desde el 09/12 (respuesta del FEGA al #1387). Del cliente (0.7) solo están `autenticar` y `exportarRea`; `crear`, `comprobarEstado` y `exportarCue` esperan a la tarea 0.12, cuando haya respuestas reales que guardar como fixtures.
+- Variables: `IUWS_APP_CUE` (no `IUWS_APP_NAME`), `IUWS_NIF` (NIF de la entidad, el del certificado), `IUWS_ENTORNO` y el certificado en `IUWS_CERT_PFX_BASE64` o `IUWS_CERT_PFX_PATH`. Se usa `node-forge` 1.4.4 para leer el PKCS#12 y firmar `data-signed`: Node no lee PKCS#12 por sí mismo.
+- `exportarREA/{NIF}` si el titular es la propia entidad; si no, `exportarREA/{titular}_{entidad}`.
+- La respuesta real usa nombres distintos a los del ejemplo del Anexo VI (`codigoREA`, `coauExplotacion`, `datosGeneralesDGC.superficieDGC`, `cultivos[].identificadorCultivo`…); `leerRea` acepta los dos. No trae `fechaBaja` ni orden: el orden es la posición dentro del recinto.
+- `superficieDGC` se toma en hectáreas (el Anexo VI habla de "4 decimales para la superficie de las DGCs" y el cuaderno usa hectáreas). Los valores de la explotación de prueba (100, 200…) no se pueden contrastar: confirmar en el primer envío.
+- Una DGC que ya no viene en el REA no se borra ni se cierra: se avisa en el resumen, porque puede estar en anotaciones.
+- Una llamada a la Junta por explotación y minuto como mucho (la lectura se reutiliza).
+- **Solo para explotaciones de pruebas.** Antes de abrirlo en producción hay que decidir cómo se comprueba que quien lo pide es el titular (por ejemplo, con `comunicacionProductor`).
+- Los recintos sin parcela se pueden crear en una finca de la explotación, con el dibujo (WKT) y la superficie de la Junta.
+- Pendiente: la prueba manual con la base de datos, que necesita las migraciones 0016–0022 aplicadas.
+
 ### Task 0.9: Actividades sobre varias DGC
 
 **Files:**

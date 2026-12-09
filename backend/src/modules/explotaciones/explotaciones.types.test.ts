@@ -1,4 +1,4 @@
-import { createExplotacionSchema, linkFincaSchema, updateExplotacionSchema } from './explotaciones.types';
+import { createExplotacionSchema, linkFincaSchema, sincronizarReaSchema, updateExplotacionSchema } from './explotaciones.types';
 
 // Solo datos inventados: el repo es público.
 const valida = {
@@ -78,5 +78,17 @@ describe('medidasPreventivasSchema', () => {
 
   it('el año es el de la campaña', () => {
     expect(medidasPreventivasSchema.safeParse({ anio: 26, medidas: [1] }).success).toBe(false);
+  });
+});
+
+describe('sincronizarReaSchema', () => {
+  it('acepta el cuerpo vacío o una finca para crear las parcelas que faltan', () => {
+    expect(sincronizarReaSchema.safeParse({}).success).toBe(true);
+    expect(sincronizarReaSchema.safeParse({ fincaIdParaNuevas: '7d9f5f4e-0b2a-4c3e-9f1a-2b3c4d5e6f70' }).success).toBe(true);
+  });
+
+  it('rechaza una finca que no es un id y campos de más', () => {
+    expect(sincronizarReaSchema.safeParse({ fincaIdParaNuevas: 'x' }).success).toBe(false);
+    expect(sincronizarReaSchema.safeParse({ otro: 1 }).success).toBe(false);
   });
 });

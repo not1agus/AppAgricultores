@@ -8,6 +8,7 @@ import {
   linkFincaSchema,
   medidasPreventivasSchema,
   medidasQuerySchema,
+  sincronizarReaSchema,
   updateExplotacionSchema,
 } from './explotaciones.types';
 
@@ -41,4 +42,10 @@ explotacionesRoutes.post(
   validate(explotacionIdParamsSchema, 'params'),
   validate(medidasPreventivasSchema, 'body'),
   asyncHandler(explotacionesController.setMedidas),
+);
+explotacionesRoutes.post(
+  '/:id/sincronizar-rea',
+  validate(explotacionIdParamsSchema, 'params'),
+  validate(sincronizarReaSchema, 'body'),
+  asyncHandler(explotacionesController.sincronizarRea),
 );

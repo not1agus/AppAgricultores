@@ -30,6 +30,7 @@ import {
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 import { confirmDestructive } from '@/utils/confirm';
+import { camposSinLeer } from '@/utils/ticketOcr';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'TicketDetail'>;
 
@@ -302,6 +303,9 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
     [form.rendimientoPct],
   );
 
+  // Datos esperados que siguen vacíos: se avisa de que el lector no los ha leído.
+  const sinLeer = useMemo(() => camposSinLeer(form, ticket?.kind ?? 'ingreso'), [form, ticket?.kind]);
+
   const rendimientoMismatch =
     computedRendimiento !== null &&
     enteredRendimiento !== null &&
@@ -417,6 +421,25 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
                 })
               }
             />
+          </View>
+        ) : null}
+
+        {ticket.status === 'failed' && !ticket.transaccionId ? (
+          <View style={styles.avisoOcr}>
+            <Icon name="image-filter-center-focus-weak" size={22} color={theme.colors.danger} />
+            <Text style={[styles.avisoOcrText, styles.flex]}>
+              No se ha podido leer el ticket. Puede que la foto esté borrosa, hecha de lejos, con poca luz
+              o con el ticket doblado. Rellena los datos a mano o pulsa «Reescanear» con una foto nueva.
+            </Text>
+          </View>
+        ) : ticket.status === 'done' && !ticket.transaccionId && sinLeer.length > 0 ? (
+          <View style={styles.avisoOcr}>
+            <Icon name="image-filter-center-focus-weak" size={22} color={theme.colors.danger} />
+            <Text style={[styles.avisoOcrText, styles.flex]}>
+              {sinLeer.length === 1 ? 'Falta un dato por leer: ' : `Faltan ${sinLeer.length} datos por leer: `}
+              {sinLeer.join(', ')}. Puede que la foto esté borrosa, hecha de lejos, con poca luz o con el ticket
+              doblado, y el lector no ha podido rellenarlo todo. Revísalo y complétalo a mano antes de confirmar.
+            </Text>
           </View>
         ) : null}
 
@@ -721,6 +744,21 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     marginTop: theme.spacing.md,
+  },
+  avisoOcr: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
+    backgroundColor: 'rgba(178, 59, 59, 0.08)',
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginTop: theme.spacing.md,
+  },
+  avisoOcrText: {
+    ...typography.body,
+    color: theme.colors.text,
+    fontSize: 13,
+    lineHeight: 19,
   },
   confirmedText: {
     ...typography.bodyMedium,

@@ -33,7 +33,7 @@ from typing import List, Optional
 import httpx
 import numpy as np
 from fastapi import Depends, FastAPI, Header, HTTPException
-from PIL import Image
+from PIL import Image, ImageOps
 from pydantic import BaseModel, HttpUrl
 from rapidocr_onnxruntime import RapidOCR
 
@@ -51,9 +51,16 @@ except ImportError:  # pragma: no cover - optional dependency
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("ocr-service")
+# httpx registra cada petición con su URL completa, y las fotos llegan con un
+# enlace firmado (con su clave en la query): no debe quedar en los logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 FETCH_TIMEOUT_S = float(os.getenv("OCR_FETCH_TIMEOUT_S", "20"))
 MAX_IMAGE_BYTES = int(os.getenv("OCR_MAX_IMAGE_BYTES", str(15 * 1024 * 1024)))
+# Lado mayor de la foto que se pasa al OCR. Un ticket se lee bien a 2000 px; una
+# foto de móvil (4032 px) multiplica la memoria y en servidores pequeños el
+# proceso se cierra por falta de memoria.
+MAX_SIDE_PX = int(os.getenv("OCR_MAX_SIDE_PX", "2000"))
 
 app = FastAPI(title="AppAgricultores OCR")
 
@@ -135,7 +142,9 @@ def decode_image(image_bytes: bytes) -> np.ndarray:
     rotated, and a sideways image tanks recognition accuracy."""
     try:
         img = Image.open(io.BytesIO(image_bytes))
+        img = ImageOps.exif_transpose(img)
         img = img.convert("RGB")
+        img.thumbnail((MAX_SIDE_PX, MAX_SIDE_PX), Image.Resampling.LANCZOS)
         return np.asarray(img)
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=400, detail=f"Could not decode image: {e}")

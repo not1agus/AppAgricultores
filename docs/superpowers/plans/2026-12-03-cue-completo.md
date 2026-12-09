@@ -30,12 +30,12 @@
 
 ## Global Constraints
 
-- **Obligatoriedad (corregido el 07/12/2026 con los 15 ejemplos oficiales de la wiki):**
-  - la marca el **JSON Schema oficial**;
-  - lo que el Excel marca obligatorio pero no está en el esquema (`Cosecha.GestionInsumos`, `DatosCubierta.ActividadCubierta`, `EnergiaUtilizada.DGCs`, `Fertilizacion.DeclaraBuenasPracticas`, `UsoSemillaTratada.DGCs`) se pide en pantalla y se envía si está, pero **no bloquea el envío**: da un aviso de nivel `recomendado`, no `obligatorio`;
+- **Obligatoriedad (confirmada por el FEGA el 09/12/2026 en el ticket #1387: prevalece el descriptor publicado):**
+  - es obligatorio lo que marca el **JSON Schema oficial** y también lo que marca el **descriptor Excel**;
+  - lo que el Excel marca obligatorio pero no está en el esquema (`Cosecha.GestionInsumos`, `DatosCubierta.ActividadCubierta`, `EnergiaUtilizada.DGCs`, `Fertilizacion.DeclaraBuenasPracticas`, `UsoSemillaTratada.DGCs`) **se envía siempre**: si falta, el aviso es `obligatorio` y bloquea el envío (sustituye a la regla del 07/12, que lo dejaba en `recomendado`), aunque los ejemplos de la wiki no lo lleven;
   - si discrepan en tipo, se aplica el más restrictivo (`Maquinaria.Duracion` entero);
   - `CodigoSIEX`, si va, tiene exactamente 14 caracteres.
-- Nombres de campo del JSON enviado: los del Excel o los del esquema (el esquema no detecta erratas). `ActividadAgraria` queda al final de la fase 5, pendiente del ticket #1387.
+- Nombres de campo del JSON enviado: los del Excel o los del esquema (el esquema no detecta erratas). `ActividadAgraria` se admite y es opcional (0..n), según el FEGA; queda al final de la fase 5.
 - Los 15 ejemplos de la wiki (`docs/iuws/ejemplos/wiki/`, fuera del repo) pasan el esquema: son la referencia de los tests. El esquema oficial repite `$id` internos y hay que quitarlos antes de compilarlo con ajv.
 - **Entornos:** integración y producción comparten catálogos, pero no DGC ni códigos de explotación. Cada explotación guarda su `entorno` (`integracion` | `produccion`) y nunca se mezclan.
 - Fechas en el JSON: `dd/mm/aaaa`. Horas: `HH:MM:SS`. Decimales: con punto.

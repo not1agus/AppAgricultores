@@ -32,9 +32,9 @@ export const CUE_SECCIONES = [...SECCIONES_DATOS_EXPLOTACION, ...SECCIONES_ACTIV
 export type CueSeccion = (typeof CUE_SECCIONES)[number];
 
 /**
- * `obligatorio`: lo exige el JSON Schema oficial y bloquea el envío.
- * `recomendado`: solo lo pide el descriptor Excel; se avisa, pero no bloquea
- * (los 15 ejemplos oficiales de la wiki se aceptan sin esos campos).
+ * `obligatorio`: lo exige el JSON Schema oficial o el descriptor Excel (prevalece
+ * el descriptor, según el FEGA) y bloquea el envío.
+ * `recomendado`: se avisa, pero no bloquea. Hoy ninguna comprobación lo usa.
  */
 export type NivelAviso = 'obligatorio' | 'recomendado';
 

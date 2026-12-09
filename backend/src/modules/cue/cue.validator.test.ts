@@ -98,7 +98,8 @@ describe('validarNombresYTipos', () => {
     expect(con(validarNombresYTipos(c), `${RUTA_TF}.Observaciones`, '150')).toBe(true);
   });
 
-  it('lo obligatorio solo en el Excel es un aviso recomendado, no obligatorio', () => {
+  // El FEGA (ticket #1387): prevalece el descriptor publicado; lo que marca obligatorio se envía.
+  it('lo obligatorio solo en el Excel también es obligatorio y bloquea el envío', () => {
     const c = {
       CUADERNO: [
         {
@@ -112,7 +113,8 @@ describe('validarNombresYTipos', () => {
     const aviso = validarNombresYTipos(c).find((a) =>
       a.ruta.endsWith('Fertilizacion[0].DeclaraBuenasPracticas'),
     );
-    expect(aviso?.nivel).toBe('recomendado');
+    expect(aviso?.nivel).toBe('obligatorio');
+    expect(aviso?.mensaje).not.toContain('no impide el envío');
   });
 
   it('el ejemplo oficial válido no da avisos', () => {

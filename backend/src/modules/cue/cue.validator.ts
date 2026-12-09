@@ -189,8 +189,11 @@ function problemaDeTipo(nodo: NodoExcel, valor: unknown): string | null {
   return null;
 }
 
-/** Lo obligatorio del Excel que el esquema no exige: aviso `recomendado` (no bloquea). */
-function faltantesRecomendados(objeto: Record<string, unknown>, rutaExcel: string, rutaReal: string): Aviso[] {
+/**
+ * Lo obligatorio del Excel que el esquema no exige. También bloquea el envío:
+ * el FEGA confirmó (ticket #1387) que prevalece el descriptor publicado.
+ */
+function faltantesDelExcel(objeto: Record<string, unknown>, rutaExcel: string, rutaReal: string): Aviso[] {
   const avisos: Aviso[] = [];
   for (const hijo of HIJOS_EXCEL.get(rutaExcel) ?? []) {
     if (!esObligatorioExcel(hijo)) continue;
@@ -201,12 +204,12 @@ function faltantesRecomendados(objeto: Record<string, unknown>, rutaExcel: strin
       if (esquema?.requerido) continue; // lo señala validarEsquema
       avisos.push({
         ruta,
-        nivel: 'recomendado',
-        mensaje: `Falta ${etiqueta(hijo.name)} (el descriptor oficial lo pide; no impide el envío).`,
+        nivel: 'obligatorio',
+        mensaje: `Falta ${etiqueta(hijo.name)}.`,
       });
     } else if (Array.isArray(valor) && valor.length === 0 && hijo.occ.startsWith('1..')) {
       if (esquema && esquema.minItems > 0) continue; // lo señala validarEsquema
-      avisos.push({ ruta, nivel: 'recomendado', mensaje: `Hay que indicar al menos una en ${etiqueta(hijo.name)}.` });
+      avisos.push({ ruta, nivel: 'obligatorio', mensaje: `Hay que indicar al menos una en ${etiqueta(hijo.name)}.` });
     }
   }
   return avisos;
@@ -229,7 +232,7 @@ function recorrer(valor: unknown, rutaExcel: string, rutaReal: string, avisos: A
       }
       recorrer(v, hijoExcel, hijoReal, avisos);
     }
-    avisos.push(...faltantesRecomendados(objeto, rutaExcel, rutaReal));
+    avisos.push(...faltantesDelExcel(objeto, rutaExcel, rutaReal));
     return;
   }
   if (nodo && !nodo.group) {
@@ -241,7 +244,7 @@ function recorrer(valor: unknown, rutaExcel: string, rutaReal: string, avisos: A
 /**
  * Recorre el cuaderno contra la hoja EstructuraCuadernoWS: nombres que no existen,
  * tipos y longitudes del Excel (más estrictos que el esquema) y lo obligatorio
- * solo en el Excel (como `recomendado`).
+ * solo en el Excel.
  */
 export function validarNombresYTipos(cuaderno: unknown): Aviso[] {
   const avisos: Aviso[] = [];

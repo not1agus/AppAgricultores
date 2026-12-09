@@ -398,3 +398,54 @@ describe('parseTicketFields', () => {
     expect(result.rendimientoPct).toBeNull();
   });
 });
+
+describe('parseTicketFields: referencia SIGPAC del ticket', () => {
+  // Posiciones reales de un ticket de almazara leído con RapidOCR (texto inventado
+  // donde había datos personales). El lector no detecta el "1" de la parcela ni la
+  // "I" del recinto: son trazos sueltos muy finos.
+  const linea = (text: string, box: [number, number, number, number]) => ({ text, confidence: 0.95, box });
+  const lines = [
+    linea('Termino:-', [621, 777, 775, 815]),
+    linea('CABRA', [970, 783, 1094, 824]),
+    linea('Poligono:', [618, 886, 760, 925]),
+    linea('18', [822, 888, 869, 925]),
+    linea('Parcela:', [967, 886, 1093, 927]),
+    linea('Recinto:', [1316, 893, 1495, 936]),
+    linea('2', [1077, 1020, 1113, 1054]),
+    linea('SUELO', [1164, 1019, 1280, 1056]),
+    linea('Variedad:10', [917, 1072, 1126, 1112]),
+  ];
+  const result = parseTicketFields({
+    engine: 'rapidocr',
+    text: lines.map((l) => l.text).join('\n'),
+    avgConfidence: 0.95,
+    lines,
+  });
+
+  it('lee el polígono de su misma fila', () => {
+    expect(result.poligono).toBe('18');
+  });
+
+  it('si no ve el número de la parcela, la deja vacía: no coge el de la fila de abajo', () => {
+    expect(result.parcela).toBeNull();
+  });
+
+  it('tampoco se inventa el recinto', () => {
+    expect(result.recinto).toBeNull();
+  });
+
+  it('un guion tras la etiqueta no es el valor del término', () => {
+    expect(result.termino).toBe('CABRA');
+  });
+
+  it('el rendimiento vacío no coge un número suelto de otra casilla de la misma fila', () => {
+    const conRendimiento = [...lines, linea('Rendimiento:', [621, 1015, 805, 1055])];
+    const r = parseTicketFields({
+      engine: 'rapidocr',
+      text: conRendimiento.map((l) => l.text).join(' '),
+      avgConfidence: 0.95,
+      lines: conRendimiento,
+    });
+    expect(r.rendimientoPct).toBeNull();
+  });
+});

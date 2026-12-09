@@ -224,6 +224,9 @@ export function valueForLabel(
       Math.abs(cand.cy - label.cy) < label.h * 0.8 && cand.x0 >= label.x0;
     if (sameRow) {
       const gap = Math.abs(cand.x0 - label.x1);
+      // Un número lejos en la misma fila suele ser de la casilla de al lado
+      // (p. ej. "Rendimiento:" vacío y el "2" de "Calidad: 2").
+      if (gap > label.h * 4) continue;
       const score = gap / 400;
       if (!best || score < best.score) best = { score, value };
       continue;
@@ -270,6 +273,7 @@ export function resolveNumber(
 function textValueForLabel(
   label: PlacedLine,
   placed: PlacedLine[],
+  soloMismaFila = false,
 ): string | null {
   let best: { score: number; text: string } | null = null;
   for (const cand of placed) {
@@ -284,6 +288,7 @@ function textValueForLabel(
       if (!best || score < best.score) best = { score, text: t };
       continue;
     }
+    if (soloMismaFila) continue;
     const below = cand.cy > label.cy && xOverlapRatio(label, cand) > 0.25;
     if (below) {
       const gap = cand.y0 - label.y1;
@@ -295,9 +300,16 @@ function textValueForLabel(
   return best && best.score < 1 ? best.text : null;
 }
 
+/**
+ * Valor de texto de una etiqueta: lo que va tras sus dos puntos, o la línea más
+ * cercana a su derecha o debajo. Con `soloMismaFila`, solo a la derecha: en los
+ * tickets, polígono, parcela y recinto van en una fila y, si el lector no ve un
+ * número, el de la fila de abajo es de otro campo. Mejor vacío que equivocado.
+ */
 export function resolveText(
   placed: PlacedLine[],
   keywordSets: string[][],
+  opciones: { soloMismaFila?: boolean } = {},
 ): string | null {
   for (const keywords of keywordSets) {
     const hit = findLabel(placed, keywords);
@@ -305,9 +317,10 @@ export function resolveText(
     const colonIdx = hit.line.text.indexOf(':');
     if (colonIdx !== -1) {
       const inline = hit.line.text.slice(colonIdx + 1).trim();
-      if (inline) return inline;
+      // Un guion o un punto sueltos tras la etiqueta son ruido del lector.
+      if (/[0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(inline)) return inline;
     }
-    const spatial = textValueForLabel(hit.line, placed);
+    const spatial = textValueForLabel(hit.line, placed, opciones.soloMismaFila);
     if (spatial) return spatial;
   }
   return null;
@@ -380,10 +393,10 @@ export function parseTicketFields(result: OcrEngineResponse): TicketFields {
     fecha: fecha ?? null,
     kgAceituna,
     kgAceite: kgAceite !== null && kgAceite < (kgAceituna ?? Infinity) ? kgAceite : null,
-    termino: resolveText(placed, [['ermino']]),
-    poligono: resolveText(placed, [['olig']]),
-    parcela: resolveText(placed, [['arcela']]),
-    recinto: resolveText(placed, [['ecinto']]),
+    termino: resolveText(placed, [['ermino']], { soloMismaFila: true }),
+    poligono: resolveText(placed, [['olig']], { soloMismaFila: true }),
+    parcela: resolveText(placed, [['arcela']], { soloMismaFila: true }),
+    recinto: resolveText(placed, [['ecinto']], { soloMismaFila: true }),
     calidad: resolveText(placed, [['alidad'], ['alidd']]),
     variedad: resolveText(placed, [['ariedad']]),
     lavada,

@@ -2,6 +2,7 @@
  * Conexión del agricultor con la Junta como productor particular (backend módulo `iuws`).
  * El permiso que da la Junta nunca llega a la app: lo guarda el servidor.
  */
+import { env } from '@/config/env';
 import { api } from '@/services/api';
 
 export interface EstadoConexionJunta {
@@ -12,9 +13,13 @@ export interface EstadoConexionJunta {
 }
 
 export const iuwsService = {
-  /** Dirección de la Junta donde identificarse (certificado o Cl@ve). */
-  conectar(): Promise<{ url: string }> {
-    return api.post<{ url: string }>('/iuws/conectar', {});
+  /**
+   * Dirección que se abre en el navegador: pasa por Campolivo (deja una marca en ese
+   * navegador) y lleva a la web de la Junta para identificarse con certificado o Cl@ve.
+   */
+  async conectar(): Promise<{ url: string }> {
+    const { peticion } = await api.post<{ peticion: string }>('/iuws/conectar', {});
+    return { url: `${env.API_BASE_URL.replace(/\/+$/, '')}/api/iuws/ir/${peticion}` };
   },
   conexion(): Promise<EstadoConexionJunta> {
     return api.get<EstadoConexionJunta>('/iuws/conexion');

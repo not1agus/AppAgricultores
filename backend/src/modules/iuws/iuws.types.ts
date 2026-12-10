@@ -10,9 +10,11 @@ export const callbackQuerySchema = z.object({
 });
 export type CallbackQuery = z.infer<typeof callbackQuerySchema>;
 
+export const peticionParamsSchema = z.object({ peticion: z.string().regex(/^\d{12}$/) });
+
 export interface InicioConexion {
-  /** Dirección de la Junta donde el agricultor se identifica. */
-  url: string;
+  /** La app abre `/api/iuws/ir/{peticion}` en el navegador. */
+  peticion: string;
 }
 
 export interface EstadoConexion {

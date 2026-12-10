@@ -25,9 +25,12 @@ function configProductor() {
 }
 
 export const iuwsService = {
-  /** Crea una petición de un solo uso y devuelve la dirección de la Junta para identificarse. */
+  /**
+   * Crea una petición de un solo uso. La app abre `/api/iuws/ir/{peticion}`, que deja la
+   * marca en el navegador y lo lleva a la Junta.
+   */
   async iniciar(userId: string): Promise<InicioConexion> {
-    const { config } = configProductor();
+    configProductor();
     const supabase = getSupabaseServiceClient();
     // Las peticiones viejas del usuario ya no sirven.
     const { error: e1 } = await supabase.from('iuws_peticiones').delete().eq('user_id', userId);
@@ -35,7 +38,22 @@ export const iuwsService = {
     const peticion = nuevaPeticion();
     const { error } = await supabase.from('iuws_peticiones').insert({ peticion, user_id: userId });
     if (error) throw error;
-    return { url: `${config.baseUrl}comunicacionProductor/${encodeURIComponent(config.app)}/${peticion}` };
+    return { peticion };
+  },
+
+  /** Dirección de la Junta para una petición en vigor (sin usar y de hace menos de 15 minutos). */
+  async urlJunta(peticion: string, ahora = new Date()): Promise<string> {
+    const { config } = configProductor();
+    const { data, error } = await getSupabaseServiceClient()
+      .from('iuws_peticiones')
+      .select('peticion')
+      .eq('peticion', peticion)
+      .is('usada_at', null)
+      .gt('created_at', new Date(ahora.getTime() - VIDA_PETICION_MS).toISOString())
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new BadRequestError('Esta conexión ya no es válida. Vuelve a pulsar "Conectar con la Junta" en Campolivo.', 'IUWS_PETICION_CADUCADA');
+    return `${config.baseUrl}comunicacionProductor/${encodeURIComponent(config.app)}/${peticion}`;
   },
 
   /**

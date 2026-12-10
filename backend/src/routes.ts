@@ -10,7 +10,7 @@ import { cdeRoutes } from './modules/cde/cde.routes';
 import { cueRoutes } from './modules/cue/cue.routes';
 import { explotacionesRoutes } from './modules/explotaciones/explotaciones.routes';
 import { fincasRoutes } from './modules/fincas/fincas.routes';
-import { iuwsCallback, iuwsRoutes } from './modules/iuws/iuws.routes';
+import { iuwsCallback, iuwsIr, iuwsRoutes } from './modules/iuws/iuws.routes';
 import { membersRoutes } from './modules/members/members.routes';
 import { parcelasRoutes } from './modules/parcelas/parcelas.routes';
 import { rentabilidadRoutes } from './modules/rentabilidad/rentabilidad.routes';
@@ -25,8 +25,10 @@ apiRouter.get('/health', (_req, res) => {
   res.json({ success: true, data: { status: 'ok' } });
 });
 
-// Vuelta desde la Junta tras identificar al agricultor: la abre su navegador, sin la
-// sesión de Campolivo. Solo acepta una petición creada antes por un usuario con sesión.
+// Conexión del agricultor con la Junta: las abre su navegador, sin la sesión de Campolivo.
+// `ir` deja una marca en el navegador y lo lleva a la Junta; `callback` solo acepta la
+// vuelta en ese navegador y con una petición creada antes por un usuario con sesión.
+apiRouter.get('/iuws/ir/:peticion', iuwsIr);
 apiRouter.get('/iuws/callback', iuwsCallback);
 
 // Todo lo que sigue necesita sesión: se comprueba una vez aquí y se aplica el

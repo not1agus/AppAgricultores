@@ -8,5 +8,6 @@ iuwsRoutes.post('/conectar', asyncHandler(iuwsController.iniciar));
 iuwsRoutes.get('/conexion', asyncHandler(iuwsController.estado));
 iuwsRoutes.delete('/conexion', asyncHandler(iuwsController.desconectar));
 
-/** Vuelta desde la Junta: pública (el navegador no lleva la sesión de Campolivo). */
+/** Públicas: las abre el navegador del agricultor, sin la sesión de Campolivo. */
+export const iuwsIr = asyncHandler(iuwsController.ir);
 export const iuwsCallback = asyncHandler(iuwsController.callback);

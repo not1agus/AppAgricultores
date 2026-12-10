@@ -66,3 +66,26 @@ describe('nuevaPeticion', () => {
     expect(new Set(Array.from({ length: 1000 }, nuevaPeticion)).size).toBe(1000);
   });
 });
+
+describe('marca del navegador (cookie de la petición)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { cookiePeticion, peticionDeCookie, COOKIE_PETICION } = require('./iuws.token');
+
+  it('se lee de la cabecera Cookie, entre otras cookies', () => {
+    expect(peticionDeCookie(`a=1; ${COOKIE_PETICION}=123456789012; b=2`)).toBe('123456789012');
+    expect(peticionDeCookie('a=1')).toBeNull();
+    expect(peticionDeCookie(undefined)).toBeNull();
+    expect(peticionDeCookie(`${COOKIE_PETICION}=12345; x=1`)).toBeNull();
+  });
+
+  it('la cookie es HttpOnly, SameSite=Lax, solo para /api/iuws, dura 15 minutos y es Secure en https', () => {
+    const c = cookiePeticion('123456789012', true);
+    expect(c).toContain(`${COOKIE_PETICION}=123456789012`);
+    expect(c).toContain('HttpOnly');
+    expect(c).toContain('SameSite=Lax');
+    expect(c).toContain('Path=/api/iuws');
+    expect(c).toContain('Max-Age=900');
+    expect(c).toContain('Secure');
+    expect(cookiePeticion('123456789012', false)).not.toContain('Secure');
+  });
+});

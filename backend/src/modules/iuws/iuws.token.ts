@@ -56,3 +56,27 @@ export function leerJwt(token: string, ahora = new Date()): { nif: string; caduc
 export function nuevaPeticion(): string {
   return `${randomInt(1, 10)}${Array.from({ length: 11 }, () => randomInt(0, 10)).join('')}`;
 }
+
+/**
+ * Marca en el navegador que sale de Campolivo hacia la Junta: la vuelta solo se acepta en
+ * ese mismo navegador. Así no sirve que alguien mande a otro un enlace directo a la Junta
+ * con una petición suya.
+ */
+export const COOKIE_PETICION = 'campolivo_iuws';
+
+export function cookiePeticion(peticion: string, segura: boolean): string {
+  return [`${COOKIE_PETICION}=${peticion}`, 'Path=/api/iuws', 'Max-Age=900', 'HttpOnly', 'SameSite=Lax', ...(segura ? ['Secure'] : [])].join('; ');
+}
+
+/** Borra la marca (tras usarla). */
+export function cookieBorrada(segura: boolean): string {
+  return [`${COOKIE_PETICION}=`, 'Path=/api/iuws', 'Max-Age=0', 'HttpOnly', 'SameSite=Lax', ...(segura ? ['Secure'] : [])].join('; ');
+}
+
+export function peticionDeCookie(cabecera: string | undefined): string | null {
+  for (const parte of (cabecera ?? '').split(';')) {
+    const [nombre, valor] = parte.trim().split('=');
+    if (nombre === COOKIE_PETICION && valor && /^\d{12}$/.test(valor)) return valor;
+  }
+  return null;
+}

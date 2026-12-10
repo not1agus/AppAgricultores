@@ -161,3 +161,12 @@ describe('reglas de TratamFito', () => {
     expect(reglasDe(actividadCon(datosCompletos))).not.toContain('R-TratamFito-11');
   });
 });
+
+describe('ProductosFito en el JSON de la Junta', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { productoOficial } = require('./tratamFito.builder');
+  it('no lleva el nombre comercial ni el plazo de seguridad (no son campos oficiales)', () => {
+    const json = productoOficial({ tipoProducto: 1, numRegistro: '25100', dosis: 0.5, unidad: 18, nombreComercial: 'Producto X', plazoSeguridadDias: 7 });
+    expect(json).toEqual({ TipoProducto: 1, NumRegistro: '25100', Dosis: 0.5, Unidad: 18 });
+  });
+});

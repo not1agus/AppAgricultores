@@ -4,7 +4,7 @@
  * código queda en `pendientes`, con el texto original y una sugerencia del catálogo,
  * para que el agricultor elija. No modifica el tratamiento antiguo.
  */
-import type { Fitosanitario } from '../actividades/actividades.types';
+import { type Fitosanitario, type FitosanitarioDosisUnit, fitosanitarioSchema } from '../actividades/actividades.types';
 import type { Aplicador, EquipoAplicador, ProductoFito } from './cue.bloques.types';
 import type { TratamFitoDatos } from './cue.secciones/tratamFito.types';
 
@@ -92,6 +92,8 @@ export function migrarFitosanitario(antiguo: Fitosanitario, catalogos: Catalogos
       ? { cantidad: Math.round(antiguo.cantidadProducto * 100) / 100 }
       : { dosis: Math.round(antiguo.dosis * 1000) / 1000 }),
     unidad: antiguo.siexUnidad ?? 0,
+    nombreComercial: antiguo.productoComercial,
+    plazoSeguridadDias: antiguo.plazoSeguridadDias,
   };
   if (registro && registro.length > 10) pendientes.push({ campo: 'numRegistro', textoOriginal: registro });
   if (!antiguo.siexUnidad) {
@@ -124,4 +126,78 @@ export function migrarFitosanitario(antiguo: Fitosanitario, catalogos: Catalogos
   }
 
   return { datos, estadoFenologico: antiguo.siexEstadoFenologico ?? null, pendientes };
+}
+
+// ---------------------------------------------------------------------------
+// Al revés: formulario nuevo (TratamFito) → tratamiento antiguo
+// ---------------------------------------------------------------------------
+
+/** Nombre de un código de catálogo (undefined si no está). */
+export type NombreCatalogo = (catalogo: string, codigo: number) => string | undefined;
+
+/** Unidad del catálogo → unidad de dosis del formato antiguo, con el factor para pasarla. */
+const UNIDAD_ANTIGUA: Record<string, [FitosanitarioDosisUnit, number]> = {
+  'kg/ha': ['kg/ha', 1],
+  'L/ha': ['L/ha', 1],
+  '%': ['%', 1],
+  'g/ha': ['kg/ha', 0.001],
+  'g/hL': ['kg/hL', 0.001],
+  'cc/hL': ['L/hL', 0.001],
+};
+
+const TIPOS_PROBLEMATICA = [
+  ['plagas', 'plaga'],
+  ['enfermedades', 'enfermedad'],
+  ['malasHierbas', 'mala_hierba'],
+  ['reguladores', 'regulador'],
+] as const;
+
+/**
+ * El tratamiento en el formato antiguo, sacado del formulario nuevo, para lo que todavía
+ * lo lee (exportación del cuaderno en PDF/Excel y aviso del plazo de seguridad). Usa el
+ * primer producto. null si falta algo que el formato antiguo exige: producto con dosis en
+ * una unidad que tenga, plazo de seguridad o alguna plaga/enfermedad.
+ */
+export function fitosanitarioDesdeTratamFito(
+  datos: TratamFitoDatos,
+  nombre: NombreCatalogo,
+  estadoFenologico: number | null,
+): Fitosanitario | null {
+  const p = datos.productos?.[0];
+  if (!p || p.dosis === undefined || p.plazoSeguridadDias === undefined) return null;
+  const unidad = UNIDAD_ANTIGUA[nombre('unidad', p.unidad) ?? ''];
+  if (!unidad) return null;
+
+  const siexProblematica = TIPOS_PROBLEMATICA.flatMap(([campo, tipo]) =>
+    (datos.problematica?.[campo] ?? []).map((codigo) => ({ tipo, codigo })),
+  );
+  if (siexProblematica.length === 0) return null;
+  const nombres = (lista: { tipo: string; codigo: number }[]) =>
+    lista.map((x) => nombre(x.tipo, x.codigo) ?? String(x.codigo)).join(', ');
+
+  const justificaciones = datos.justificaciones ?? [];
+  const aplicador = datos.aplicadores?.[0];
+  const candidato: Fitosanitario = {
+    productoComercial: p.nombreComercial ?? (p.numRegistro ? `Nº de registro ${p.numRegistro}` : nombre('tipo_producto', p.tipoProducto) ?? 'Producto'),
+    numeroRegistro: p.numRegistro ?? 'Sin registro',
+    dosis: Math.round(p.dosis * unidad[1] * 1e6) / 1e6,
+    dosisUnidad: unidad[0],
+    plagaObjetivo: nombres(siexProblematica).slice(0, 200),
+    plazoSeguridadDias: p.plazoSeguridadDias,
+    ...(justificaciones.length ? { justificacion: nombres(justificaciones.map((codigo) => ({ tipo: 'justificacion', codigo }))).slice(0, 500) } : {}),
+    ...(datos.eficacia !== undefined ? { eficacia: nombre('eficacia', datos.eficacia) ?? String(datos.eficacia) } : {}),
+    ...(aplicador ? { operadorRopo: aplicador.numRopo } : {}),
+    ...(aplicador?.equipo.idEquipoAplicador ? { equipoDescripcion: aplicador.equipo.idEquipoAplicador } : {}),
+    ...(aplicador?.equipo.numRoma ? { equipoRoma: aplicador.equipo.numRoma } : {}),
+    ...(datos.asesor ? { asesorRopo: datos.asesor.numRopo } : {}),
+    ...(datos.asesor?.fecha ? { asesorFechaValidacion: datos.asesor.fecha } : {}),
+    siexProblematica,
+    ...(justificaciones.length ? { siexJustificacion: justificaciones } : {}),
+    siexTipoProducto: p.tipoProducto,
+    siexUnidad: p.unidad,
+    ...(datos.eficacia !== undefined ? { siexEficacia: datos.eficacia } : {}),
+    ...(estadoFenologico !== null ? { siexEstadoFenologico: estadoFenologico } : {}),
+  };
+  const r = fitosanitarioSchema.safeParse(candidato);
+  return r.success ? r.data : null;
 }

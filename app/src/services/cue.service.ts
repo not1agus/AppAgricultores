@@ -87,6 +87,9 @@ export interface ProductoFito {
   dosis?: number;
   cantidad?: number;
   unidad: number;
+  /** Solo de la app (no se envían a la Junta): nombre de la etiqueta y plazo de seguridad. */
+  nombreComercial?: string;
+  plazoSeguridadDias?: number;
 }
 
 export interface Problematica {

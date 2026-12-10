@@ -45,6 +45,13 @@ export function ProductosFitoFields({
               loading={loading}
             />
             <TextField
+              label="Nombre comercial (opcional)"
+              icon="tag-outline"
+              value={p.nombreComercial ?? ''}
+              onChangeText={(t) => cambiar(i, { ...p, nombreComercial: t.trim() ? t : undefined })}
+              placeholder="El que figura en la etiqueta"
+            />
+            <TextField
               label="Número de registro"
               icon="identifier"
               value={p.numRegistro ?? ''}
@@ -94,6 +101,14 @@ export function ProductosFitoFields({
               onChange={(v) => cambiar(i, { ...p, unidad: v[0] ?? 0 })}
               loading={loading}
             />
+            <CampoNumero
+              label="Plazo de seguridad (días)"
+              icon="calendar-clock"
+              value={p.plazoSeguridadDias}
+              onChange={(n) => cambiar(i, { ...p, plazoSeguridadDias: n })}
+              entero
+            />
+            <Text style={styles.ayuda}>Viene en la etiqueta. Con él te avisamos de cuándo puedes recoger.</Text>
             <Button title="Quitar producto" icon="trash-can-outline" variant="ghost" onPress={() => quitar(i)} />
           </View>
         );
@@ -107,4 +122,5 @@ const styles = StyleSheet.create({
   producto: { marginBottom: theme.spacing.lg },
   titulo: { ...typography.body, fontWeight: '600', color: theme.colors.text, marginBottom: theme.spacing.sm },
   chips: { flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
+  ayuda: { ...typography.body, fontSize: 13, color: theme.colors.textMuted, marginTop: -theme.spacing.xs, marginBottom: theme.spacing.sm },
 });

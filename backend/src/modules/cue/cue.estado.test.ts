@@ -24,6 +24,10 @@ describe('calcularEstado', () => {
     expect(calcularEstado({ estado: 'incompleta', ultimoHash: null, borrar: true }, 'h', [])).toBe('borrada');
   });
 
+  it('un Borrar ya mandado y sin respuesta sigue enviada (no se repite al pulsar Enviar)', () => {
+    expect(calcularEstado({ estado: 'enviada', ultimoHash: 'h', borrar: true }, 'h', [])).toBe('enviada');
+  });
+
   it('una parte enviada que hay que borrar queda lista (para mandar Borrar)', () => {
     expect(calcularEstado({ estado: 'aceptada', ultimoHash: 'h', borrar: true }, 'h', [])).toBe('lista');
   });

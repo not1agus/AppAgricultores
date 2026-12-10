@@ -184,6 +184,8 @@ function comprobarDgcs(
 
 export const createActividadSchema = z
   .object({
+    // Lo genera el móvil: si la petición se repite (cola sin conexión), no se duplica.
+    id: z.string().uuid().optional(),
     // Antes era obligatorio; ahora basta con `dgcs` (la parcela sale de la primera DGC).
     parcelaId: z.string().uuid().optional(),
     dgcs: z.array(actividadDgcSchema).max(500).optional(),

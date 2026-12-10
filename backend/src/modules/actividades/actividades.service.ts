@@ -1,6 +1,7 @@
 import { getSupabaseServiceClient } from '../../config';
 import {
   BadRequestError,
+  ConflictError,
   ForbiddenError,
   NotFoundError,
 } from '../../common/errors';
@@ -224,6 +225,20 @@ async function loadWithFincaOrThrow(
   return data as unknown as ActividadWithFinca;
 }
 
+/**
+ * La actividad ya creada con ese id por el mismo usuario (reenvío de la cola sin
+ * conexión), o null si no existe. Un id de otro usuario es un choque: 409.
+ */
+async function existenteParaReenvio(id: string, userId: string): Promise<Actividad | null> {
+  const { data, error } = await getSupabaseServiceClient().from('actividades').select('id').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const row = await loadWithFincaOrThrow(id);
+  if (row.created_by !== userId) throw new ConflictError('Ese identificador ya está en uso.', 'ACTIVIDAD_ID_EN_USO');
+  await fincasService.assertMember(row.parcelas.finca_id, userId);
+  return presentOne(row);
+}
+
 async function assertCanMutate(
   row: ActividadWithFinca,
   userId: string,
@@ -284,6 +299,11 @@ export const actividadesService = {
   },
 
   async create(userId: string, input: CreateActividadInput): Promise<Actividad> {
+    // Reenvío de la cola sin conexión: la actividad ya existe con el id del móvil.
+    if (input.id) {
+      const yaCreada = await existenteParaReenvio(input.id, userId);
+      if (yaCreada) return yaCreada;
+    }
     const deDgcs = await parcelasDeDgcs((input.dgcs ?? []).map((d) => d.dgcId));
     const parcelaId = input.parcelaId ?? deDgcs[0]?.parcelaId;
     if (!parcelaId) throw new BadRequestError('Falta la parcela.', 'PARCELA_REQUIRED');
@@ -304,6 +324,7 @@ export const actividadesService = {
     const { data, error } = await supabase
       .from('actividades')
       .insert({
+        ...(input.id ? { id: input.id } : {}),
         parcela_id: parcelaId,
         type: input.type,
         performed_at: input.performedAt,
@@ -317,6 +338,11 @@ export const actividadesService = {
       })
       .select(ACTIVIDAD_COLUMNS)
       .single();
+    if (error?.code === '23505' && input.id) {
+      // La misma petición llegó dos veces a la vez: gana la primera.
+      const yaCreada = await existenteParaReenvio(input.id, userId);
+      if (yaCreada) return yaCreada;
+    }
     if (error || !data) {
       throw error ?? new Error('Failed to create actividad');
     }

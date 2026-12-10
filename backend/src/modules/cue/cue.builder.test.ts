@@ -2,7 +2,9 @@ import {
   asignarPartes,
   construirCuaderno,
   partirPorCultivo,
+  serializarConElementos,
   serializarCuaderno,
+  serializarElemento,
   type ActividadCue,
   type ExplotacionCue,
   type ParteGuardada,
@@ -124,6 +126,26 @@ describe('construirCuaderno', () => {
     const [parte] = partirPorCultivo(actividad([dgc('d1', '1', ...PICUAL)]));
     const texto = serializarCuaderno(construirCuaderno(explotacion, [{ ...parte!, idAjena: 1, borrar: true, actividad: actividad([]) }]));
     expect(texto).toContain('"Borrar":true');
+  });
+
+  it('serializarElemento escribe los códigos como números', () => {
+    const [parte] = partirPorCultivo(actividad([dgc('d1', '9007199254740993', ...PICUAL)]));
+    const c = construirCuaderno(explotacion, [{ ...parte!, idAjena: 7, borrar: false, actividad: actividad([]) }]);
+    const elemento = (c.CUADERNO[0]!.ActividadesExplotacion as Record<string, unknown[]>).TratamFito![0];
+    const texto = serializarElemento(elemento);
+    expect(texto).toContain('"CodigoDGC":9007199254740993');
+    expect(texto.startsWith('{"IdAjenaTratamFito":7')).toBe(true);
+  });
+
+  it('serializarConElementos pone la cabecera y cada elemento ya serializado en su sección', () => {
+    const texto = serializarConElementos(explotacion, [
+      { seccion: 'TratamFito', texto: '{"IdAjenaTratamFito":1,"DGCs":[{"CodigoDGC":9007199254740993}],"Borrar":true}' },
+      { seccion: 'TratamFito', texto: '{"IdAjenaTratamFito":2}' },
+    ]);
+    expect(texto).toContain('"CodigoRea":"ES999999999999"');
+    expect(texto).toContain(
+      '"ActividadesExplotacion":{"TratamFito":[{"IdAjenaTratamFito":1,"DGCs":[{"CodigoDGC":9007199254740993}],"Borrar":true},{"IdAjenaTratamFito":2}]}',
+    );
   });
 
   it('pone la cabecera de la explotación', () => {

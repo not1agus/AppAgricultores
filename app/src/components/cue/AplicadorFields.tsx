@@ -62,27 +62,33 @@ export function AplicadorFields({
               }
             />
           </View>
+          <Text style={styles.ayuda}>Manual: con mochila o pistola, sin tractor.</Text>
           <View style={styles.chips}>
             <Chip label="Equipo propio" selected={a.equipo.equipoPropio === true} onPress={() => equipo(i, a, { equipoPropio: true })} />
             <Chip label="Equipo ajeno" selected={a.equipo.equipoPropio === false} onPress={() => equipo(i, a, { equipoPropio: false })} />
           </View>
+          <Text style={styles.ayuda}>¿El equipo es tuyo, o de otro (una empresa de servicios, un vecino)?</Text>
           {a.equipo.aplicacionManual ? null : (
             <>
-          <TextField
-            label="Nº ROMA del equipo"
-            icon="tractor"
-            value={a.equipo.numRoma ?? ''}
-            onChangeText={(t) => equipo(i, a, { numRoma: texto(t) })}
-            autoCapitalize="characters"
-            errorText={a.equipo.numRoma && a.equipo.numReganip ? 'ROMA o REGANIP, nunca los dos' : undefined}
-          />
-          <TextField
-            label="Nº REGANIP del equipo"
-            icon="tractor-variant"
-            value={a.equipo.numReganip ?? ''}
-            onChangeText={(t) => equipo(i, a, { numReganip: texto(t) })}
-            autoCapitalize="characters"
-          />
+              <TextField
+                label="Nº ROMA del equipo"
+                icon="tractor"
+                value={a.equipo.numRoma ?? ''}
+                onChangeText={(t) => equipo(i, a, { numRoma: texto(t) })}
+                autoCapitalize="characters"
+                errorText={a.equipo.numRoma && a.equipo.numReganip ? 'ROMA o REGANIP, nunca los dos' : undefined}
+              />
+              <Text style={styles.ayuda}>
+                Está en la documentación del tractor o del equipo. Pon solo uno: ROMA, REGANIP o la descripción.
+              </Text>
+              <TextField
+                label="Nº REGANIP del equipo"
+                icon="tractor-variant"
+                value={a.equipo.numReganip ?? ''}
+                onChangeText={(t) => equipo(i, a, { numReganip: texto(t) })}
+                autoCapitalize="characters"
+              />
+              <Text style={styles.ayuda}>Solo si el equipo no está en el ROMA. Viene en el certificado de la inspección (ITEAF).</Text>
             </>
           )}
           <TextField
@@ -92,29 +98,30 @@ export function AplicadorFields({
             onChangeText={(t) => equipo(i, a, { idEquipoAplicador: texto(t) })}
             placeholder="Ej. Atomizador arrastrado"
           />
+          <Text style={styles.ayuda}>Si no tiene ROMA ni REGANIP, por ejemplo una mochila.</Text>
           {a.equipo.aplicacionManual ? null : (
             <>
-          <CatalogPicker
-            label="Tipo de energía"
-            items={opciones(catalogos, 'tipo_energia', a.equipo.tipoEnergia ? [a.equipo.tipoEnergia] : [])}
-            value={a.equipo.tipoEnergia ? [a.equipo.tipoEnergia] : []}
-            onChange={(v) => equipo(i, a, { tipoEnergia: v[0] })}
-            optional
-            loading={loading}
-          />
-          <CampoNumero
-            label="Potencia"
-            icon="engine-outline"
-            value={a.equipo.potencia}
-            onChange={(v) => equipo(i, a, { potencia: v })}
-          />
-          <CampoNumero
-            label="Número de pasadas"
-            icon="repeat"
-            value={a.equipo.numRepeticiones}
-            onChange={(v) => equipo(i, a, { numRepeticiones: v })}
-            entero
-          />
+              <CatalogPicker
+                label="Tipo de energía"
+                items={opciones(catalogos, 'tipo_energia', a.equipo.tipoEnergia ? [a.equipo.tipoEnergia] : [])}
+                value={a.equipo.tipoEnergia ? [a.equipo.tipoEnergia] : []}
+                onChange={(v) => equipo(i, a, { tipoEnergia: v[0] })}
+                optional
+                loading={loading}
+              />
+              <CampoNumero
+                label="Potencia"
+                icon="engine-outline"
+                value={a.equipo.potencia}
+                onChange={(v) => equipo(i, a, { potencia: v })}
+              />
+              <CampoNumero
+                label="Número de pasadas"
+                icon="repeat"
+                value={a.equipo.numRepeticiones}
+                onChange={(v) => equipo(i, a, { numRepeticiones: v })}
+                entero
+              />
             </>
           )}
           <CampoNumero
@@ -135,4 +142,5 @@ const styles = StyleSheet.create({
   aplicador: { marginBottom: theme.spacing.lg },
   titulo: { ...typography.body, fontWeight: '600', color: theme.colors.text, marginBottom: theme.spacing.sm },
   chips: { flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
+  ayuda: { ...typography.body, fontSize: 13, color: theme.colors.textMuted, marginTop: -theme.spacing.xs, marginBottom: theme.spacing.sm },
 });

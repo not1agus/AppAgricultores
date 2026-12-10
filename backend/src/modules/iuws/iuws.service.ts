@@ -10,7 +10,7 @@ import { logger } from '../../common/utils/logger';
 import { type ClienteIuws, configBaseDesdeEnv, crearClienteProductor, transporteHttpsSinCertificado } from '../cue/cue.iuws';
 import { clienteIuws } from '../cue/cue.iuws.servidor';
 import type { Entorno } from '../explotaciones/explotaciones.types';
-import { claveDesdeEnv, cifrarToken, clavesJwt, descifrarToken, leerJwt, nuevaPeticion } from './iuws.token';
+import { claveDesdeEnv, cifrarToken, descifrarToken, formaJwt, leerJwt, nuevaPeticion } from './iuws.token';
 import type { EstadoConexion, InicioConexion } from './iuws.types';
 
 /** Tiempo para identificarse en la Junta y volver. */
@@ -79,8 +79,8 @@ export const iuwsService = {
     try {
       leido = leerJwt(token, ahora);
     } catch (e) {
-      // Solo los nombres de los campos, nunca sus valores (el token es una credencial).
-      logger.warn('iuws permiso sin leer', { motivo: e instanceof Error ? e.message : 'desconocido', claves: clavesJwt(token) });
+      // Solo la forma de cada campo (cifras→9, letras→A), nunca los valores: el token es una credencial.
+      logger.warn('iuws permiso sin leer', { motivo: e instanceof Error ? e.message : 'desconocido', forma: formaJwt(token) });
       throw new BadRequestError('La Junta no ha devuelto un permiso válido.', 'IUWS_TOKEN_NO_VALIDO');
     }
     const { error: e2 } = await supabase.from('iuws_conexiones').upsert({

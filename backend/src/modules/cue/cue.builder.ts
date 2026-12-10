@@ -150,10 +150,37 @@ export class NumeroLiteral {
 }
 const MARCA = '\u0000NUM\u0000';
 
+const serializar = (valor: unknown): string =>
+  JSON.stringify(valor).replace(/"\\u0000NUM\\u0000(-?\d{1,16})\\u0000NUM\\u0000"/g, '$1');
+
 /** JSON del cuaderno con los NumeroLiteral escritos como números. */
 export function serializarCuaderno(cuaderno: CuadernoCue): string {
-  return JSON.stringify(cuaderno).replace(/"\\u0000NUM\\u0000(-?\d{1,16})\\u0000NUM\\u0000"/g, '$1');
+  return serializar(cuaderno);
 }
+
+/** JSON de un elemento de sección (lo que se guarda como "último enviado"). */
+export function serializarElemento(elemento: unknown): string {
+  return serializar(elemento);
+}
+
+/**
+ * JSON del cuaderno de la explotación con elementos ya serializados, cada uno en su
+ * sección y en orden. Así un `Borrar` reenvía lo guardado sin volver a construirlo.
+ */
+export function serializarConElementos(explotacion: ExplotacionCue, elementos: Array<{ seccion: CueSeccion; texto: string }>): string {
+  const cuaderno = construirCuaderno(explotacion, []);
+  const item = cuaderno.CUADERNO[0]!;
+  const textos: string[] = [];
+  for (const { seccion, texto } of elementos) {
+    const destino = esDatosExplotacion(seccion) ? 'DatosExplotacion' : 'ActividadesExplotacion';
+    const bloque = (item[destino] ?? {}) as Record<string, unknown[]>;
+    bloque[seccion] = [...(bloque[seccion] ?? []), `${MARCA_CRUDO}${textos.length}${MARCA_CRUDO}`];
+    item[destino] = bloque as CuadernoItem[typeof destino];
+    textos.push(texto);
+  }
+  return serializar(cuaderno).replace(/"\\u0000RAW\\u0000(\d+)\\u0000RAW\\u0000"/g, (_m, i: string) => textos[Number(i)]!);
+}
+const MARCA_CRUDO = '\u0000RAW\u0000';
 
 /** Copia del cuaderno con los NumeroLiteral como `number`, para validarlo (no para enviarlo). */
 export function paraValidar(cuaderno: CuadernoCue): unknown {

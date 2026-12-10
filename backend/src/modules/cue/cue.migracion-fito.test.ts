@@ -36,6 +36,10 @@ describe('migrarFitosanitario', () => {
     expect(r.datos.problematica).toBeUndefined();
   });
 
+  it('el nombre comercial y el plazo de seguridad pasan al producto (son datos de la app)', () => {
+    expect(migrarFitosanitario(antiguo(), catalogos).datos.productos?.[0]).toMatchObject({ nombreComercial: 'Producto X', plazoSeguridadDias: 7 });
+  });
+
   it('el ROPO del operador pasa al primer aplicador', () => {
     expect(migrarFitosanitario(antiguo(), catalogos).datos.aplicadores?.[0]?.numRopo).toBe('0123456789AB');
   });
@@ -53,7 +57,7 @@ describe('migrarFitosanitario', () => {
       catalogos,
     );
     expect(r.datos).toMatchObject({ problematica: { enfermedades: [30] }, justificaciones: [1], eficacia: 2 });
-    expect(r.datos.productos).toEqual([{ tipoProducto: 1, numRegistro: 'ES-00001', dosis: 0.5, unidad: 5 }]);
+    expect(r.datos.productos).toEqual([{ tipoProducto: 1, numRegistro: 'ES-00001', dosis: 0.5, unidad: 5, nombreComercial: 'Producto X', plazoSeguridadDias: 7 }]);
     expect(r.estadoFenologico).toBe(7);
     expect(r.pendientes.map((p) => p.campo)).toEqual([]);
   });
@@ -93,5 +97,74 @@ describe('migrarFitosanitario', () => {
   it('la eficacia escrita a mano sugiere su código', () => {
     const r = migrarFitosanitario(antiguo({ eficacia: 'buena' }), catalogos);
     expect(r.pendientes.find((p) => p.campo === 'eficacia')?.sugerencia).toMatchObject({ codigo: 1 });
+  });
+});
+
+describe('fitosanitarioDesdeTratamFito (datos antiguos rellenados desde el formulario nuevo)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { fitosanitarioDesdeTratamFito } = require('./cue.migracion-fito');
+  const nombres: Record<string, Record<number, string>> = {
+    plaga: { 316: 'Prays, polilla del olivo, Prays oleae', 480: 'Mosca del olivo, Bactrocera oleae' },
+    enfermedad: { 532: 'Repilo' },
+    justificacion: { 1: 'Superación de umbrales' },
+    eficacia: { 1: 'Buena' },
+    unidad: { 17: 'kg/ha', 18: 'L/ha', 24: 'Trampas/ha', 49: 'g/ha', 64: 'cc/hL' },
+    tipo_producto: { 1: 'Producto fitosanitario registrado' },
+  };
+  const nombre = (c: string, n: number) => nombres[c]?.[n];
+  const datos = (producto: Record<string, unknown> = {}) => ({
+    problematica: { plagas: [316, 480], enfermedades: [532] },
+    justificaciones: [1],
+    productos: [{ tipoProducto: 1, numRegistro: '25100', dosis: 0.5, unidad: 18, nombreComercial: 'Producto X', plazoSeguridadDias: 7, ...producto }],
+    aplicadores: [{ numRopo: '0114253138SU/2', equipo: { aplicacionManual: true, equipoPropio: true, idEquipoAplicador: 'Mochila' } }],
+    asesor: { numRopo: 'ASESOR1', fecha: '2026-12-01' },
+    eficacia: 1,
+  });
+
+  it('rellena el tratamiento antiguo con los datos y los nombres del catálogo', () => {
+    expect(fitosanitarioDesdeTratamFito(datos(), nombre, 8)).toEqual({
+      productoComercial: 'Producto X',
+      numeroRegistro: '25100',
+      dosis: 0.5,
+      dosisUnidad: 'L/ha',
+      plagaObjetivo: 'Prays, polilla del olivo, Prays oleae, Mosca del olivo, Bactrocera oleae, Repilo',
+      plazoSeguridadDias: 7,
+      justificacion: 'Superación de umbrales',
+      eficacia: 'Buena',
+      operadorRopo: '0114253138SU/2',
+      equipoDescripcion: 'Mochila',
+      asesorRopo: 'ASESOR1',
+      asesorFechaValidacion: '2026-12-01',
+      siexProblematica: [
+        { tipo: 'plaga', codigo: 316 },
+        { tipo: 'plaga', codigo: 480 },
+        { tipo: 'enfermedad', codigo: 532 },
+      ],
+      siexJustificacion: [1],
+      siexTipoProducto: 1,
+      siexUnidad: 18,
+      siexEficacia: 1,
+      siexEstadoFenologico: 8,
+    });
+  });
+
+  it('sin nombre comercial, usa el número de registro', () => {
+    expect(fitosanitarioDesdeTratamFito(datos({ nombreComercial: undefined }), nombre, null).productoComercial).toBe('Nº de registro 25100');
+  });
+
+  it('pasa g/ha a kg/ha y cc/hL a L/hL', () => {
+    expect(fitosanitarioDesdeTratamFito(datos({ dosis: 500, unidad: 49 }), nombre, null)).toMatchObject({ dosis: 0.5, dosisUnidad: 'kg/ha' });
+    expect(fitosanitarioDesdeTratamFito(datos({ dosis: 250, unidad: 64 }), nombre, null)).toMatchObject({ dosis: 0.25, dosisUnidad: 'L/hL' });
+  });
+
+  it('una cantidad en una unidad por hectárea (L/ha) se toma como la dosis', () => {
+    expect(fitosanitarioDesdeTratamFito(datos({ dosis: undefined, cantidad: 0.5, unidad: 18 }), nombre, null)).toMatchObject({ dosis: 0.5, dosisUnidad: 'L/ha' });
+  });
+
+  it('sin plazo de seguridad, con una unidad que el formato antiguo no tiene o sin plaga, no rellena nada', () => {
+    expect(fitosanitarioDesdeTratamFito(datos({ plazoSeguridadDias: undefined }), nombre, null)).toBeNull();
+    expect(fitosanitarioDesdeTratamFito(datos({ unidad: 24 }), nombre, null)).toBeNull();
+    expect(fitosanitarioDesdeTratamFito({ ...datos(), problematica: {} }, nombre, null)).toBeNull();
+    expect(fitosanitarioDesdeTratamFito({ ...datos(), productos: [] }, nombre, null)).toBeNull();
   });
 });

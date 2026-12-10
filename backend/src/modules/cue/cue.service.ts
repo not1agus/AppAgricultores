@@ -1,5 +1,5 @@
 import { env, getSupabaseServiceClient } from '../../config';
-import { NotFoundError } from '../../common/errors';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../common/errors';
 import { explotacionesService } from '../explotaciones/explotaciones.service';
 import { fincasService } from '../fincas/fincas.service';
 import {
@@ -13,6 +13,8 @@ import {
   construirCuaderno,
   paraValidar,
   partirPorCultivo,
+  serializarConElementos,
+  serializarElemento,
 } from './cue.builder';
 import { type EstadoCue, avisosDeCatalogo, avisosDeElemento, calcularEstado, hashDe, referenciasDeCatalogo } from './cue.estado';
 import { type Aviso, type CueSeccion, SECCION_POR_TIPO, SECCIONES_DATOS_EXPLOTACION, type TipoActividadCue } from './cue.types';
@@ -20,6 +22,8 @@ import { validarCuaderno } from './cue.validator';
 import { type CatalogosMigracion, type Migracion, migrarFitosanitario } from './cue.migracion-fito';
 import type { Fitosanitario } from '../actividades/actividades.types';
 import { collectPages } from '../catalogos/catalogos.types';
+import { MAX_LOTE_BYTES, estadoTrasResultado, explicarError, planEnvio, puedeComprobar, repartirEnLotes, resultadosDeEnvio } from './cue.cola';
+import { clienteIuws } from './cue.iuws.servidor';
 
 export interface EstadoParte {
   id: string;
@@ -51,7 +55,7 @@ export interface ResumenExplotacionCue {
 
 interface ParteRow {
   id: string;
-  actividad_id: string;
+  actividad_id: string | null;
   seccion: CueSeccion;
   clave_cultivo: string;
   id_ajena: number | string;
@@ -62,7 +66,7 @@ interface ParteRow {
 
 const aParte = (r: ParteRow): ParteGuardada & { estado: EstadoCue; ultimoHash: string | null } => ({
   id: r.id,
-  actividadId: r.actividad_id,
+  actividadId: r.actividad_id ?? '',
   seccion: r.seccion,
   claveCultivo: r.clave_cultivo,
   idAjena: Number(r.id_ajena),
@@ -222,7 +226,39 @@ export const cueService = {
   async estadoActividad(actividadId: string, userId: string): Promise<EstadoActividadCue> {
     const leida = await leerActividad(actividadId);
     await fincasService.assertMember(leida.fincaId, userId);
-    if (!leida.actividad) return { estado: 'no_aplica', partes: [], avisos: [] };
+    return (await evaluarActividad(actividadId, leida)).resultado;
+  },
+
+  enviar: (explotacionId: string, userId: string) => enviarExplotacion(explotacionId, userId),
+  envios: (explotacionId: string, userId: string) => verEnvios(explotacionId, userId, false),
+  comprobar: (explotacionId: string, userId: string) => verEnvios(explotacionId, userId, true),
+
+  /**
+   * Propuesta de datos del cuaderno a partir del tratamiento antiguo (formulario
+   * fitosanitario). null si la actividad ya tiene datos del cuaderno o no es un tratamiento.
+   */
+  propuestaDesdeFitosanitario: propuestaDesdeFitosanitario,
+
+  /** Cuántas partes hay en cada estado en la explotación y el plazo del mes. */
+  async resumenExplotacion(explotacionId: string, userId: string): Promise<ResumenExplotacionCue> {
+    await explotacionesService.assertMiembro(explotacionId, userId);
+    return resumenDe(explotacionId);
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Evaluación de una actividad: partes, JSON, avisos y estado
+// ---------------------------------------------------------------------------
+
+interface Evaluacion {
+  resultado: EstadoActividadCue;
+  /** JSON (texto) y hash del elemento de cada parte, por id de parte. */
+  elementos: Map<string, { texto: string; hash: string }>;
+}
+
+async function evaluarActividad(actividadId: string, leida: ActividadLeida): Promise<Evaluacion> {
+    const elementos = new Map<string, { texto: string; hash: string }>();
+    if (!leida.actividad) return { resultado: { estado: 'no_aplica', partes: [], avisos: [] }, elementos };
 
     const guardadas = await asignarPartes(repoPartes, actividadId, partirPorCultivo(leida.actividad));
     const conEstado = new Map((await repoPartes.listar(actividadId)).map((p) => [p.id, p as ReturnType<typeof aParte>]));
@@ -235,9 +271,12 @@ export const cueService = {
         mensaje: 'Falta la explotación de la finca: créala en Editar finca → Cuaderno de la Junta.',
       };
       return {
-        estado: 'incompleta',
-        avisos: [aviso],
-        partes: guardadas.map((g) => ({ id: g.id, idAjena: g.idAjena, claveCultivo: g.claveCultivo, estado: 'incompleta', avisos: [] })),
+        elementos,
+        resultado: {
+          estado: 'incompleta',
+          avisos: [aviso],
+          partes: guardadas.map((g) => ({ id: g.id, idAjena: g.idAjena, claveCultivo: g.claveCultivo, estado: 'incompleta', avisos: [] })),
+        },
       };
     }
 
@@ -269,21 +308,22 @@ export const cueService = {
       const suyos = avisosDeElemento(avisos, prefijo, p.borrar);
       const elemento = (cuaderno.CUADERNO[0]![bloque(p.seccion)] as Record<string, unknown[]>)[p.seccion]![i];
       const guardada = conEstado.get(guardadas.find((g) => g.idAjena === p.idAjena)!.id)!;
-      const estado = calcularEstado(guardada, hashDe(elemento), suyos);
+      const hash = hashDe(elemento);
+      const estado = calcularEstado(guardada, hash, suyos);
       if (estado !== guardada.estado) {
         const { error } = await supabase.from('cue_partes').update({ estado }).eq('id', guardada.id);
         if (error) throw error;
       }
+      if (!p.borrar) elementos.set(guardada.id, { texto: serializarElemento(elemento), hash });
       resultado.push({ id: guardada.id, idAjena: p.idAjena, claveCultivo: p.claveCultivo, estado, avisos: suyos });
     }
-    return { estado: peor(resultado.filter((r) => r.estado !== 'borrada').map((r) => r.estado)), partes: resultado, avisos: [] };
-  },
+    return {
+      elementos,
+      resultado: { estado: peor(resultado.filter((r) => r.estado !== 'borrada').map((r) => r.estado)), partes: resultado, avisos: [] },
+    };
+}
 
-  /**
-   * Propuesta de datos del cuaderno a partir del tratamiento antiguo (formulario
-   * fitosanitario). null si la actividad ya tiene datos del cuaderno o no es un tratamiento.
-   */
-  async propuestaDesdeFitosanitario(actividadId: string, userId: string): Promise<Migracion | null> {
+async function propuestaDesdeFitosanitario(actividadId: string, userId: string): Promise<Migracion | null> {
     const supabase = getSupabaseServiceClient();
     const { data, error } = await supabase
       .from('actividades')
@@ -320,18 +360,280 @@ export const cueService = {
       catalogos[f.catalogo]?.push({ codigo: f.codigo, descripcion: f.descripcion });
     }
     return migrarFitosanitario(fila.fitosanitario, catalogos);
-  },
+}
 
-  /** Cuántas partes hay en cada estado en la explotación y el plazo del mes. */
-  async resumenExplotacion(explotacionId: string, userId: string): Promise<ResumenExplotacionCue> {
-    await explotacionesService.assertMiembro(explotacionId, userId);
-    const { data, error } = await getSupabaseServiceClient()
-      .from('cue_partes')
-      .select('estado, actividades!inner(explotacion_id)')
-      .eq('actividades.explotacion_id', explotacionId);
+// ---------------------------------------------------------------------------
+// Resumen, envío y respuestas de la Junta
+// ---------------------------------------------------------------------------
+
+const TROZO_IN = 200;
+
+async function idsDeActividades(explotacionId: string): Promise<Array<{ id: string }>> {
+  const { data, error } = await getSupabaseServiceClient().from('actividades').select('id').eq('explotacion_id', explotacionId);
+  if (error) throw error;
+  return (data ?? []) as Array<{ id: string }>;
+}
+
+interface ParteFila extends ParteRow {
+  ultimo_enviado: string | null;
+  motivo_rechazo: string | null;
+}
+const COLUMNAS_PARTE_ENVIO = `${COLUMNAS_PARTE}, ultimo_enviado, motivo_rechazo`;
+
+/** Partes de las actividades de la explotación más sus "tumbas" (actividades borradas). */
+async function partesDeExplotacion(explotacionId: string, actividadIds: string[]): Promise<ParteFila[]> {
+  const supabase = getSupabaseServiceClient();
+  const filas: ParteFila[] = [];
+  for (let i = 0; i < actividadIds.length; i += TROZO_IN) {
+    const { data, error } = await supabase.from('cue_partes').select(COLUMNAS_PARTE_ENVIO).in('actividad_id', actividadIds.slice(i, i + TROZO_IN));
     if (error) throw error;
-    const porEstado: Partial<Record<EstadoCue, number>> = {};
-    for (const r of (data ?? []) as { estado: EstadoCue }[]) porEstado[r.estado] = (porEstado[r.estado] ?? 0) + 1;
-    return { porEstado, pendientes: (porEstado.lista ?? 0) + (porEstado.incompleta ?? 0), plazo: finDeMes() };
-  },
-};
+    filas.push(...((data ?? []) as ParteFila[]));
+  }
+  const { data, error } = await supabase.from('cue_partes').select(COLUMNAS_PARTE_ENVIO).eq('explotacion_id', explotacionId).is('actividad_id', null);
+  if (error) throw error;
+  filas.push(...((data ?? []) as ParteFila[]));
+  return filas;
+}
+
+async function resumenDe(explotacionId: string): Promise<ResumenExplotacionCue> {
+  const actividades = await idsDeActividades(explotacionId);
+  const partes = await partesDeExplotacion(explotacionId, actividades.map((a) => a.id));
+  const porEstado: Partial<Record<EstadoCue, number>> = {};
+  for (const r of partes) porEstado[r.estado] = (porEstado[r.estado] ?? 0) + 1;
+  return { porEstado, pendientes: (porEstado.lista ?? 0) + (porEstado.incompleta ?? 0), plazo: finDeMes() };
+}
+
+/** Tipo que ya no va al cuaderno: lo enviado se borra en la Junta, lo demás se quita. */
+async function retirarPartes(actividadId: string): Promise<void> {
+  const supabase = getSupabaseServiceClient();
+  const { error: e1 } = await supabase.from('cue_partes').delete().eq('actividad_id', actividadId).is('ultimo_enviado', null);
+  if (e1) throw e1;
+  const { error: e2 } = await supabase
+    .from('cue_partes')
+    .update({ borrar: true, estado: 'lista' })
+    .eq('actividad_id', actividadId)
+    .eq('borrar', false);
+  if (e2) throw e2;
+}
+
+async function assertPuedeEnviar(explotacionId: string, userId: string): Promise<{ entorno: string }> {
+  const { row, puedeEnviar } = await explotacionesService.assertMiembro(explotacionId, userId);
+  if (!puedeEnviar) {
+    throw new ForbiddenError('No tienes permiso para enviar el cuaderno de esta explotación a la Junta.', 'CUE_SIN_PERMISO');
+  }
+  return row as { entorno: string };
+}
+
+export interface ResultadoEnvio {
+  /** Anotaciones mandadas a la Junta en este envío. */
+  enviadas: number;
+  /** Peticiones hechas a `crear` (una por lote de 2 MB). */
+  peticiones: number;
+}
+
+async function enviarExplotacion(explotacionId: string, userId: string): Promise<ResultadoEnvio> {
+  const row = await assertPuedeEnviar(explotacionId, userId);
+  const { config, iuws } = clienteIuws();
+  if (row.entorno !== config.entorno) {
+    throw new BadRequestError('Esta explotación es de otro entorno (real o de pruebas) que el de la conexión con la Junta.', 'IUWS_OTRO_ENTORNO');
+  }
+
+  // Partes al día: se recalculan todas las actividades de la explotación antes de mandar.
+  const actividades = await idsDeActividades(explotacionId);
+  const elementos = new Map<string, { texto: string; hash: string }>();
+  for (const { id } of actividades) {
+    const leida = await leerActividad(id);
+    if (!leida.actividad) {
+      await retirarPartes(id);
+      continue;
+    }
+    for (const [parteId, e] of (await evaluarActividad(id, leida)).elementos) elementos.set(parteId, e);
+  }
+
+  const partes = await partesDeExplotacion(explotacionId, actividades.map((a) => a.id));
+  const plan = planEnvio(
+    partes.map((p) => ({
+      id: p.id,
+      seccion: p.seccion,
+      idAjena: Number(p.id_ajena),
+      estado: p.estado,
+      borrar: p.borrar,
+      ultimoEnviado: p.ultimo_enviado,
+      elemento: elementos.get(p.id)?.texto ?? null,
+    })),
+  );
+  if (plan.length === 0) return { enviadas: 0, peticiones: 0 };
+
+  const explotacion = await explotacionCue(explotacionId, new Date().getUTCFullYear());
+  const base = Buffer.byteLength(serializarConElementos(explotacion, []));
+  const lotes = repartirEnLotes(plan, (e) => Buffer.byteLength(e.texto), base, MAX_LOTE_BYTES);
+  const supabase = getSupabaseServiceClient();
+  let enviadas = 0;
+
+  for (const lote of lotes) {
+    const { idPeticion } = await iuws.crear(serializarConElementos(explotacion, lote));
+    const { data: envio, error } = await supabase
+      .from('cue_envios')
+      .insert({ explotacion_id: explotacionId, id_peticion: idPeticion, enviado_por: userId })
+      .select('id')
+      .single();
+    if (error) throw error;
+    const envioId = (envio as { id: string }).id;
+    const { error: e2 } = await supabase.from('cue_envio_partes').insert(lote.map((p, orden) => ({ envio_id: envioId, parte_id: p.id, orden })));
+    if (e2) throw e2;
+    for (const p of lote) {
+      const cambios: Record<string, unknown> = { estado: 'enviada', motivo_rechazo: null, explotacion_id: explotacionId };
+      if (!p.borrar) {
+        cambios.ultimo_enviado = p.texto;
+        cambios.ultimo_hash = elementos.get(p.id)!.hash;
+      }
+      const { error: e3 } = await supabase.from('cue_partes').update(cambios).eq('id', p.id);
+      if (e3) throw e3;
+    }
+    enviadas += lote.length;
+  }
+  return { enviadas, peticiones: lotes.length };
+}
+
+export interface EnvioCue {
+  id: string;
+  enviadoAt: string;
+  /** null mientras la Junta no lo ha procesado. */
+  codigoResultado: string | null;
+  anotaciones: number;
+}
+
+export interface RechazoCue {
+  parteId: string;
+  /** null si la actividad ya se borró en Campolivo (era un Borrar). */
+  actividadId: string | null;
+  fincaId: string | null;
+  idAjena: number;
+  motivo: string;
+}
+
+export interface EnviosExplotacionCue {
+  resumen: ResumenExplotacionCue;
+  puedeEnviar: boolean;
+  /** Anotaciones borradas en Campolivo que faltan por borrar en la Junta. */
+  pendientesDeBorrar: number;
+  /** Desde el día 20 del mes, si queda algo por enviar. */
+  recordatorio: boolean;
+  envios: EnvioCue[];
+  rechazos: RechazoCue[];
+}
+
+interface EnvioFila {
+  id: string;
+  id_peticion: string | null;
+  enviado_at: string;
+  codigo_resultado: string | null;
+  comprobado_at: string | null;
+}
+
+const RESULTADOS_VALIDOS = new Set(['OK', 'PARCIAL', 'FALLO']);
+
+/** Pregunta a la Junta por un envío sin resultado (como mucho una vez por minuto). */
+async function comprobarEnvio(envio: EnvioFila, explotacionId: string): Promise<void> {
+  if (envio.codigo_resultado || !envio.id_peticion || !puedeComprobar(envio.comprobado_at)) return;
+  const supabase = getSupabaseServiceClient();
+  const { error: e0 } = await supabase.from('cue_envios').update({ comprobado_at: new Date().toISOString() }).eq('id', envio.id);
+  if (e0) throw e0;
+
+  const estado = await clienteIuws().iuws.comprobarEstado(envio.id_peticion);
+  if (estado.estado === 'pendiente') return;
+
+  const { data, error } = await supabase
+    .from('cue_envio_partes')
+    .select('orden, cue_partes!inner(id, seccion, id_ajena, borrar)')
+    .eq('envio_id', envio.id)
+    .order('orden');
+  if (error) throw error;
+  const enviadas = (data ?? []) as unknown as Array<{ cue_partes: { id: string; seccion: CueSeccion; id_ajena: number | string; borrar: boolean } }>;
+  const resultados = resultadosDeEnvio(
+    estado,
+    enviadas.map((e) => ({ seccion: e.cue_partes.seccion, idAjena: Number(e.cue_partes.id_ajena) })),
+  );
+
+  let idCuaderno: number | null = null;
+  for (const { cue_partes: p } of enviadas) {
+    const r = resultados.get(Number(p.id_ajena));
+    if (!r) continue;
+    idCuaderno ??= r.idCuaderno;
+    const { error: e1 } = await supabase
+      .from('cue_partes')
+      .update({
+        estado: estadoTrasResultado(p.borrar, r.estado),
+        motivo_rechazo:
+          r.estado === 'rechazada'
+            ? r.errores.length
+              ? r.errores.map((e) => explicarError(e.codigo, e.texto)).join('\n')
+              : 'La Junta la ha rechazado sin dar el motivo.'
+            : null,
+      })
+      .eq('id', p.id);
+    if (e1) throw e1;
+  }
+  if (idCuaderno !== null) {
+    const { error: e2 } = await supabase.from('explotaciones').update({ id_cuaderno: idCuaderno }).eq('id', explotacionId).is('id_cuaderno', null);
+    if (e2) throw e2;
+  }
+  const codigo = RESULTADOS_VALIDOS.has(estado.codigoResultado) ? estado.codigoResultado : 'FALLO';
+  // Solo el detalle: los cuadernos devueltos repiten datos personales del titular.
+  const { error: e3 } = await supabase.from('cue_envios').update({ codigo_resultado: codigo, respuesta: { detalle: estado.detalle } }).eq('id', envio.id);
+  if (e3) throw e3;
+}
+
+async function verEnvios(explotacionId: string, userId: string, comprobar: boolean): Promise<EnviosExplotacionCue> {
+  const { puedeEnviar } = await explotacionesService.assertMiembro(explotacionId, userId);
+  const supabase = getSupabaseServiceClient();
+  const leerEnvios = async (): Promise<EnvioFila[]> => {
+    const { data, error } = await supabase
+      .from('cue_envios')
+      .select('id, id_peticion, enviado_at, codigo_resultado, comprobado_at')
+      .eq('explotacion_id', explotacionId)
+      .order('enviado_at', { ascending: false })
+      .limit(20);
+    if (error) throw error;
+    return (data ?? []) as EnvioFila[];
+  };
+
+  let envios = await leerEnvios();
+  if (comprobar && envios.some((e) => !e.codigo_resultado)) {
+    for (const e of envios.filter((x) => !x.codigo_resultado)) await comprobarEnvio(e, explotacionId);
+    envios = await leerEnvios();
+  }
+
+  const anotaciones = new Map<string, number>();
+  if (envios.length) {
+    const { data, error } = await supabase.from('cue_envio_partes').select('envio_id').in('envio_id', envios.map((e) => e.id));
+    if (error) throw error;
+    for (const r of (data ?? []) as Array<{ envio_id: string }>) anotaciones.set(r.envio_id, (anotaciones.get(r.envio_id) ?? 0) + 1);
+  }
+
+  const actividades = await idsDeActividades(explotacionId);
+  const partes = await partesDeExplotacion(explotacionId, actividades.map((a) => a.id));
+  const resumen = await resumenDe(explotacionId);
+  const rechazadas = partes.filter((p) => p.estado === 'rechazada');
+  const fincaDe = new Map<string, string>();
+  const conActividad = [...new Set(rechazadas.map((p) => p.actividad_id).filter((id): id is string => id !== null))];
+  if (conActividad.length) {
+    const { data, error } = await supabase.from('actividades').select('id, parcelas!inner(finca_id)').in('id', conActividad.slice(0, TROZO_IN));
+    if (error) throw error;
+    for (const a of (data ?? []) as unknown as Array<{ id: string; parcelas: { finca_id: string } }>) fincaDe.set(a.id, a.parcelas.finca_id);
+  }
+  return {
+    resumen,
+    puedeEnviar,
+    pendientesDeBorrar: partes.filter((p) => p.actividad_id === null && p.borrar && p.estado !== 'borrada').length,
+    recordatorio: new Date().getUTCDate() >= 20 && resumen.pendientes > 0,
+    envios: envios.map((e) => ({ id: e.id, enviadoAt: e.enviado_at, codigoResultado: e.codigo_resultado, anotaciones: anotaciones.get(e.id) ?? 0 })),
+    rechazos: rechazadas.map((p) => ({
+      parteId: p.id,
+      actividadId: p.actividad_id,
+      fincaId: p.actividad_id ? (fincaDe.get(p.actividad_id) ?? null) : null,
+      idAjena: Number(p.id_ajena),
+      motivo: p.motivo_rechazo ?? 'La Junta no ha dado el motivo.',
+    })),
+  };
+}

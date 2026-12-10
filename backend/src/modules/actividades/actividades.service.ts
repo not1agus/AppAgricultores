@@ -1,6 +1,7 @@
 import { getSupabaseServiceClient } from '../../config';
 import {
   BadRequestError,
+  ConflictError,
   ForbiddenError,
   NotFoundError,
 } from '../../common/errors';
@@ -12,12 +13,15 @@ import { onlyNewCodigos, siexCodigosOf } from '../catalogos/catalogos.types';
 import { fincasService } from '../fincas/fincas.service';
 import { dgcsDeTipo } from '../cue/cue.types';
 import { validarDatosCue, validarDatosDgc } from '../cue/cue.secciones/secciones';
+import { fitosanitarioDesdeTratamFito } from '../cue/cue.migracion-fito';
+import type { TratamFitoDatos } from '../cue/cue.secciones/tratamFito.types';
 import {
   Actividad,
   ActividadDgcInput,
   ActividadRow,
   ActividadType,
   CreateActividadInput,
+  Fitosanitario,
   ListActividadesQuery,
   UpdateActividadInput,
   resolverDgcs,
@@ -184,6 +188,44 @@ function datosCueValidados(tipo: ActividadType, datosCue: Record<string, unknown
   return { datos, dgcs: dgcsValidadas };
 }
 
+/**
+ * Tratamiento guardado con el formulario nuevo (datos del cuaderno): rellena también el
+ * formato antiguo, que todavía leen la exportación en PDF/Excel y el aviso del plazo de
+ * seguridad. undefined si no aplica (otro tipo, sin datos del cuaderno).
+ */
+async function fitoAntiguoDesdeCue(
+  tipo: string,
+  datos: Record<string, unknown> | null | undefined,
+  dgcs: ActividadDgcInput[] | undefined,
+): Promise<Fitosanitario | null | undefined> {
+  if (tipo !== 'tratamiento_fitosanitario' || !datos) return undefined;
+  const d = datos as TratamFitoDatos;
+  const p = d.productos?.[0];
+  const pares: Array<[string, number]> = [
+    ...(p ? ([['unidad', p.unidad], ['tipo_producto', p.tipoProducto]] as Array<[string, number]>) : []),
+    ...(d.problematica?.plagas ?? []).map((c): [string, number] => ['plaga', c]),
+    ...(d.problematica?.enfermedades ?? []).map((c): [string, number] => ['enfermedad', c]),
+    ...(d.problematica?.malasHierbas ?? []).map((c): [string, number] => ['mala_hierba', c]),
+    ...(d.problematica?.reguladores ?? []).map((c): [string, number] => ['regulador', c]),
+    ...(d.justificaciones ?? []).map((c): [string, number] => ['justificacion', c]),
+    ...(d.eficacia !== undefined ? ([['eficacia', d.eficacia]] as Array<[string, number]>) : []),
+  ];
+  const nombres = new Map<string, string>();
+  if (pares.length) {
+    const { data, error } = await getSupabaseServiceClient()
+      .from('siex_catalogos')
+      .select('catalogo, codigo, descripcion')
+      .in('catalogo', [...new Set(pares.map(([c]) => c))])
+      .in('codigo', [...new Set(pares.map(([, n]) => n))]);
+    if (error) throw error;
+    for (const r of (data ?? []) as Array<{ catalogo: string; codigo: number; descripcion: string }>) {
+      nombres.set(`${r.catalogo}:${r.codigo}`, r.descripcion);
+    }
+  }
+  const estado = dgcs?.find((x) => typeof x.datos?.estadoFenologico === 'number')?.datos?.estadoFenologico;
+  return fitosanitarioDesdeTratamFito(d, (c, n) => nombres.get(`${c}:${n}`), typeof estado === 'number' ? estado : null);
+}
+
 /** Comprobación en el servidor de cuántas DGC admite el tipo (al editar, zod no ve la fila). */
 function assertCardinalidad(tipo: ActividadType, n: number): void {
   const c = dgcsDeTipo(tipo);
@@ -222,6 +264,20 @@ async function loadWithFincaOrThrow(
     throw new NotFoundError('Actividad no encontrada.', 'ACTIVIDAD_NOT_FOUND');
   }
   return data as unknown as ActividadWithFinca;
+}
+
+/**
+ * La actividad ya creada con ese id por el mismo usuario (reenvío de la cola sin
+ * conexión), o null si no existe. Un id de otro usuario es un choque: 409.
+ */
+async function existenteParaReenvio(id: string, userId: string): Promise<Actividad | null> {
+  const { data, error } = await getSupabaseServiceClient().from('actividades').select('id').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const row = await loadWithFincaOrThrow(id);
+  if (row.created_by !== userId) throw new ConflictError('Ese identificador ya está en uso.', 'ACTIVIDAD_ID_EN_USO');
+  await fincasService.assertMember(row.parcelas.finca_id, userId);
+  return presentOne(row);
 }
 
 async function assertCanMutate(
@@ -284,6 +340,11 @@ export const actividadesService = {
   },
 
   async create(userId: string, input: CreateActividadInput): Promise<Actividad> {
+    // Reenvío de la cola sin conexión: la actividad ya existe con el id del móvil.
+    if (input.id) {
+      const yaCreada = await existenteParaReenvio(input.id, userId);
+      if (yaCreada) return yaCreada;
+    }
     const deDgcs = await parcelasDeDgcs((input.dgcs ?? []).map((d) => d.dgcId));
     const parcelaId = input.parcelaId ?? deDgcs[0]?.parcelaId;
     if (!parcelaId) throw new BadRequestError('Falta la parcela.', 'PARCELA_REQUIRED');
@@ -304,19 +365,25 @@ export const actividadesService = {
     const { data, error } = await supabase
       .from('actividades')
       .insert({
+        ...(input.id ? { id: input.id } : {}),
         parcela_id: parcelaId,
         type: input.type,
         performed_at: input.performedAt,
         description: input.description ?? null,
         cost_eur: input.costEur ?? null,
         photos: assertOwnPhotos('actividades', input.photos, userId),
-        fitosanitario: input.fitosanitario ?? null,
+        fitosanitario: input.fitosanitario ?? (await fitoAntiguoDesdeCue(input.type, validados.datos, validados.dgcs)) ?? null,
         datos_cue: validados.datos ?? null,
         campana_id: input.campanaId ?? null,
         created_by: userId,
       })
       .select(ACTIVIDAD_COLUMNS)
       .single();
+    if (error?.code === '23505' && input.id) {
+      // La misma petición llegó dos veces a la vez: gana la primera.
+      const yaCreada = await existenteParaReenvio(input.id, userId);
+      if (yaCreada) return yaCreada;
+    }
     if (error || !data) {
       throw error ?? new Error('Failed to create actividad');
     }
@@ -378,6 +445,11 @@ export const actividadesService = {
 
     const validados = datosCueValidados(resultingType as ActividadType, input.datosCue, input.dgcs);
     if (input.datosCue !== undefined) patch['datos_cue'] = validados.datos ?? null;
+    if (input.datosCue !== undefined && input.fitosanitario === undefined) {
+      const antiguo = await fitoAntiguoDesdeCue(resultingType, validados.datos, validados.dgcs);
+      // Si no sale completo (p. ej. sin plazo de seguridad), se queda el que ya había.
+      if (antiguo || (antiguo === null && !row.fitosanitario)) patch['fitosanitario'] = antiguo;
+    }
     // Quién edita, para el historial (el trigger lo lee de aquí; con service_role no hay auth.uid()).
     // Antes de tocar las DGC, para que sus filas del historial también lleven a este usuario.
     {

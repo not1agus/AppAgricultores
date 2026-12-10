@@ -43,6 +43,10 @@ export const productoFitoSchema = z
     dosis: decimal(5, 3).optional(),
     cantidad: decimal(6, 2).optional(),
     unidad: entero(2),
+    // Solo de la app (no están en ProductosFito de la Junta y nunca se envían): el nombre
+    // de la etiqueta y el plazo de seguridad, para la exportación y el aviso de recolección.
+    nombreComercial: z.string().trim().min(1).max(200).optional(),
+    plazoSeguridadDias: z.number().int().min(0).max(365).optional(),
   })
   .strict()
   .refine((p) => !(p.dosis !== undefined && p.cantidad !== undefined), {

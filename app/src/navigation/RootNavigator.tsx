@@ -14,6 +14,7 @@ import { EditActividadScreen } from '@/screens/EditActividadScreen';
 import { EditCampanaScreen } from '@/screens/EditCampanaScreen';
 import { EditFincaScreen } from '@/screens/EditFincaScreen';
 import { ExplotacionScreen } from '@/screens/ExplotacionScreen';
+import { EnvioCueScreen } from '@/screens/EnvioCueScreen';
 import { EditParcelaScreen } from '@/screens/EditParcelaScreen';
 import { EditTransaccionScreen } from '@/screens/EditTransaccionScreen';
 import { AiAssistantScreen } from '@/screens/AiAssistantScreen';
@@ -100,6 +101,7 @@ function MainNavigator({ showOnboarding }: { showOnboarding: boolean }): JSX.Ele
           presentation: 'modal',
         })}
       />
+      <MainStack.Screen name="EnvioCue" component={EnvioCueScreen} options={{ title: 'Envíos a la Junta', presentation: 'modal' }} />
       <MainStack.Screen
         name="FincaMembers"
         component={FincaMembersScreen}

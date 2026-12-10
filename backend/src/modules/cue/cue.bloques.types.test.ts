@@ -33,6 +33,17 @@ describe('productoFitoSchema', () => {
   });
 });
 
+describe('productoFitoSchema: datos solo de la app', () => {
+  it('admite el nombre comercial y el plazo de seguridad (no van a la Junta)', () => {
+    const r = productoFitoSchema.safeParse({ tipoProducto: 1, unidad: 18, dosis: 1, nombreComercial: 'Producto X', plazoSeguridadDias: 7 });
+    expect(r.success).toBe(true);
+  });
+  it('el plazo de seguridad es un entero de 0 a 365', () => {
+    expect(productoFitoSchema.safeParse({ tipoProducto: 1, unidad: 18, dosis: 1, plazoSeguridadDias: 1.5 }).success).toBe(false);
+    expect(productoFitoSchema.safeParse({ tipoProducto: 1, unidad: 18, dosis: 1, plazoSeguridadDias: 400 }).success).toBe(false);
+  });
+});
+
 describe('aplicadorSchema', () => {
   const base = { numRopo: '0123456789AB', equipo: { aplicacionManual: false } };
 

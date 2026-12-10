@@ -493,6 +493,13 @@
 > - **Idempotencia al crear:** una actividad creada sin conexión y reenviada por la cola crea dos filas (y dos IdAjena). Hace falta un id generado en el móvil o una clave de idempotencia, y que crear actividad + DGC sea atómico (RPC o transacción).
 > - **Partes al día:** hoy `cue_partes` solo se crea y actualiza al consultar el estado de una actividad. El envío tiene que recalcular las partes de toda la explotación antes de mandar (y el resumen, contar con ellas).
 > - **Borrado:** `cue_partes` se borra en cascada con la actividad, y cambiar el tipo a "otro" no marca sus partes para borrar. Elegir: borrado lógico de actividades o partes "tumba" que sobrevivan hasta que la Junta confirme el `Borrar`.
+> **Decidido el 10/12/2026:**
+> - **Envío manual** (lo eligió el dueño): botón "Enviar a la Junta" en la explotación que manda todo lo pendiente. Sin envíos automáticos al guardar.
+> - **Borrar lo ya enviado lo borra en la Junta** (lo eligió el dueño): la actividad desaparece de la app; sus partes ya enviadas quedan como "tumba" (`actividad_id` nulo, `borrar=true`, con su `explotacion_id`) hasta que la Junta confirma el `Borrar`. Las nunca enviadas se borran con la actividad. Cambiar el tipo a uno sin sección hace lo mismo con sus partes.
+> - **Idempotencia:** la app genera el `id` (UUID) de cada actividad nueva; crear con un `id` que ya existe en la misma finca devuelve la existente sin duplicar.
+> - **Partes al día:** "Enviar" recalcula antes las partes de todas las actividades de la explotación.
+> - **Respuestas sin bucle** (regla del entorno del FEGA): no hay proceso cada minuto. `comprobarEstado` se llama solo cuando alguien abre la pantalla de envíos o pulsa "Comprobar", como mucho una vez por envío y minuto (`cue_envios.comprobado_at`).
+> - **Recordatorio del día 20:** aviso dentro de la pantalla de envíos (sin notificaciones push por ahora).
 > - **Orden de despliegue:** migraciones 0016-0022 (probadas antes en una rama de Supabase, en especial el trigger de 0021) → carga de catálogos (`catalogos.carga.ts`) → backend.
 
 **Files:**

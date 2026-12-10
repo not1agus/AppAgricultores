@@ -103,6 +103,29 @@ describe('reglas de los bloques comunes en el cuaderno', () => {
     );
   });
 
+  it('con Cantidad, una unidad por hectárea (L/ha) avisa: la Junta solo admite L, kg, uds., difusores, tabletas o trampas', () => {
+    const c = cuadernoTratamFitoValido();
+    const p = c.CUADERNO[0]!.ActividadesExplotacion.TratamFito[0]!.ProductosFito[0] as Record<string, unknown>;
+    p.Cantidad = 0.5;
+    p.Unidad = 18;
+    expect(aplicarReglas(c, CONTEXTO_VACIO)).toContainEqual(
+      expect.objectContaining({
+        regla: 'R-TratamFito-90',
+        nivel: 'obligatorio',
+        ruta: 'CUADERNO[0].ActividadesExplotacion.TratamFito[0].ProductosFito[0].Unidad',
+      }),
+    );
+  });
+
+  it('con Dosis, L/ha no avisa', () => {
+    const c = cuadernoTratamFitoValido();
+    const p = c.CUADERNO[0]!.ActividadesExplotacion.TratamFito[0]!.ProductosFito[0] as Record<string, unknown>;
+    delete p.Cantidad;
+    p.Dosis = 0.5;
+    p.Unidad = 18;
+    expect(aplicarReglas(c, CONTEXTO_VACIO).filter((a) => a.regla === 'R-TratamFito-90')).toEqual([]);
+  });
+
   it('validarCuaderno incluye las reglas', () => {
     const c = cuadernoTratamFitoValido();
     (c.CUADERNO[0]!.ActividadesExplotacion.TratamFito[0]!.ProductosFito[0] as Record<string, unknown>).Dosis = 1;

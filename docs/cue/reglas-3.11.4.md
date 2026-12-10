@@ -4,7 +4,9 @@ Generado con `herramientas/extraer-reglas.js` a partir de las observaciones de `
 
 Tipos: `exclusion` (nunca los dos), `al_menos_uno`, `condicional` (obligatorio según otro dato), `entre_secciones` (exige otra actividad) y `formato` (forma del grupo).
 
-## Reglas (69)
+## Reglas (70)
+
+Las filas con número 90 o más no salen del Excel: las devolvió el IUWS de integración y se añadieron a mano.
 
 | Id | Ruta | Tipo | Observación del Excel |
 |---|---|---|---|
@@ -52,6 +54,7 @@ Tipos: `exclusion` (nunca los dos), `al_menos_uno`, `condicional` (obligatorio s
 | R-TratamFito-10 | `CUADERNO.ActividadesExplotacion.TratamFito.ProductosFito.NumRegistro` | condicional | Obligatorio para productos fitosanitarios |
 | R-TratamFito-11 | `CUADERNO.ActividadesExplotacion.TratamFito.ProductosFito.MateriaActivaFormulado.MateriaActiva` | condicional | Obligatorio para tipo de producto Auntorización excepcional (4) |
 | R-TratamFito-12 | `CUADERNO.ActividadesExplotacion.TratamFito.ProductosFito.Dosis` | exclusion | Se debe marcar Dosis o Cantidad, nunca ambas |
+| R-TratamFito-90 | `CUADERNO.ActividadesExplotacion.TratamFito.ProductosFito.Unidad` | condicional | (IUWS, 10/12/2026) Con Cantidad, Unidad solo 4, 5, 11, 25, 26 o 27 |
 | R-TratamFito-14 | `CUADERNO.ActividadesExplotacion.TratamFito.IdentificadorAplicador.EquipoAplicador.NumROMA` | exclusion | Se indicará o NumROMA o NumREGANIP pero nunca ambos |
 | R-Fertilizacion-01 | `CUADERNO.ActividadesExplotacion.Fertilizacion.MaterialFertilizante` | condicional | Obligatorio en caso de que no se indique la buena práctica de abonado en verde |
 | R-Fertilizacion-03 | `CUADERNO.ActividadesExplotacion.Fertilizacion.EquipoAplicador.NumROMA` | exclusion | Se indicará o NumROMA o NumREGFER pero nunca ambos |

@@ -24,6 +24,8 @@ import {
 } from '@/services/actividades.service';
 import { Campana, campanasService } from '@/services/campanas.service';
 import { exportCuadernoPdf } from '@/services/cuadernoExportPdf';
+import { TratamFitoResumen } from '@/components/cue/TratamFitoResumen';
+import type { TratamFitoDatos } from '@/services/cue.service';
 import { Finca, fincasService } from '@/services/fincas.service';
 import { Parcela, parcelasService } from '@/services/parcelas.service';
 import { theme } from '@/theme';
@@ -317,7 +319,21 @@ export function FichaInspeccionScreen({ route }: Props): JSX.Element {
             </Text>
           ) : (
             actividades.map((a) => {
-              const f = a.fitosanitario!;
+              const f = a.fitosanitario;
+              if (!f) {
+                // Tratamiento del formulario del cuaderno sin datos del formato antiguo.
+                return (
+                  <View key={a.id} style={[styles.panel, styles.stacked]}>
+                    <View style={styles.itemHeader}>
+                      <IconCircle name="spray" size={32} />
+                      <View style={styles.flex}>
+                        <Text style={styles.itemTitle}>{fmtDate(a.performedAt)}</Text>
+                      </View>
+                    </View>
+                    {a.datosCue ? <TratamFitoResumen datos={a.datosCue as TratamFitoDatos} /> : null}
+                  </View>
+                );
+              }
               return (
                 <View key={a.id} style={[styles.panel, styles.stacked]}>
                   <View style={styles.itemHeader}>

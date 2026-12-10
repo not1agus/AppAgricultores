@@ -1,6 +1,6 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,12 +12,6 @@ import {
 
 import { ActividadMainFields } from '@/components/ActividadMainFields';
 import { Button } from '@/components/Button';
-import {
-  EMPTY_FITOSANITARIO_DRAFT,
-  FitosanitarioDraft,
-  FitosanitarioFields,
-  parseFitosanitarioDraft,
-} from '@/components/FitosanitarioFields';
 import { FormActions } from '@/components/FormActions';
 import { FormHeader } from '@/components/FormHeader';
 import { IconCircle } from '@/components/IconCircle';
@@ -122,59 +116,6 @@ export function CreateActividadScreen({
   const [submitting, setSubmitting] = useState(false);
   const [uploadStage, setUploadStage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // The fitosanitario draft is preserved while the user toggles `type` so they
-  // don't lose typed data if they accidentally tap a different chip and come
-  // back. It's only submitted when type === 'tratamiento_fitosanitario'.
-  const [fitoDraft, setFitoDraft] = useState<FitosanitarioDraft>(
-    EMPTY_FITOSANITARIO_DRAFT,
-  );
-  const [prefillNote, setPrefillNote] = useState<string | null>(null);
-  // What we copied from the parcela's previous treatment, so switching parcela
-  // removes it again unless the user has edited it meanwhile.
-  const prefilledRef = useRef<{ especie: string; variedad: string } | null>(null);
-  const draftRef = useRef(fitoDraft);
-  draftRef.current = fitoDraft;
-
-  useEffect(() => {
-    if (!parcelaId) return;
-    let cancelled = false;
-
-    const prev = prefilledRef.current;
-    prefilledRef.current = null;
-    setPrefillNote(null);
-    if (prev) {
-      setFitoDraft((d) => ({
-        ...d,
-        cultivoEspecie: d.cultivoEspecie === prev.especie ? '' : d.cultivoEspecie,
-        cultivoVariedad: d.cultivoVariedad === prev.variedad ? '' : d.cultivoVariedad,
-      }));
-    }
-
-    void actividadesService
-      .list({ parcelaId, type: 'tratamiento_fitosanitario' })
-      .then((list) => {
-        if (cancelled) return;
-        const last = list.find(
-          (a) => a.fitosanitario?.cultivoEspecie || a.fitosanitario?.cultivoVariedad,
-        );
-        if (!last?.fitosanitario) return;
-        const current = draftRef.current;
-        if (current.cultivoEspecie.trim() || current.cultivoVariedad.trim()) return;
-        const especie = last.fitosanitario.cultivoEspecie ?? '';
-        const variedad = last.fitosanitario.cultivoVariedad ?? '';
-        prefilledRef.current = { especie, variedad };
-        setFitoDraft((d) => ({ ...d, cultivoEspecie: especie, cultivoVariedad: variedad }));
-        setPrefillNote(
-          `Cultivo y variedad copiados de tu tratamiento del ${last.performedAt} en esta parcela. Revísalos.`,
-        );
-      })
-      .catch(() => {
-        /* silent: prefill is a convenience, the fields stay empty */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [parcelaId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -259,20 +200,6 @@ export function CreateActividadScreen({
     }
     if (!parcelaId) return;
 
-    // Validate fitosanitario before any expensive work (uploads). Skip the
-    // check entirely when the type isn't a phytosanitary treatment — the
-    // draft state is just dormant in that case.
-    let fitosanitarioPayload: ReturnType<
-      typeof parseFitosanitarioDraft
-    >['value'] = undefined;
-    if (type === 'tratamiento_fitosanitario') {
-      const parsed = parseFitosanitarioDraft(fitoDraft);
-      if (parsed.error) {
-        setError(parsed.error);
-        return;
-      }
-      fitosanitarioPayload = parsed.value;
-    }
 
     setSubmitting(true);
     setError(null);
@@ -297,7 +224,6 @@ export function CreateActividadScreen({
         ...(trimmedDesc.length > 0 ? { description: trimmedDesc } : {}),
         ...(cost !== null ? { costEur: cost } : {}),
         ...(uploaded.length > 0 ? { photos: uploaded } : {}),
-        ...(fitosanitarioPayload ? { fitosanitario: fitosanitarioPayload } : {}),
         ...(campanaId ? { campanaId } : {}),
         ...(!TIPOS_SIN_DGC.includes(type) && dgcs.length > 0
           ? {
@@ -309,15 +235,18 @@ export function CreateActividadScreen({
           : {}),
         ...(type === 'tratamiento_fitosanitario' && Object.keys(datosCue).length > 0 ? { datosCue: { ...datosCue } } : {}),
       });
-      if (type === 'tratamiento_fitosanitario' && fitosanitarioPayload) {
+      // El servidor rellena el formato antiguo desde los datos del cuaderno (nombre y plazo).
+      if (type === 'tratamiento_fitosanitario') {
         const parcelaName = parcelas.find((p) => p.id === parcelaId)?.name ?? '';
-        void scheduleDeadlineNotification(
-          created.id,
-          fitosanitarioPayload.productoComercial,
-          parcelaName,
-          fitosanitarioPayload.plazoSeguridadDias,
-          performedAt,
-        );
+        if (created.fitosanitario) {
+          void scheduleDeadlineNotification(
+            created.id,
+            created.fitosanitario.productoComercial,
+            parcelaName,
+            created.fitosanitario.plazoSeguridadDias,
+            performedAt,
+          );
+        }
         void scheduleRegistroReminder(created.id, parcelaName, performedAt);
       }
       navigation.replace('ActividadDetail', {
@@ -426,15 +355,6 @@ export function CreateActividadScreen({
           />
         ) : null}
 
-        {type === 'tratamiento_fitosanitario' ? (
-          <FitosanitarioFields
-            value={fitoDraft}
-            onChange={setFitoDraft}
-            disabled={submitting}
-            parcelaAreaHa={parcelas.find((p) => p.id === parcelaId)?.areaHa ?? null}
-            prefillNote={prefillNote}
-          />
-        ) : null}
 
         <PhotoPickerSection
           photos={localPhotos.map((uri, idx) => ({

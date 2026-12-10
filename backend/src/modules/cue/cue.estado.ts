@@ -32,7 +32,10 @@ export function estadoDeTipo(tipo: TipoActividadCue): EstadoCue | null {
 
 export function calcularEstado(parte: ParteEstado, hashActual: string, avisos: Aviso[]): EstadoCue {
   const nuncaEnviada = parte.ultimoHash === null;
-  if (parte.borrar) return nuncaEnviada || parte.estado === 'borrada' ? 'borrada' : 'lista';
+  if (parte.borrar) {
+    if (nuncaEnviada || parte.estado === 'borrada') return 'borrada';
+    return parte.estado === 'enviada' ? 'enviada' : 'lista';
+  }
   if (avisos.some((a) => a.nivel === 'obligatorio')) return 'incompleta';
   if (nuncaEnviada || parte.ultimoHash !== hashActual) return 'lista';
   return parte.estado === 'incompleta' ? 'lista' : parte.estado;

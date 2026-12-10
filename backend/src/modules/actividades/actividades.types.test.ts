@@ -75,6 +75,13 @@ describe('actividades sobre varias DGC', () => {
     expect(mensajes(r).join(' ')).toMatch(/no lleva parcelas/);
   });
 
+  it('admite el id generado en el móvil (para no duplicar al reenviar sin conexión)', () => {
+    const r = crear.safeParse({ ...base, id: '44444444-4444-4444-8444-444444444444', type: 'riego', dgcs: [{ dgcId: DGC1 }] });
+    expect(r.success).toBe(true);
+    expect(r.data.id).toBe('44444444-4444-4444-8444-444444444444');
+    expect(crear.safeParse({ ...base, id: 'no-es-uuid', type: 'riego', dgcs: [{ dgcId: DGC1 }] }).success).toBe(false);
+  });
+
   it('se puede crear solo con dgcs (sin parcelaId)', () => {
     expect(crear.safeParse({ ...base, type: 'riego', dgcs: [{ dgcId: DGC1, superficieHa: 1.5 }] }).success).toBe(true);
   });

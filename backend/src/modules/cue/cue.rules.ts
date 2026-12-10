@@ -218,6 +218,26 @@ const materiaActivaSiExcepcional = (id: string, s: CueSeccion, rutaMateria: stri
     },
   );
 
+/**
+ * Con Cantidad (lo gastado en total), la Junta solo admite unidades absolutas. No está en
+ * el Excel: lo devolvió el IUWS de integración el 10/12/2026 ("Unidad: 18 no está en la
+ * lista de valores posibles : (4,5,11,25,26,27)"). 4 L, 5 kg, 11 uds., 25 difusores,
+ * 26 tabletas, 27 trampas.
+ */
+const UNIDADES_CANTIDAD = [4, 5, 11, 25, 26, 27];
+const unidadDeCantidad = (id: string, s: CueSeccion) =>
+  definir(id, s, 'Con Cantidad, la unidad es L, kg, uds., difusores, tabletas o trampas', (item) =>
+    padres(item, 'ProductosFito')
+      .filter((p) => tieneValor((p.valor as Item).Cantidad))
+      .filter((p) => !UNIDADES_CANTIDAD.includes(Number((p.valor as Item).Unidad)))
+      .map((p) => ({
+        ruta: `${p.ruta}.Unidad`,
+        nivel: 'obligatorio' as const,
+        mensaje:
+          'Con "Por cantidad" la unidad tiene que ser litros, kilos, unidades, difusores, tabletas o trampas. Si es por hectárea (L/ha, kg/ha), elige "Por dosis".',
+      })),
+  );
+
 export const REGLAS: Regla[] = [
   dgcNuncaAmbas('R-CambioCultivoDGC-01', 'CambioCultivoDGC', ''),
   cultivoConDgc('R-CambioCultivoDGC-03', 'CambioCultivoDGC', ''),
@@ -287,6 +307,7 @@ export const REGLAS: Regla[] = [
     obligatorioSi('ProductosFito.NumRegistro', (p) => TIPOS_CON_REGISTRO.includes(p.TipoProducto as number)),
   ),
   dosisOCantidad('R-TratamFito-12', 'TratamFito'),
+  unidadDeCantidad('R-TratamFito-90', 'TratamFito'),
   romaOReg('R-TratamFito-14', 'TratamFito', 'IdentificadorAplicador.EquipoAplicador', 'NumREGANIP'),
 
   romaOReg('R-Fertilizacion-03', 'Fertilizacion', 'EquipoAplicador', 'NumREGFER'),

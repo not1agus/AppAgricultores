@@ -59,9 +59,11 @@ function buildHtml(
   const parcelasById = new Map(parcelas.map((p) => [p.id, p]));
 
   // Sort by date ascending
-  const sorted = [...actividades].sort((a, b) =>
-    a.performedAt.localeCompare(b.performedAt),
-  );
+  // Solo los tratamientos con los datos del formato antiguo (los del formulario del
+  // cuaderno los tienen si se indicó el plazo de seguridad).
+  const sorted = actividades
+    .filter((a) => a.fitosanitario)
+    .sort((a, b) => a.performedAt.localeCompare(b.performedAt));
 
   const rows = sorted.map((a) => {
     const p = parcelasById.get(a.parcelaId);

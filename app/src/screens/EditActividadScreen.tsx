@@ -11,13 +11,6 @@ import {
 } from 'react-native';
 
 import { ActividadMainFields } from '@/components/ActividadMainFields';
-import {
-  EMPTY_FITOSANITARIO_DRAFT,
-  FitosanitarioDraft,
-  FitosanitarioFields,
-  fitosanitarioToDraft,
-  parseFitosanitarioDraft,
-} from '@/components/FitosanitarioFields';
 import { DgcSelector } from '@/components/cue/DgcSelector';
 import { TratamFitoFields } from '@/components/cue/secciones/TratamFitoFields';
 import { type CatalogoConVersion, catalogosService } from '@/services/catalogos.service';
@@ -112,15 +105,11 @@ export function EditActividadScreen({
   // type away from tratamiento_fitosanitario we have to explicitly send
   // `fitosanitario: null` to clear the stored block — otherwise the DB CHECK
   // constraint would reject the update.
-  const [fitoDraft, setFitoDraft] = useState<FitosanitarioDraft>(
-    EMPTY_FITOSANITARIO_DRAFT,
-  );
   const [originalHadFito, setOriginalHadFito] = useState(false);
 
   // Parcela name — resolved during initial load; used to re-schedule the
   // plazo de seguridad notification if the user edits a tratamiento.
   const [parcelaName, setParcelaName] = useState('');
-  const [parcelaAreaHa, setParcelaAreaHa] = useState<number | null>(null);
 
   // Optional campaña tag. campanaId === null means "not tagged".
   const [campanas, setCampanas] = useState<Campana[]>([]);
@@ -181,7 +170,6 @@ export function EditActividadScreen({
             .catch(() => undefined);
         }
         if (a.fitosanitario) {
-          setFitoDraft(fitosanitarioToDraft(a.fitosanitario));
           setOriginalHadFito(true);
         }
         // Resolve the finca via the parcela, then load that finca's
@@ -192,7 +180,6 @@ export function EditActividadScreen({
           .then((p) => {
             if (!cancelled) {
               setParcelaName(p.name);
-              setParcelaAreaHa(p.areaHa);
             }
             void parcelasService
               .listByFinca(p.fincaId)
@@ -272,19 +259,10 @@ export function EditActividadScreen({
     //   * type changed away from it AND the row originally had a block →
     //     send `null` to clear the stored compliance data
     //   * otherwise leave it `undefined` (unchanged)
-    let fitosanitarioPayload: ReturnType<typeof parseFitosanitarioDraft>['value']
-      | null
-      | undefined;
-    if (type === 'tratamiento_fitosanitario') {
-      const parsed = parseFitosanitarioDraft(fitoDraft);
-      if (parsed.error) {
-        setError(parsed.error);
-        return;
-      }
-      fitosanitarioPayload = parsed.value;
-    } else if (originalHadFito) {
-      fitosanitarioPayload = null;
-    }
+    // El tratamiento antiguo ya no se edita aquí: el servidor lo rellena desde los datos
+    // del cuaderno. Solo se borra si la actividad deja de ser un tratamiento.
+    const fitosanitarioPayload: null | undefined =
+      type !== 'tratamiento_fitosanitario' && originalHadFito ? null : undefined;
 
     setSubmitting(true);
     setError(null);
@@ -302,7 +280,7 @@ export function EditActividadScreen({
 
       // description/costEur use null to clear a previously-set value (backend
       // PATCH accepts null explicitly for both).
-      await actividadesService.update(actividadId, {
+      const actualizada = await actividadesService.update(actividadId, {
         type,
         performedAt,
         description: trimmedDesc.length > 0 ? trimmedDesc : null,
@@ -335,12 +313,12 @@ export function EditActividadScreen({
       // scheduleDeadlineNotification cancels any existing notification for
       // this actividadId before scheduling the new one, so calling it here
       // is idempotent and handles both date and product changes.
-      if (type === 'tratamiento_fitosanitario' && fitosanitarioPayload) {
+      if (type === 'tratamiento_fitosanitario' && actualizada.fitosanitario) {
         void scheduleDeadlineNotification(
           actividadId,
-          fitosanitarioPayload.productoComercial,
+          actualizada.fitosanitario.productoComercial,
           parcelaName,
-          fitosanitarioPayload.plazoSeguridadDias,
+          actualizada.fitosanitario.plazoSeguridadDias,
           performedAt,
         );
       } else if (fitosanitarioPayload === null) {
@@ -431,14 +409,6 @@ export function EditActividadScreen({
           />
         ) : null}
 
-        {type === 'tratamiento_fitosanitario' ? (
-          <FitosanitarioFields
-            value={fitoDraft}
-            onChange={setFitoDraft}
-            disabled={submitting}
-            parcelaAreaHa={parcelaAreaHa}
-          />
-        ) : null}
 
         <PhotoPickerSection
           photos={[

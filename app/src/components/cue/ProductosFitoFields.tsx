@@ -12,6 +12,9 @@ import { typography } from '@/typography';
 
 const NUEVO: ProductoFito = { tipoProducto: 1, unidad: 0 };
 
+/** Con "Por cantidad" la Junta solo admite L, kg, uds., difusores, tabletas o trampas (regla R-TratamFito-90). */
+const UNIDADES_CANTIDAD = [4, 5, 11, 25, 26, 27];
+
 /**
  * Productos aplicados. De cada uno: tipo, número de registro, dosis O cantidad (nunca
  * las dos), unidad y, en autorizaciones excepcionales, la materia activa.
@@ -88,6 +91,9 @@ export function ProductosFitoFields({
                 onPress={() => cambiar(i, { ...p, dosis: p.cantidad ?? p.dosis ?? 0, cantidad: undefined })}
               />
             </View>
+            <Text style={styles.ayuda}>
+              Dosis: por hectárea o por hectolitro, como en la etiqueta (L/ha, kg/ha). Cantidad: lo que gastaste en total (litros, kilos).
+            </Text>
             <CampoNumero
               label={porDosis ? 'Dosis' : 'Cantidad aplicada'}
               icon="beaker-outline"
@@ -96,7 +102,9 @@ export function ProductosFitoFields({
             />
             <CatalogPicker
               label="Unidad"
-              items={opciones(catalogos, 'unidad', [p.unidad])}
+              items={opciones(catalogos, 'unidad', [p.unidad]).filter(
+                (u) => porDosis || UNIDADES_CANTIDAD.includes(u.codigo) || u.codigo === p.unidad,
+              )}
               value={p.unidad ? [p.unidad] : []}
               onChange={(v) => cambiar(i, { ...p, unidad: v[0] ?? 0 })}
               loading={loading}

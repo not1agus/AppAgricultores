@@ -93,12 +93,17 @@ export interface ParteEnviada {
   idAjena: number;
 }
 
+export interface ErrorJunta {
+  codigo: number | null;
+  /** Texto literal de la Junta. */
+  texto: string;
+}
+
 export interface ResultadoParte {
   estado: 'aceptada' | 'rechazada';
   idCuaderno: number | null;
-  /** Texto literal de la Junta, si lo hay. */
-  motivo: string | null;
-  codigo: number | null;
+  /** Errores de la Junta para esta anotación, cada uno con su código (vacío si se aceptó). */
+  errores: ErrorJunta[];
 }
 
 type Procesado = Extract<EstadoPeticion, { estado: 'procesado' }>;
@@ -129,22 +134,17 @@ function elementosDevueltos(cuadernos: unknown[]): Map<string, Record<string, un
   return porSeccion;
 }
 
-/** Motivos del detalle que nombran un IdAjena, y los que no nombran ninguno (generales). */
-function motivosDelDetalle(detalle: Procesado['detalle']): { porId: Map<number, { motivo: string; codigo: number }>; general: { motivo: string; codigo: number } | null } {
-  const porId = new Map<number, { motivo: string; codigo: number }>();
-  let general: { motivo: string; codigo: number } | null = null;
+/** Errores del detalle que nombran un IdAjena, y los que no nombran ninguno (generales). */
+function erroresDelDetalle(detalle: Procesado['detalle']): { porId: Map<number, ErrorJunta[]>; generales: ErrorJunta[] } {
+  const porId = new Map<number, ErrorJunta[]>();
+  const generales: ErrorJunta[] = [];
   for (const d of detalle) {
-    const texto = String(d.descripcion ?? '');
-    const m = /IdAjena\w*\s*:\s*(\d+)/.exec(texto);
-    if (m) {
-      const id = Number(m[1]);
-      const previo = porId.get(id);
-      porId.set(id, { motivo: previo ? `${previo.motivo} · ${texto}` : texto, codigo: previo?.codigo ?? Number(d.codigo) });
-    } else if (!general) {
-      general = { motivo: texto, codigo: Number(d.codigo) };
-    }
+    const error = { codigo: Number.isFinite(Number(d.codigo)) ? Number(d.codigo) : null, texto: String(d.descripcion ?? '') };
+    const m = /IdAjena\w*\s*:\s*(\d+)/.exec(error.texto);
+    if (m) porId.set(Number(m[1]), [...(porId.get(Number(m[1])) ?? []), error]);
+    else generales.push(error);
   }
-  return { porId, general };
+  return { porId, generales };
 }
 
 /**
@@ -154,7 +154,7 @@ function motivosDelDetalle(detalle: Procesado['detalle']): { porId: Map<number, 
  */
 export function resultadosDeEnvio(respuesta: Procesado, enviados: ParteEnviada[]): Map<number, ResultadoParte> {
   const devueltos = elementosDevueltos(respuesta.cuadernos);
-  const { porId, general } = motivosDelDetalle(respuesta.detalle);
+  const { porId, generales } = erroresDelDetalle(respuesta.detalle);
   const fallo = respuesta.codigoResultado === 'FALLO';
   const posicion = new Map<string, number>();
   const resultado = new Map<number, ResultadoParte>();
@@ -172,10 +172,9 @@ export function resultadosDeEnvio(respuesta: Procesado, enviados: ParteEnviada[]
     else valida = !propio && !fallo;
 
     if (valida) {
-      resultado.set(p.idAjena, { estado: 'aceptada', idCuaderno, motivo: null, codigo: null });
+      resultado.set(p.idAjena, { estado: 'aceptada', idCuaderno, errores: [] });
     } else {
-      const m = propio ?? general;
-      resultado.set(p.idAjena, { estado: 'rechazada', idCuaderno, motivo: m?.motivo ?? null, codigo: m?.codigo ?? null });
+      resultado.set(p.idAjena, { estado: 'rechazada', idCuaderno, errores: propio ?? generales });
     }
   }
   return resultado;

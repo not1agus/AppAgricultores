@@ -564,7 +564,12 @@ async function comprobarEnvio(envio: EnvioFila, explotacionId: string): Promise<
       .from('cue_partes')
       .update({
         estado: estadoTrasResultado(p.borrar, r.estado),
-        motivo_rechazo: r.estado === 'rechazada' ? explicarError(r.codigo, r.motivo ?? 'La Junta no ha dado el motivo.') : null,
+        motivo_rechazo:
+          r.estado === 'rechazada'
+            ? r.errores.length
+              ? r.errores.map((e) => explicarError(e.codigo, e.texto)).join('\n')
+              : 'La Junta la ha rechazado sin dar el motivo.'
+            : null,
       })
       .eq('id', p.id);
     if (e1) throw e1;

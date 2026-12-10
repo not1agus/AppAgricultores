@@ -130,14 +130,13 @@ describe('resultadosDeEnvio', () => {
     expect(r.get(900000001)).toEqual({
       estado: 'rechazada',
       idCuaderno: 3644,
-      motivo: expect.stringContaining('NumROPO: 0114253138SU/2'),
-      codigo: 11,
+      errores: [{ codigo: 11, texto: expect.stringContaining('NumROPO: 0114253138SU/2') }],
     });
   });
 
   it('la que la Junta da por válida queda aceptada con su IdCuaderno', () => {
     const r = resultadosDeEnvio(respuestaFallo, enviados);
-    expect(r.get(900000002)).toEqual({ estado: 'aceptada', idCuaderno: 3644, motivo: null, codigo: null });
+    expect(r.get(900000002)).toEqual({ estado: 'aceptada', idCuaderno: 3644, errores: [] });
   });
 
   it('si el elemento devuelto no trae IdAjena, se empareja por su posición en la sección', () => {
@@ -157,8 +156,22 @@ describe('resultadosDeEnvio', () => {
       { estado: 'procesado', codigoResultado: 'FALLO', detalle: [{ codigo: 15, descripcion: 'Varias empresas habilitadas' }], cuadernos: [] },
       enviados,
     );
-    expect(r.get(900000001)).toMatchObject({ estado: 'rechazada', motivo: 'Varias empresas habilitadas', codigo: 15 });
+    expect(r.get(900000001)).toMatchObject({ estado: 'rechazada', errores: [{ codigo: 15, texto: 'Varias empresas habilitadas' }] });
     expect(r.get(900000002)?.estado).toBe('rechazada');
+  });
+
+  it('dos errores de la misma anotación se guardan por separado, cada uno con su código', () => {
+    const r = resultadosDeEnvio(
+      {
+        ...respuestaFallo,
+        detalle: [
+          { codigo: 5, descripcion: 'Unidad: 18 no está en la lista de valores posibles : (4,5,11,25,26,27) del IdAjenaTratamFito : 900000001' },
+          respuestaFallo.detalle[0]!,
+        ],
+      },
+      enviados,
+    );
+    expect(r.get(900000001)?.errores.map((e) => e.codigo)).toEqual([5, 11]);
   });
 
   it('con OK y sin cuadernos, todas quedan aceptadas', () => {

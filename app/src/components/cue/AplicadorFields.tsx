@@ -46,12 +46,28 @@ export function AplicadorFields({
           />
           <View style={styles.chips}>
             <Chip label="Con maquinaria" selected={!a.equipo.aplicacionManual} onPress={() => equipo(i, a, { aplicacionManual: false })} />
-            <Chip label="Aplicación manual" selected={a.equipo.aplicacionManual} onPress={() => equipo(i, a, { aplicacionManual: true })} />
+            <Chip
+              label="Aplicación manual"
+              selected={a.equipo.aplicacionManual}
+              onPress={() =>
+                // Sin maquinaria no hay ROMA, REGANIP, energía, potencia ni pasadas: se vacían.
+                equipo(i, a, {
+                  aplicacionManual: true,
+                  numRoma: undefined,
+                  numReganip: undefined,
+                  tipoEnergia: undefined,
+                  potencia: undefined,
+                  numRepeticiones: undefined,
+                })
+              }
+            />
           </View>
           <View style={styles.chips}>
             <Chip label="Equipo propio" selected={a.equipo.equipoPropio === true} onPress={() => equipo(i, a, { equipoPropio: true })} />
             <Chip label="Equipo ajeno" selected={a.equipo.equipoPropio === false} onPress={() => equipo(i, a, { equipoPropio: false })} />
           </View>
+          {a.equipo.aplicacionManual ? null : (
+            <>
           <TextField
             label="Nº ROMA del equipo"
             icon="tractor"
@@ -67,6 +83,8 @@ export function AplicadorFields({
             onChangeText={(t) => equipo(i, a, { numReganip: texto(t) })}
             autoCapitalize="characters"
           />
+            </>
+          )}
           <TextField
             label="Equipo o maquinaria (descripción)"
             icon="cog-outline"
@@ -74,6 +92,8 @@ export function AplicadorFields({
             onChangeText={(t) => equipo(i, a, { idEquipoAplicador: texto(t) })}
             placeholder="Ej. Atomizador arrastrado"
           />
+          {a.equipo.aplicacionManual ? null : (
+            <>
           <CatalogPicker
             label="Tipo de energía"
             items={opciones(catalogos, 'tipo_energia', a.equipo.tipoEnergia ? [a.equipo.tipoEnergia] : [])}
@@ -95,6 +115,8 @@ export function AplicadorFields({
             onChange={(v) => equipo(i, a, { numRepeticiones: v })}
             entero
           />
+            </>
+          )}
           <CampoNumero
             label="Duración (horas)"
             icon="timer-outline"

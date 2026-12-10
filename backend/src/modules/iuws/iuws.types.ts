@@ -6,7 +6,7 @@ export const callbackQuerySchema = z.object({
   token: z
     .string()
     .max(8192)
-    .regex(/^(Bearer\s+)?[\w-]+\.[\w-]+\.[\w-]+$/),
+    .regex(/^(Bearer\s+)?[\w-]+\.[\w+/=-]+\.[\w+/=-]+$/),
 });
 export type CallbackQuery = z.infer<typeof callbackQuerySchema>;
 

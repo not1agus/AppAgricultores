@@ -7,6 +7,8 @@ import {
   configIuwsDesdeEnv,
   firmadorPfx,
   crearClienteIuws,
+  crearClienteProductor,
+  configBaseDesdeEnv,
 } from './cue.iuws';
 
 // Datos inventados: nunca NIF ni códigos reales (repositorio público).
@@ -294,5 +296,61 @@ describe('crear y comprobarEstado', () => {
     const { cliente, peticiones } = montar([]);
     expect((await error(cliente.comprobarEstado('1/../x'))).statusCode).toBe(400);
     expect(peticiones).toHaveLength(0);
+  });
+});
+
+
+describe('cliente del productor particular (token de comunicacionProductor)', () => {
+  const TOKEN_PRODUCTOR = 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJjaWYiOiIxMjM0NTY3OFoifQ.firma';
+  function montarProductor(respuestas: RespuestaHttp[]) {
+    const peticiones: PeticionIuws[] = [];
+    const cola = [...respuestas];
+    const cliente = crearClienteProductor(
+      { baseUrl: CONFIG.baseUrl, app: CONFIG.app, entorno: 'integracion' },
+      TOKEN_PRODUCTOR,
+      async (p) => {
+        peticiones.push(p);
+        const r = cola.shift();
+        if (!r) throw new Error('Petición de más: el cliente no debe repetir llamadas');
+        return r;
+      },
+    );
+    return { cliente, peticiones };
+  }
+
+  it('envía con el token del agricultor, sin pasar por comunicacion ni mandar certificado', async () => {
+    const { cliente, peticiones } = montarProductor([
+      { status: 200, body: JSON.stringify({ resultado: { codigoResultado: 'OK', detalleImportacion: [{ codigo: 4321, descripcion: 'ok' }] } }) },
+    ]);
+    await expect(cliente.crear('{"CUADERNO":[]}')).resolves.toEqual({ idPeticion: '4321' });
+    expect(peticiones).toHaveLength(1);
+    expect(peticiones[0]!.ruta).toBe('crear/');
+    expect(peticiones[0]!.cabeceras.Authorization).toBe(TOKEN_PRODUCTOR);
+    expect(peticiones[0]!.cabeceras['certificate-sscc']).toBeUndefined();
+  });
+
+  it('lee el REA sin el CIF de la entidad', async () => {
+    const { cliente, peticiones } = montarProductor([OK_REA]);
+    await cliente.exportarRea('12345678z');
+    expect(peticiones[0]!.ruta).toBe('exportarREA/12345678Z');
+  });
+
+  it('con el token caducado (401) avisa de que hay que volver a conectar y no repite', async () => {
+    const { cliente, peticiones } = montarProductor([{ status: 401, body: '' }]);
+    const e = await error(cliente.crear('{}'));
+    expect(e.code).toBe('IUWS_CONEXION_CADUCADA');
+    expect(e.statusCode).toBe(409);
+    expect(peticiones).toHaveLength(1);
+  });
+});
+
+describe('configBaseDesdeEnv', () => {
+  it('basta con la URL y el nombre de la aplicación (sin certificado)', () => {
+    expect(configBaseDesdeEnv({ IUWS_BASE_URL: 'https://iuws.ejemplo/IUWS/api', IUWS_APP_CUE: 'Campolivo' })).toEqual({
+      baseUrl: 'https://iuws.ejemplo/IUWS/api/',
+      app: 'Campolivo',
+      entorno: 'integracion',
+    });
+    expect(configBaseDesdeEnv({ IUWS_APP_CUE: 'Campolivo' })).toBeNull();
   });
 });

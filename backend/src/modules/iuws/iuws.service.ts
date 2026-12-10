@@ -1,0 +1,121 @@
+/**
+ * Conexión del productor particular con la Junta (IUWS, `comunicacionProductor`):
+ * el agricultor se identifica en la web de la Junta y esta devuelve un permiso de un día
+ * a la URL de vuelta de Campolivo, que lo guarda cifrado. Ver docs/iuws/Anexo_VI.md (3.1.2
+ * y Anexos 8 y 9).
+ */
+import { env, getSupabaseServiceClient } from '../../config';
+import { AppError, BadRequestError } from '../../common/errors';
+import { type ClienteIuws, configBaseDesdeEnv, crearClienteProductor, transporteHttpsSinCertificado } from '../cue/cue.iuws';
+import { clienteIuws } from '../cue/cue.iuws.servidor';
+import type { Entorno } from '../explotaciones/explotaciones.types';
+import { claveDesdeEnv, cifrarToken, descifrarToken, leerJwt, nuevaPeticion } from './iuws.token';
+import type { EstadoConexion, InicioConexion } from './iuws.types';
+
+/** Tiempo para identificarse en la Junta y volver. */
+const VIDA_PETICION_MS = 15 * 60 * 1000;
+
+function configProductor() {
+  const config = configBaseDesdeEnv(env);
+  const clave = claveDesdeEnv(env.IUWS_TOKEN_KEY);
+  if (!config || !clave) {
+    throw new AppError('La conexión con la Junta no está configurada en el servidor.', 503, 'IUWS_NO_CONFIGURADO');
+  }
+  return { config, clave };
+}
+
+export const iuwsService = {
+  /** Crea una petición de un solo uso y devuelve la dirección de la Junta para identificarse. */
+  async iniciar(userId: string): Promise<InicioConexion> {
+    const { config } = configProductor();
+    const supabase = getSupabaseServiceClient();
+    // Las peticiones viejas del usuario ya no sirven.
+    const { error: e1 } = await supabase.from('iuws_peticiones').delete().eq('user_id', userId);
+    if (e1) throw e1;
+    const peticion = nuevaPeticion();
+    const { error } = await supabase.from('iuws_peticiones').insert({ peticion, user_id: userId });
+    if (error) throw error;
+    return { url: `${config.baseUrl}comunicacionProductor/${encodeURIComponent(config.app)}/${peticion}` };
+  },
+
+  /**
+   * La Junta vuelve con la petición y el permiso. La petición tiene que existir, no estar
+   * usada ni pasada de tiempo. El permiso se guarda cifrado para el usuario que la creó.
+   */
+  async recibir(peticion: string, token: string, ahora = new Date()): Promise<void> {
+    const { clave } = configProductor();
+    const supabase = getSupabaseServiceClient();
+    const { data, error } = await supabase
+      .from('iuws_peticiones')
+      .update({ usada_at: ahora.toISOString() })
+      .eq('peticion', peticion)
+      .is('usada_at', null)
+      .gt('created_at', new Date(ahora.getTime() - VIDA_PETICION_MS).toISOString())
+      .select('user_id')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new BadRequestError('Esta conexión ya no es válida. Vuelve a pulsar "Conectar con la Junta" en Campolivo.', 'IUWS_PETICION_CADUCADA');
+
+    let leido: { nif: string; caducaAt: Date };
+    try {
+      leido = leerJwt(token, ahora);
+    } catch {
+      throw new BadRequestError('La Junta no ha devuelto un permiso válido.', 'IUWS_TOKEN_NO_VALIDO');
+    }
+    const { error: e2 } = await supabase.from('iuws_conexiones').upsert({
+      user_id: (data as { user_id: string }).user_id,
+      nif: leido.nif,
+      token_cifrado: cifrarToken(token.trim(), clave),
+      caduca_at: leido.caducaAt.toISOString(),
+      updated_at: ahora.toISOString(),
+    });
+    if (e2) throw e2;
+  },
+
+  async estado(userId: string): Promise<EstadoConexion> {
+    const { data, error } = await getSupabaseServiceClient()
+      .from('iuws_conexiones')
+      .select('nif, caduca_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return { conectado: false, nif: null, caducaAt: null };
+    const caducaAt = data.caduca_at as string;
+    return { conectado: new Date(caducaAt).getTime() > Date.now(), nif: data.nif as string, caducaAt };
+  },
+
+  async desconectar(userId: string): Promise<void> {
+    const { error } = await getSupabaseServiceClient().from('iuws_conexiones').delete().eq('user_id', userId);
+    if (error) throw error;
+  },
+
+  /** Cliente con el permiso en vigor del titular, o null si no lo hay (o no está configurado). */
+  async clienteProductor(nifTitular: string): Promise<{ iuws: ClienteIuws; entorno: Entorno } | null> {
+    const config = configBaseDesdeEnv(env);
+    const clave = claveDesdeEnv(env.IUWS_TOKEN_KEY);
+    if (!config || !clave) return null;
+    const { data, error } = await getSupabaseServiceClient()
+      .from('iuws_conexiones')
+      .select('token_cifrado')
+      .eq('nif', nifTitular.trim().toUpperCase())
+      .gt('caduca_at', new Date().toISOString())
+      .order('caduca_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    const token = descifrarToken(data.token_cifrado as string, clave);
+    return { iuws: crearClienteProductor(config, token, transporteHttpsSinCertificado(config)), entorno: config.entorno };
+  },
+
+  /**
+   * El cliente para hablar con la Junta sobre una explotación de ese titular: su propio
+   * permiso de productor si lo tiene en vigor; si no, el de Campolivo como entidad habilitada.
+   */
+  async clientePara(nifTitular: string): Promise<{ iuws: ClienteIuws; entorno: Entorno; via: 'productor' | 'entidad' }> {
+    const productor = await iuwsService.clienteProductor(nifTitular);
+    if (productor) return { ...productor, via: 'productor' };
+    const { iuws, config } = clienteIuws();
+    return { iuws, entorno: config.entorno, via: 'entidad' };
+  },
+};

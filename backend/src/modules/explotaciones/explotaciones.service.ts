@@ -1,7 +1,7 @@
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../common/errors';
 import { getSupabaseServiceClient } from '../../config';
 import { enTrozos } from '../../common/utils/trozos';
-import { clienteIuws } from '../cue/cue.iuws.servidor';
+import { iuwsService } from '../iuws/iuws.service';
 import { fincasService } from '../fincas/fincas.service';
 import {
   type DgcExistente,
@@ -51,7 +51,8 @@ const NOMBRE_ENTORNO = { integracion: 'pruebas (integración)', produccion: 'pro
 async function leerReaDeExplotacion(row: ExplotacionRow): Promise<ReaExplotacion> {
   const guardada = lecturasRea.get(row.id);
   if (guardada && Date.now() < guardada.hasta) return guardada.rea;
-  const { iuws } = clienteIuws();
+  // Con el permiso del titular si se ha conectado; si no, como entidad habilitada.
+  const { iuws } = await iuwsService.clientePara(row.id_titular);
   const rea = leerRea(await iuws.exportarRea(row.id_titular)).find((e) => e.codigoRea === row.codigo_rea);
   if (!rea) {
     throw new NotFoundError(
@@ -201,10 +202,10 @@ export const explotacionesService = {
    */
   async sincronizarRea(id: string, userId: string, fincaIdParaNuevas?: string): Promise<ResumenRea> {
     const row = await assertDueno(id, userId);
-    const { config } = clienteIuws();
-    if (row.entorno !== config.entorno) {
+    const { entorno } = await iuwsService.clientePara(row.id_titular);
+    if (row.entorno !== entorno) {
       throw new BadRequestError(
-        `Esta explotación es de ${NOMBRE_ENTORNO[row.entorno]} y Campolivo está conectado a ${NOMBRE_ENTORNO[config.entorno]}.`,
+        `Esta explotación es de ${NOMBRE_ENTORNO[row.entorno]} y Campolivo está conectado a ${NOMBRE_ENTORNO[entorno]}.`,
         'IUWS_OTRO_ENTORNO',
       );
     }

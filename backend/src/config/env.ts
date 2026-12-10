@@ -36,6 +36,8 @@ const envSchema = z.object({
   IUWS_CERT_PFX_BASE64: z.string().min(1).optional(),
   IUWS_CERT_PFX_PATH: z.string().min(1).optional(),
   IUWS_CERT_PASSWORD: z.string().min(1).optional(),
+  // Clave para cifrar el permiso diario de cada agricultor (32 bytes en Base64).
+  IUWS_TOKEN_KEY: z.string().min(1).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

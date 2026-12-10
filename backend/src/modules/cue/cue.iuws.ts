@@ -30,6 +30,9 @@ export interface IuwsConfig {
   password: string;
 }
 
+/** Lo que necesita el modo del productor particular: sin certificado ni NIF de entidad. */
+export type IuwsConfigBase = Pick<IuwsConfig, 'baseUrl' | 'app' | 'entorno'>;
+
 export interface PeticionIuws {
   metodo: 'GET' | 'POST';
   /** Relativa a `baseUrl`, sin barra inicial. */
@@ -142,39 +145,26 @@ function comprobarOk(json: unknown): void {
   throw errorJunta(`La Junta ha rechazado la petición${texto ? `: ${texto}` : '.'}`);
 }
 
-export function crearClienteIuws(config: IuwsConfig, deps: DepsIuws): ClienteIuws {
-  const ahora = deps.ahora ?? Date.now;
-  let jwt: { valor: string; hasta: number } | null = null;
+/** Cómo consigue el cliente su permiso (JWT) y qué hace si la Junta lo rechaza. */
+interface Acceso {
+  token(): Promise<string>;
+  autenticar(): Promise<string>;
+  /** 401 de la Junta: la entidad se reautentica una vez; el productor tiene que volver a conectar. */
+  rechazado(): void;
+  reintentar: boolean;
+  /** Sufijo de exportarREA: `_{CIF entidad}` o nada. */
+  sufijoRea(nif: string): string;
+}
 
-  async function autenticar(): Promise<string> {
-    const { certificado, firma } = deps.firmar(config.nifEntidad);
-    const r = await deps.transporte({
-      metodo: 'GET',
-      ruta: `comunicacion/${encodeURIComponent(config.app)}`,
-      cabeceras: { 'certificate-sscc': certificado, 'data-signed': firma, ...CONSUMIDOR },
-    });
-    const json = leerJson(r);
-    comprobarOk(json);
-    const valor = leerResultado(json).detalle[0]?.descripcion?.trim() ?? '';
-    if (!/^(Bearer\s+)?eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(valor)) {
-      throw errorJunta('La Junta no ha devuelto el permiso de acceso. Vuelve a intentarlo más tarde.');
-    }
-    jwt = { valor, hasta: ahora() + VIDA_JWT_MS };
-    return valor;
-  }
-
-  async function token(): Promise<string> {
-    return jwt && ahora() < jwt.hasta ? jwt.valor : autenticar();
-  }
-
-  /** Una llamada con el JWT; tras un 401 se reautentica y se repite una sola vez. */
+function clienteCon(transporte: Transporte, acceso: Acceso): ClienteIuws {
+  /** Una llamada con el JWT; tras un 401, como mucho un reintento. */
   async function llamar(metodo: 'GET' | 'POST', ruta: string, cuerpo?: string): Promise<unknown> {
     const pedir = async () =>
-      deps.transporte({
+      transporte({
         metodo,
         ruta,
         cabeceras: {
-          Authorization: await token(),
+          Authorization: await acceso.token(),
           ...(cuerpo !== undefined ? { 'Content-Type': 'application/json' } : {}),
           ...CONSUMIDOR,
         },
@@ -182,7 +172,8 @@ export function crearClienteIuws(config: IuwsConfig, deps: DepsIuws): ClienteIuw
       });
     let r = await pedir();
     if (r.status === 401) {
-      jwt = null;
+      acceso.rechazado();
+      if (!acceso.reintentar) throw errorJunta('La Junta no acepta el permiso de acceso.');
       r = await pedir();
       if (r.status === 401) throw errorJunta('La Junta no acepta el permiso de acceso de Campolivo.');
     }
@@ -196,12 +187,11 @@ export function crearClienteIuws(config: IuwsConfig, deps: DepsIuws): ClienteIuw
   }
 
   return {
-    autenticar,
+    autenticar: () => acceso.autenticar(),
     async exportarRea(nifTitular) {
       const nif = nifTitular.trim().toUpperCase();
       if (!NIF.test(nif)) throw new BadRequestError('El NIF del titular no es válido.', 'NIF_NO_VALIDO');
-      const sufijo = nif === config.nifEntidad ? '' : `_${config.nifEntidad}`;
-      return get(`exportarREA/${nif}${sufijo}`);
+      return get(`exportarREA/${nif}${acceso.sufijoRea(nif)}`);
     },
 
     async crear(cuerpoJson) {
@@ -234,6 +224,58 @@ export function crearClienteIuws(config: IuwsConfig, deps: DepsIuws): ClienteIuw
   };
 }
 
+/** Cliente de la entidad habilitada: se identifica con su certificado (`comunicacion`). */
+export function crearClienteIuws(config: IuwsConfig, deps: DepsIuws): ClienteIuws {
+  const ahora = deps.ahora ?? Date.now;
+  let jwt: { valor: string; hasta: number } | null = null;
+
+  async function autenticar(): Promise<string> {
+    const { certificado, firma } = deps.firmar(config.nifEntidad);
+    const r = await deps.transporte({
+      metodo: 'GET',
+      ruta: `comunicacion/${encodeURIComponent(config.app)}`,
+      cabeceras: { 'certificate-sscc': certificado, 'data-signed': firma, ...CONSUMIDOR },
+    });
+    const json = leerJson(r);
+    comprobarOk(json);
+    const valor = leerResultado(json).detalle[0]?.descripcion?.trim() ?? '';
+    if (!/^(Bearer\s+)?eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(valor)) {
+      throw errorJunta('La Junta no ha devuelto el permiso de acceso. Vuelve a intentarlo más tarde.');
+    }
+    jwt = { valor, hasta: ahora() + VIDA_JWT_MS };
+    return valor;
+  }
+
+  return clienteCon(deps.transporte, {
+    autenticar,
+    token: async () => (jwt && ahora() < jwt.hasta ? jwt.valor : autenticar()),
+    rechazado: () => {
+      jwt = null;
+    },
+    reintentar: true,
+    sufijoRea: (nif) => (nif === config.nifEntidad ? '' : `_${config.nifEntidad}`),
+  });
+}
+
+/**
+ * Cliente del productor particular: usa el permiso que la Junta dio al agricultor tras
+ * identificarse (`comunicacionProductor`). Sin certificado; dura un día y no se puede
+ * renovar solo: si caduca, el agricultor tiene que volver a conectar.
+ */
+export function crearClienteProductor(_config: IuwsConfigBase, token: string, transporte: Transporte): ClienteIuws {
+  const caducada = () =>
+    new AppError('Tu conexión con la Junta ha caducado. Vuelve a conectar con tu certificado o Cl@ve.', 409, 'IUWS_CONEXION_CADUCADA');
+  return clienteCon(transporte, {
+    autenticar: async () => token,
+    token: async () => token,
+    rechazado: () => {
+      throw caducada();
+    },
+    reintentar: false,
+    sufijoRea: () => '',
+  });
+}
+
 /** Firma con la clave del certificado PKCS#12 (Node no lee PKCS#12 por sí mismo). */
 export function firmadorPfx(config: IuwsConfig): DepsIuws['firmar'] {
   const p12 = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(config.pfx.toString('binary')), config.password);
@@ -255,11 +297,19 @@ export function firmadorPfx(config: IuwsConfig): DepsIuws['firmar'] {
 
 /** Petición HTTPS con el certificado de la entidad (mTLS) en todas las llamadas. */
 export function transporteHttps(config: IuwsConfig): Transporte {
-  const agent = new https.Agent({ pfx: config.pfx, passphrase: config.password, keepAlive: true });
+  return transporteCon(config.baseUrl, new https.Agent({ pfx: config.pfx, passphrase: config.password, keepAlive: true }));
+}
+
+/** Petición HTTPS sin certificado (modo productor particular: basta el JWT). */
+export function transporteHttpsSinCertificado(config: IuwsConfigBase): Transporte {
+  return transporteCon(config.baseUrl, new https.Agent({ keepAlive: true }));
+}
+
+function transporteCon(baseUrl: string, agent: https.Agent): Transporte {
   return (p) =>
     new Promise((resolve, reject) => {
       const req = https.request(
-        new URL(p.ruta, config.baseUrl),
+        new URL(p.ruta, baseUrl),
         { method: p.metodo, agent, headers: { Accept: 'application/json', ...p.cabeceras }, timeout: TIMEOUT_MS },
         (res) => {
           let body = '';
@@ -287,6 +337,17 @@ type VariablesIuws = Partial<
     string | undefined
   >
 >;
+
+/** La parte que basta para el productor particular (sin certificado); null si falta. */
+export function configBaseDesdeEnv(e: VariablesIuws): IuwsConfigBase | null {
+  const { IUWS_BASE_URL: url, IUWS_APP_CUE: app } = e;
+  if (!url || !app) return null;
+  return {
+    baseUrl: url.endsWith('/') ? url : `${url}/`,
+    app,
+    entorno: e.IUWS_ENTORNO === 'produccion' ? 'produccion' : 'integracion',
+  };
+}
 
 /**
  * Configuración desde las variables de entorno; null si falta alguna. El certificado va

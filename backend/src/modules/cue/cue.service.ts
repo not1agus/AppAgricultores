@@ -1,5 +1,5 @@
 import { env, getSupabaseServiceClient } from '../../config';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../../common/errors';
+import { AppError, BadRequestError, ForbiddenError, NotFoundError } from '../../common/errors';
 import { explotacionesService } from '../explotaciones/explotaciones.service';
 import { fincasService } from '../fincas/fincas.service';
 import {
@@ -24,6 +24,7 @@ import type { Fitosanitario } from '../actividades/actividades.types';
 import { collectPages } from '../catalogos/catalogos.types';
 import { MAX_LOTE_BYTES, estadoTrasResultado, explicarError, planEnvio, puedeComprobar, repartirEnLotes, resultadosDeEnvio } from './cue.cola';
 import { clienteIuws } from './cue.iuws.servidor';
+import { iuwsService } from '../iuws/iuws.service';
 
 export interface EstadoParte {
   id: string;
@@ -168,7 +169,11 @@ async function leerActividad(actividadId: string): Promise<ActividadLeida> {
   };
 }
 
-async function explotacionCue(explotacionId: string, anio?: number): Promise<ExplotacionCue> {
+/**
+ * Cabecera del cuaderno. Con el permiso del productor particular, `UnidadGestora` es el
+ * NIF del titular (Anexo VI, "Importación de datos en el cue").
+ */
+async function explotacionCue(explotacionId: string, anio?: number, comoProductor = false): Promise<ExplotacionCue> {
   const { data, error } = await getSupabaseServiceClient()
     .from('explotaciones')
     .select('ca_explotacion, id_titular, codigo_rea, codigo_siex, unidad_gestora, id_cuaderno')
@@ -193,7 +198,9 @@ async function explotacionCue(explotacionId: string, anio?: number): Promise<Exp
     codigoRea: data.codigo_rea as string,
     codigoSiex: (data.codigo_siex as string | null) ?? null,
     idCuaderno: data.id_cuaderno === null ? null : Number(data.id_cuaderno),
-    unidadGestora: (data.unidad_gestora as string | null) ?? env.CUE_UNIDAD_GESTORA_CIF ?? (data.id_titular as string),
+    unidadGestora: comoProductor
+      ? (data.id_titular as string)
+      : ((data.unidad_gestora as string | null) ?? env.CUE_UNIDAD_GESTORA_CIF ?? (data.id_titular as string)),
   };
 }
 
@@ -416,12 +423,12 @@ async function retirarPartes(actividadId: string): Promise<void> {
   if (e2) throw e2;
 }
 
-async function assertPuedeEnviar(explotacionId: string, userId: string): Promise<{ entorno: string }> {
+async function assertPuedeEnviar(explotacionId: string, userId: string): Promise<{ entorno: string; id_titular: string }> {
   const { row, puedeEnviar } = await explotacionesService.assertMiembro(explotacionId, userId);
   if (!puedeEnviar) {
     throw new ForbiddenError('No tienes permiso para enviar el cuaderno de esta explotación a la Junta.', 'CUE_SIN_PERMISO');
   }
-  return row as { entorno: string };
+  return row as { entorno: string; id_titular: string };
 }
 
 export interface ResultadoEnvio {
@@ -433,8 +440,9 @@ export interface ResultadoEnvio {
 
 async function enviarExplotacion(explotacionId: string, userId: string): Promise<ResultadoEnvio> {
   const row = await assertPuedeEnviar(explotacionId, userId);
-  const { config, iuws } = clienteIuws();
-  if (row.entorno !== config.entorno) {
+  // Con el permiso del titular si se ha conectado; si no, como entidad habilitada.
+  const { iuws, entorno, via } = await iuwsService.clientePara(row.id_titular);
+  if (row.entorno !== entorno) {
     throw new BadRequestError('Esta explotación es de otro entorno (real o de pruebas) que el de la conexión con la Junta.', 'IUWS_OTRO_ENTORNO');
   }
 
@@ -464,7 +472,7 @@ async function enviarExplotacion(explotacionId: string, userId: string): Promise
   );
   if (plan.length === 0) return { enviadas: 0, peticiones: 0 };
 
-  const explotacion = await explotacionCue(explotacionId, new Date().getUTCFullYear());
+  const explotacion = await explotacionCue(explotacionId, new Date().getUTCFullYear(), via === 'productor');
   const base = Buffer.byteLength(serializarConElementos(explotacion, []));
   const lotes = repartirEnLotes(plan, (e) => Buffer.byteLength(e.texto), base, MAX_LOTE_BYTES);
   const supabase = getSupabaseServiceClient();
@@ -474,7 +482,7 @@ async function enviarExplotacion(explotacionId: string, userId: string): Promise
     const { idPeticion } = await iuws.crear(serializarConElementos(explotacion, lote));
     const { data: envio, error } = await supabase
       .from('cue_envios')
-      .insert({ explotacion_id: explotacionId, id_peticion: idPeticion, enviado_por: userId })
+      .insert({ explotacion_id: explotacionId, id_peticion: idPeticion, enviado_por: userId, via })
       .select('id')
       .single();
     if (error) throw error;
@@ -529,18 +537,24 @@ interface EnvioFila {
   enviado_at: string;
   codigo_resultado: string | null;
   comprobado_at: string | null;
+  via: 'entidad' | 'productor';
 }
 
 const RESULTADOS_VALIDOS = new Set(['OK', 'PARCIAL', 'FALLO']);
 
 /** Pregunta a la Junta por un envío sin resultado (como mucho una vez por minuto). */
-async function comprobarEnvio(envio: EnvioFila, explotacionId: string): Promise<void> {
+async function comprobarEnvio(envio: EnvioFila, explotacionId: string, nifTitular: string): Promise<void> {
   if (envio.codigo_resultado || !envio.id_peticion || !puedeComprobar(envio.comprobado_at)) return;
   const supabase = getSupabaseServiceClient();
   const { error: e0 } = await supabase.from('cue_envios').update({ comprobado_at: new Date().toISOString() }).eq('id', envio.id);
   if (e0) throw e0;
 
-  const estado = await clienteIuws().iuws.comprobarEstado(envio.id_peticion);
+  // Se pregunta con el mismo tipo de permiso con el que se envió.
+  const iuws = envio.via === 'entidad' ? clienteIuws().iuws : (await iuwsService.clienteProductor(nifTitular))?.iuws;
+  if (!iuws) {
+    throw new AppError('Tu conexión con la Junta ha caducado. Vuelve a conectar para ver la respuesta.', 409, 'IUWS_CONEXION_CADUCADA');
+  }
+  const estado = await iuws.comprobarEstado(envio.id_peticion);
   if (estado.estado === 'pendiente') return;
 
   const { data, error } = await supabase
@@ -585,12 +599,12 @@ async function comprobarEnvio(envio: EnvioFila, explotacionId: string): Promise<
 }
 
 async function verEnvios(explotacionId: string, userId: string, comprobar: boolean): Promise<EnviosExplotacionCue> {
-  const { puedeEnviar } = await explotacionesService.assertMiembro(explotacionId, userId);
+  const { puedeEnviar, row } = await explotacionesService.assertMiembro(explotacionId, userId);
   const supabase = getSupabaseServiceClient();
   const leerEnvios = async (): Promise<EnvioFila[]> => {
     const { data, error } = await supabase
       .from('cue_envios')
-      .select('id, id_peticion, enviado_at, codigo_resultado, comprobado_at')
+      .select('id, id_peticion, enviado_at, codigo_resultado, comprobado_at, via')
       .eq('explotacion_id', explotacionId)
       .order('enviado_at', { ascending: false })
       .limit(20);
@@ -600,7 +614,7 @@ async function verEnvios(explotacionId: string, userId: string, comprobar: boole
 
   let envios = await leerEnvios();
   if (comprobar && envios.some((e) => !e.codigo_resultado)) {
-    for (const e of envios.filter((x) => !x.codigo_resultado)) await comprobarEnvio(e, explotacionId);
+    for (const e of envios.filter((x) => !x.codigo_resultado)) await comprobarEnvio(e, explotacionId, (row as { id_titular: string }).id_titular);
     envios = await leerEnvios();
   }
 

@@ -157,6 +157,10 @@ describe('fitosanitarioDesdeTratamFito (datos antiguos rellenados desde el formu
     expect(fitosanitarioDesdeTratamFito(datos({ dosis: 250, unidad: 64 }), nombre, null)).toMatchObject({ dosis: 0.25, dosisUnidad: 'L/hL' });
   });
 
+  it('una cantidad en una unidad por hectárea (L/ha) se toma como la dosis', () => {
+    expect(fitosanitarioDesdeTratamFito(datos({ dosis: undefined, cantidad: 0.5, unidad: 18 }), nombre, null)).toMatchObject({ dosis: 0.5, dosisUnidad: 'L/ha' });
+  });
+
   it('sin plazo de seguridad, con una unidad que el formato antiguo no tiene o sin plaga, no rellena nada', () => {
     expect(fitosanitarioDesdeTratamFito(datos({ plazoSeguridadDias: undefined }), nombre, null)).toBeNull();
     expect(fitosanitarioDesdeTratamFito(datos({ unidad: 24 }), nombre, null)).toBeNull();

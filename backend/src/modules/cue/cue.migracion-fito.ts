@@ -164,7 +164,10 @@ export function fitosanitarioDesdeTratamFito(
   estadoFenologico: number | null,
 ): Fitosanitario | null {
   const p = datos.productos?.[0];
-  if (!p || p.dosis === undefined || p.plazoSeguridadDias === undefined) return null;
+  // Todas las unidades de UNIDAD_ANTIGUA son por superficie o volumen de caldo: una
+  // "cantidad" en ellas (0,5 L/ha) es en realidad la dosis.
+  const valor = p?.dosis ?? p?.cantidad;
+  if (!p || valor === undefined || p.plazoSeguridadDias === undefined) return null;
   const unidad = UNIDAD_ANTIGUA[nombre('unidad', p.unidad) ?? ''];
   if (!unidad) return null;
 
@@ -180,7 +183,7 @@ export function fitosanitarioDesdeTratamFito(
   const candidato: Fitosanitario = {
     productoComercial: p.nombreComercial ?? (p.numRegistro ? `Nº de registro ${p.numRegistro}` : nombre('tipo_producto', p.tipoProducto) ?? 'Producto'),
     numeroRegistro: p.numRegistro ?? 'Sin registro',
-    dosis: Math.round(p.dosis * unidad[1] * 1e6) / 1e6,
+    dosis: Math.round(valor * unidad[1] * 1e6) / 1e6,
     dosisUnidad: unidad[0],
     plagaObjetivo: nombres(siexProblematica).slice(0, 200),
     plazoSeguridadDias: p.plazoSeguridadDias,

@@ -136,6 +136,14 @@ export function EditFincaScreen({ route, navigation }: Props): JSX.Element {
           ) : (
             <Text style={styles.hint}>Todavía no tienes ninguna explotación.</Text>
           )}
+          {explotacionId ? (
+            <Button
+              title="Abrir explotación"
+              icon="open-in-app"
+              variant="secondary"
+              onPress={() => navigation.navigate('Explotacion', { explotacionId })}
+            />
+          ) : null}
           <Button
             title="Nueva explotación"
             icon="plus"

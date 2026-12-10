@@ -3,6 +3,7 @@
  * El backend valida los formatos oficiales (NIF, código REA de 14 caracteres…).
  */
 import { api } from '@/services/api';
+import type { ViaJunta } from '@/services/iuws.service';
 
 export type Entorno = 'integracion' | 'produccion';
 
@@ -43,6 +44,8 @@ export interface ResumenRea {
   sinParcela: Array<{ referencia: string; codigoDgc: string; superficieHa: number | null; cultivo: number | null; variedad: number | null }>;
   parcelasSinDgc: Array<{ id: string; nombre: string }>;
   yaNoEstan: Array<{ parcelaId: string; parcelaNombre: string; codigoDgc: string }>;
+  /** Con qué llave se leyó. */
+  via: ViaJunta;
 }
 
 export const explotacionesService = {

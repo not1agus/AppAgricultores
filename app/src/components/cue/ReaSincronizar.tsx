@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { type Entorno, type ResumenRea, explotacionesService } from '@/services/explotaciones.service';
 import { type Finca, fincasService } from '@/services/fincas.service';
+import { TEXTO_VIA } from '@/services/iuws.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 
@@ -89,6 +90,7 @@ export function ReaSincronizar({ explotacionId, entorno, fincaIds, reaSincroniza
           <Text style={styles.titulo}>
             {total} {total === 1 ? 'recinto' : 'recintos'} en la Junta · {resumen.enlazadas.length} con parcela en Campolivo
           </Text>
+          <Text style={styles.nota}>Leído de la Junta: {TEXTO_VIA[resumen.via].toLowerCase()}</Text>
           {resumen.parcelasCreadas ? <Text style={styles.ok}>Parcelas creadas: {resumen.parcelasCreadas}</Text> : null}
           {resumen.dgcsNuevas || resumen.dgcsActualizadas ? (
             <Text style={styles.nota}>

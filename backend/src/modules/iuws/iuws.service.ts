@@ -12,7 +12,7 @@ import { clienteIuws } from '../cue/cue.iuws.servidor';
 import { explotacionesService } from '../explotaciones/explotaciones.service';
 import type { Entorno } from '../explotaciones/explotaciones.types';
 import { claveDesdeEnv, cifrarToken, descifrarToken, formaJwt, leerPermiso, nifDeConexion, nuevaPeticion } from './iuws.token';
-import type { EstadoConexion, InicioConexion } from './iuws.types';
+import type { EstadoConexion, InicioConexion, ViaIuws } from './iuws.types';
 
 /** Tiempo para identificarse en la Junta y volver. */
 const VIDA_PETICION_MS = 15 * 60 * 1000;
@@ -149,7 +149,7 @@ export const iuwsService = {
    * El cliente para hablar con la Junta sobre una explotación de ese titular: su propio
    * permiso de productor si lo tiene en vigor; si no, el de Campolivo como entidad habilitada.
    */
-  async clientePara(nifTitular: string): Promise<{ iuws: ClienteIuws; entorno: Entorno; via: 'productor' | 'entidad' }> {
+  async clientePara(nifTitular: string): Promise<{ iuws: ClienteIuws; entorno: Entorno; via: ViaIuws }> {
     const productor = await iuwsService.clienteProductor(nifTitular);
     if (productor) return { ...productor, via: 'productor' };
     const { iuws, config } = clienteIuws();

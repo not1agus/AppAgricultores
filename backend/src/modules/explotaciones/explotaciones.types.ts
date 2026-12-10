@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ViaIuws } from '../iuws/iuws.types';
 
 /**
  * Explotación agraria: la cabecera de cada cuaderno que se envía a la Junta
@@ -152,4 +153,6 @@ export interface ResumenRea {
   parcelasSinDgc: Array<{ id: string; nombre: string }>;
   /** DGC que se trajeron antes del REA y ya no vienen: no se tocan, solo se avisa. */
   yaNoEstan: Array<{ parcelaId: string; parcelaNombre: string; codigoDgc: string }>;
+  /** Con qué llave se leyó: el permiso del productor o Campolivo como entidad. */
+  via: ViaIuws;
 }

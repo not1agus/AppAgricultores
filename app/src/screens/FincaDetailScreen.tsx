@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { BalanceHero } from '@/components/BalanceHero';
+import { CuadernoJuntaResumen } from '@/components/cue/CuadernoJuntaResumen';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { ListRow } from '@/components/ListRow';
 import { FROST_BLUE, forecastIcon } from '@/components/weatherIcons';
@@ -474,6 +475,16 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
             ) : null}
           </View>
         ) : null}
+
+        <View style={styles.section}>
+          <SectionTitle icon="file-certificate-outline" title="Cuaderno de la Junta" />
+          <CuadernoJuntaResumen
+            explotacionId={finca.explotacionId}
+            recarga={finca}
+            onAbrirEnvios={(explotacionId) => navigation.navigate('EnvioCue', { explotacionId })}
+            onEnlazar={() => navigation.navigate('EditFinca', { fincaId: finca.id })}
+          />
+        </View>
 
         <View style={styles.section}>
           <SectionTitle icon="cash-multiple" title="Resumen financiero" />

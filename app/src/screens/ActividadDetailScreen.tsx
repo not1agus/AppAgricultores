@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,6 +20,7 @@ import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
 import { AvisosCue } from '@/components/cue/AvisosCue';
 import { EstadoCuePill } from '@/components/cue/EstadoCuePill';
+import { TratamFitoResumen } from '@/components/cue/TratamFitoResumen';
 import { HistorialActividad } from '@/components/HistorialActividad';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
@@ -28,7 +30,8 @@ import {
   Fitosanitario,
   actividadesService,
 } from '@/services/actividades.service';
-import { type EstadoActividadCue, cueService } from '@/services/cue.service';
+import { type EstadoActividadCue, type TratamFitoDatos, cueService } from '@/services/cue.service';
+import { fincasService } from '@/services/fincas.service';
 import { campanasService } from '@/services/campanas.service';
 import { OfflineQueuedError } from '@/services/mutationQueue.service';
 import { cancelDeadlineNotification } from '@/services/notifications.service';
@@ -101,6 +104,8 @@ export function ActividadDetailScreen({
   const [actividad, setActividad] = useState<Actividad | null>(null);
   const [estadoCue, setEstadoCue] = useState<EstadoActividadCue | null>(null);
   const [recargaHistorial, setRecargaHistorial] = useState(0);
+  // Explotación de la finca: la etiqueta de estado lleva a sus envíos a la Junta.
+  const [explotacionId, setExplotacionId] = useState<string | null>(null);
   const [parcela, setParcela] = useState<Parcela | null>(null);
   // Resolved name of the campaña this activity is tagged to (if any).
   const [campanaName, setCampanaName] = useState<string | null>(null);
@@ -114,6 +119,10 @@ export function ActividadDetailScreen({
     try {
       const a = await actividadesService.getById(actividadId);
       setActividad(a);
+      void fincasService
+        .getById(route.params.fincaId)
+        .then((f) => setExplotacionId(f.explotacionId))
+        .catch(() => setExplotacionId(null));
       // Resolve parcel name and same-type history in parallel; both are
       // contextual enrichments, so a failure on either side just collapses
       // that section to its empty state instead of blanking the screen.
@@ -154,7 +163,7 @@ export function ActividadDetailScreen({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error cargando actividad');
     }
-  }, [actividadId]);
+  }, [actividadId, route.params.fincaId]);
 
   useEffect(() => {
     const cargarEstado = () => {
@@ -268,7 +277,17 @@ export function ActividadDetailScreen({
           <View style={styles.flex}>
             <Text style={styles.title}>{ACTIVIDAD_TYPE_LABELS[actividad.type]}</Text>
             <Text style={styles.subtitle}>{fmtDate(actividad.performedAt)}</Text>
-            {estadoCue ? <EstadoCuePill estado={estadoCue.estado} /> : null}
+            {estadoCue && explotacionId && estadoCue.estado !== 'no_aplica' ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint="Abre los envíos a la Junta"
+                onPress={() => navigation.navigate('EnvioCue', { explotacionId })}
+              >
+                <EstadoCuePill estado={estadoCue.estado} />
+              </Pressable>
+            ) : estadoCue ? (
+              <EstadoCuePill estado={estadoCue.estado} />
+            ) : null}
           </View>
         </View>
 
@@ -417,6 +436,14 @@ export function ActividadDetailScreen({
                 <InfoRow key={label} label={label} value={value} />
               ))}
             </View>
+          </View>
+        ) : null}
+
+        {/* Tratamiento guardado con el formulario del cuaderno sin datos del formato antiguo. */}
+        {!fito && actividad.type === 'tratamiento_fitosanitario' && actividad.datosCue && Object.keys(actividad.datosCue).length > 0 ? (
+          <View style={styles.section}>
+            <SectionTitle icon="spray" title="Cuaderno fitosanitario" />
+            <TratamFitoResumen datos={actividad.datosCue as TratamFitoDatos} style={styles.panel} />
           </View>
         ) : null}
 

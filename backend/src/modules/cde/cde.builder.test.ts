@@ -66,6 +66,8 @@ function actividad(over: Partial<Actividad> = {}): Actividad {
     photos: [],
     fitosanitario: fito(),
     campanaId: null,
+    dgcs: [],
+    datosCue: null,
     createdBy: 'u1',
     createdAt: '2026-10-05T10:00:00Z',
     updatedAt: '2026-10-05T10:00:00Z',
@@ -299,6 +301,15 @@ describe('avisos para el envío a la Junta (IUWS)', () => {
     const r = buildCdeRows(
       [actividad({ fitosanitario: conCodigos })],
       [parcela({ codigoDgc: '464351', codigoCultivoRea: '10' })],
+      TODAY,
+    );
+    expect(r.iuwsProblems).toEqual([]);
+  });
+
+  it('con DGC en la actividad (lista nueva de DGC) no pide los códigos antiguos de la parcela', () => {
+    const r = buildCdeRows(
+      [actividad({ fitosanitario: conCodigos, dgcs: [{ dgcId: 'd1', superficieHa: null, datos: {} }] })],
+      [parcela()],
       TODAY,
     );
     expect(r.iuwsProblems).toEqual([]);

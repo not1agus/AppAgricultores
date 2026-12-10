@@ -3,6 +3,7 @@ import { decode } from 'base64-arraybuffer';
 // quedaron fuera). El subpath `/legacy` mantiene la API anterior 1:1; cuando
 // reescribamos a la API nueva (Paths.cache, File.write...) podremos quitarla.
 import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
 
 import { supabase } from '@/services/supabase';
 
@@ -25,6 +26,22 @@ function extFromContentType(contentType: string): string {
 }
 
 /**
+ * Bytes y tipo de la imagen elegida. En el móvil se lee con expo-file-system; en el
+ * navegador (versión web) esa función no existe y expo-image-picker da una URL
+ * `blob:` o `data:`, que se lee con fetch.
+ */
+async function leerImagen(localUri: string): Promise<{ datos: ArrayBuffer; contentType: string }> {
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(localUri)).blob();
+    return { datos: await blob.arrayBuffer(), contentType: blob.type || guessContentType(localUri) };
+  }
+  const base64 = await FileSystem.readAsStringAsync(localUri, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+  return { datos: decode(base64), contentType: guessContentType(localUri) };
+}
+
+/**
  * Reads a local image URI (from expo-image-picker), uploads it to the given
  * Supabase Storage bucket under "<auth.uid()>/<timestamp>-<rand>.<ext>" and
  * returns its "public-style" URL. The buckets are private: that URL is only
@@ -39,16 +56,13 @@ async function uploadImage(bucket: string, localUri: string): Promise<string> {
   const userId = sessionData.session?.user?.id;
   if (!userId) throw new Error('No has iniciado sesión.');
 
-  const base64 = await FileSystem.readAsStringAsync(localUri, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  const contentType = guessContentType(localUri);
+  const { datos, contentType } = await leerImagen(localUri);
   const ext = extFromContentType(contentType);
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
   const { error } = await supabase.storage
     .from(bucket)
-    .upload(path, decode(base64), {
+    .upload(path, datos, {
       contentType,
       upsert: false,
     });

@@ -24,7 +24,12 @@ import { IconCircle } from '@/components/IconCircle';
 import { PhotoPickerSection } from '@/components/PhotoPickerSection';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
-import { ActividadType, actividadesService } from '@/services/actividades.service';
+import { ActividadDgc, ActividadType, TIPOS_SIN_DGC, actividadesService } from '@/services/actividades.service';
+import { DgcSelector } from '@/components/cue/DgcSelector';
+import { TratamFitoFields } from '@/components/cue/secciones/TratamFitoFields';
+import { type CatalogoConVersion, catalogosService } from '@/services/catalogos.service';
+import { CATALOGOS_TRATAMIENTO, type TratamFitoDatos } from '@/services/cue.service';
+import { FormSection } from '@/components/FormSection';
 import { Campana, campanasService } from '@/services/campanas.service';
 import { OfflineQueuedError } from '@/services/mutationQueue.service';
 import { Parcela, parcelasService } from '@/services/parcelas.service';
@@ -91,7 +96,24 @@ export function CreateActividadScreen({
   // Campaña tag is optional — null means "not tagged to any campaign".
   const [campanas, setCampanas] = useState<Campana[]>([]);
   const [campanaId, setCampanaId] = useState<string | null>(null);
+  const [dgcs, setDgcs] = useState<ActividadDgc[]>([]);
+  // Datos del cuaderno de la Junta (sección TratamFito).
+  const [datosCue, setDatosCue] = useState<TratamFitoDatos>({});
+  const [estadoFenologico, setEstadoFenologico] = useState<number | null>(null);
+  const [catalogos, setCatalogos] = useState<Record<string, CatalogoConVersion['items']>>({});
+  const [cargandoCatalogos, setCargandoCatalogos] = useState(false);
+
   const [type, setType] = useState<ActividadType>('tratamiento_fitosanitario');
+
+  useEffect(() => {
+    if (type !== 'tratamiento_fitosanitario' || Object.keys(catalogos).length > 0) return;
+    setCargandoCatalogos(true);
+    catalogosService
+      .getCatalogos(CATALOGOS_TRATAMIENTO)
+      .then((r) => setCatalogos(Object.fromEntries(Object.entries(r.catalogos).map(([k, v]) => [k, v.items]))))
+      .catch(() => undefined)
+      .finally(() => setCargandoCatalogos(false));
+  }, [type, catalogos]);
   const [performedAt, setPerformedAt] = useState(todayIso());
   const [description, setDescription] = useState('');
   const [costEur, setCostEur] = useState('');
@@ -277,6 +299,15 @@ export function CreateActividadScreen({
         ...(uploaded.length > 0 ? { photos: uploaded } : {}),
         ...(fitosanitarioPayload ? { fitosanitario: fitosanitarioPayload } : {}),
         ...(campanaId ? { campanaId } : {}),
+        ...(!TIPOS_SIN_DGC.includes(type) && dgcs.length > 0
+          ? {
+              dgcs:
+                type === 'tratamiento_fitosanitario' && estadoFenologico !== null
+                  ? dgcs.map((d) => ({ ...d, datos: { estadoFenologico } }))
+                  : dgcs,
+            }
+          : {}),
+        ...(type === 'tratamiento_fitosanitario' && Object.keys(datosCue).length > 0 ? { datosCue: { ...datosCue } } : {}),
       });
       if (type === 'tratamiento_fitosanitario' && fitosanitarioPayload) {
         const parcelaName = parcelas.find((p) => p.id === parcelaId)?.name ?? '';
@@ -367,6 +398,33 @@ export function CreateActividadScreen({
           description={description}
           onDescription={setDescription}
         />
+
+        {!TIPOS_SIN_DGC.includes(type) ? (
+          <FormSection
+            icon="vector-square"
+            title="Parcelas (DGC) del cuaderno"
+            hint="Las DGC del Registro sobre las que hiciste esta labor. Puedes elegir de varias parcelas."
+          >
+            <DgcSelector
+              parcelas={parcelas}
+              parcelaPrincipalId={parcelaId}
+              value={dgcs}
+              onChange={setDgcs}
+              disabled={submitting}
+            />
+          </FormSection>
+        ) : null}
+
+        {type === 'tratamiento_fitosanitario' ? (
+          <TratamFitoFields
+            value={datosCue}
+            onChange={setDatosCue}
+            estadoFenologico={estadoFenologico}
+            onEstadoFenologico={setEstadoFenologico}
+            catalogos={catalogos}
+            loading={cargandoCatalogos}
+          />
+        ) : null}
 
         {type === 'tratamiento_fitosanitario' ? (
           <FitosanitarioFields

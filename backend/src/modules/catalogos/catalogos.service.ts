@@ -1,6 +1,8 @@
 import { BadRequestError } from '../../common/errors';
 import { getSupabaseServiceClient } from '../../config';
 import {
+  CatalogoItem,
+  CatalogosResponse,
   CodigoRef,
   codigoKey,
   collectPages,
@@ -41,7 +43,40 @@ export const catalogosService = {
     return { version, catalogos };
   },
 
-  /** Rechaza la petición si algún código no existe en su catálogo oficial. */
+  /** Catálogos completos pedidos, con su última versión cargada. */
+  async getCatalogos(nombres: string[]): Promise<CatalogosResponse> {
+    const supabase = getSupabaseServiceClient();
+    const rows = await collectPages(async (from, to) => {
+      const { data, error } = await supabase
+        .from('siex_catalogos')
+        .select('catalogo, codigo, descripcion, vigente, extra')
+        .in('catalogo', nombres)
+        .order('catalogo')
+        .order('codigo')
+        .range(from, to);
+      if (error) throw error;
+      return (data ?? []) as (CatalogoItem & { catalogo: string })[];
+    }, PAGE_SIZE);
+
+    const { data: versiones, error } = await supabase
+      .from('siex_catalogos_versiones')
+      .select('catalogo, version, cargado_at')
+      .in('catalogo', nombres)
+      .order('cargado_at', { ascending: false });
+    if (error) throw error;
+
+    const catalogos: CatalogosResponse['catalogos'] = Object.fromEntries(
+      nombres.map((n) => [n, { version: null as string | null, items: [] as CatalogoItem[] }]),
+    );
+    for (const v of versiones ?? []) {
+      const c = catalogos[v.catalogo as string];
+      if (c && c.version === null) c.version = v.version as string;
+    }
+    for (const { catalogo, ...item } of rows) catalogos[catalogo]?.items.push(item);
+    return { catalogos };
+  },
+
+  /** Rechaza la petición si algún código no existe o no está vigente en su catálogo oficial. */
   async assertCodigos(refs: CodigoRef[]): Promise<void> {
     if (refs.length === 0) return;
     const catalogos = [...new Set(refs.map((r) => r.catalogo))];
@@ -52,7 +87,8 @@ export const catalogosService = {
       .from('siex_catalogos')
       .select('catalogo, codigo')
       .in('catalogo', catalogos)
-      .in('codigo', codigos);
+      .in('codigo', codigos)
+      .eq('vigente', true);
     if (error) throw error;
 
     const known = new Set((data ?? []).map((r) => codigoKey(r as CodigoRef)));

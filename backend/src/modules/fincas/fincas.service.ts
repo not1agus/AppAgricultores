@@ -8,13 +8,14 @@ import {
   UpdateFincaInput,
 } from './fincas.types';
 
-const FINCA_COLUMNS = 'id, owner_id, name, created_at, updated_at';
+const FINCA_COLUMNS = 'id, owner_id, name, explotacion_id, created_at, updated_at';
 
 function toFinca(row: FincaRow, role: MemberRole): Finca {
   return {
     id: row.id,
     ownerId: row.owner_id,
     name: row.name,
+    explotacionId: row.explotacion_id ?? null,
     role,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dgcsDeTipo } from '../cue/cue.types';
 
 export const actividadTypeSchema = z.enum([
   'tratamiento_fitosanitario',
@@ -9,6 +10,17 @@ export const actividadTypeSchema = z.enum([
   'siembra',
   'laboreo',
   'otro',
+  // Secciones del cuaderno de la Junta que no tenían tipo propio.
+  'cubierta',
+  'pastoreo',
+  'analitica',
+  'plan_abonado',
+  'energia',
+  'actividad_agraria',
+  'postcosecha',
+  'tratamiento_edificacion',
+  'semilla_tratada',
+  'venta',
 ]);
 export type ActividadType = z.infer<typeof actividadTypeSchema>;
 
@@ -130,9 +142,53 @@ export const listActividadesQuerySchema = z
   });
 export type ListActividadesQuery = z.infer<typeof listActividadesQuerySchema>;
 
+/** Una DGC de la actividad: superficie tratada y datos propios de esa DGC en la sección. */
+export const actividadDgcSchema = z
+  .object({
+    dgcId: z.string().uuid(),
+    superficieHa: z.number().positive().max(999999.99).optional(),
+    datos: z.record(z.unknown()).optional(),
+  })
+  .strict();
+export type ActividadDgcInput = z.infer<typeof actividadDgcSchema>;
+
+const MENSAJES_DGCS = {
+  al_menos_una: 'Elige al menos una parcela (DGC) para esta actividad.',
+  exactamente_una: 'Esta actividad va sobre exactamente una parcela (DGC).',
+  ninguna: 'Esta actividad no lleva parcelas (DGC).',
+} as const;
+
+/** Cuántas DGC admite el tipo, según su sección del cuaderno. */
+function comprobarDgcs(
+  v: { type: ActividadType; parcelaId?: string; dgcs?: ActividadDgcInput[] },
+  ctx: z.RefinementCtx,
+): void {
+  const cardinalidad = dgcsDeTipo(v.type);
+  const n = v.dgcs?.length;
+  const problema = (mensaje: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, message: mensaje, path: ['dgcs'] });
+  if (cardinalidad === 'ninguna') {
+    if (n) problema(MENSAJES_DGCS.ninguna);
+  } else if (cardinalidad === 'exactamente_una') {
+    if (n !== undefined && n !== 1) problema(MENSAJES_DGCS.exactamente_una);
+  } else if (cardinalidad === 'al_menos_una') {
+    if (n === 0) problema(MENSAJES_DGCS.al_menos_una);
+  }
+  if (!v.parcelaId && !n) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: cardinalidad === 'ninguna' ? 'Falta la parcela.' : MENSAJES_DGCS.al_menos_una,
+      path: ['parcelaId'],
+    });
+  }
+}
+
 export const createActividadSchema = z
   .object({
-    parcelaId: z.string().uuid(),
+    // Antes era obligatorio; ahora basta con `dgcs` (la parcela sale de la primera DGC).
+    parcelaId: z.string().uuid().optional(),
+    dgcs: z.array(actividadDgcSchema).max(500).optional(),
+    // Datos de la sección del cuaderno (se validan con el esquema de su sección en el servicio).
+    datosCue: z.record(z.unknown()).optional(),
     type: actividadTypeSchema,
     performedAt: isoDate,
     description: z.string().trim().max(2000).optional(),
@@ -152,8 +208,20 @@ export const createActividadSchema = z
         'fitosanitario solo se acepta cuando type = tratamiento_fitosanitario',
       path: ['fitosanitario'],
     },
-  );
+  )
+  .superRefine(comprobarDgcs);
 export type CreateActividadInput = z.infer<typeof createActividadSchema>;
+
+/**
+ * DGC con las que se guarda la actividad. Si llegan `dgcs`, esas. Si solo llega el
+ * `parcelaId` antiguo, la primera DGC de esa parcela (si la sección lleva DGC).
+ */
+export function resolverDgcs(input: CreateActividadInput, dgcIdsDeParcela: string[]): ActividadDgcInput[] {
+  if (dgcsDeTipo(input.type) === 'ninguna') return [];
+  if (input.dgcs) return input.dgcs;
+  const primera = dgcIdsDeParcela[0];
+  return primera ? [{ dgcId: primera }] : [];
+}
 
 export const updateActividadSchema = z
   .object({
@@ -169,6 +237,10 @@ export const updateActividadSchema = z
     fitosanitario: fitosanitarioSchema.nullable().optional(),
     // null unlinks the campaña; a uuid links/relinks it.
     campanaId: z.string().uuid().nullable().optional(),
+    // Sustituye las DGC de la actividad (la cardinalidad se comprueba en el servicio).
+    dgcs: z.array(actividadDgcSchema).max(500).optional(),
+    // Sustituye los datos del cuaderno; null los borra.
+    datosCue: z.record(z.unknown()).nullable().optional(),
   })
   .strict();
 export type UpdateActividadInput = z.infer<typeof updateActividadSchema>;
@@ -182,6 +254,7 @@ export interface ActividadRow {
   cost_eur: string | number | null;
   photos: string[] | null;
   fitosanitario: Fitosanitario | null;
+  datos_cue?: Record<string, unknown> | null;
   campana_id: string | null;
   created_by: string;
   created_at: string;
@@ -199,7 +272,36 @@ export interface Actividad {
   fitosanitario: Fitosanitario | null;
   /** Optional campaña this activity belongs to. null = not tagged. */
   campanaId: string | null;
+  /** Datos de la sección del cuaderno de la Junta (null si no tiene). */
+  datosCue: Record<string, unknown> | null;
+  /** DGC sobre las que se hizo (vacío en las que no van al cuaderno). */
+  dgcs: { dgcId: string; superficieHa: number | null; datos: Record<string, unknown> }[];
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Historial de cambios (tabla actividades_historial)
+// ---------------------------------------------------------------------------
+
+const INTERNOS = new Set(['updated_at', 'updated_by', 'created_at', 'id', 'explotacion_id']);
+
+/** Columnas que cambiaron entre dos versiones de una fila (sin las internas). */
+export function camposCambiados(antes: Record<string, unknown> | null, despues: Record<string, unknown> | null): string[] {
+  const claves = new Set([...Object.keys(antes ?? {}), ...Object.keys(despues ?? {})]);
+  return [...claves].filter((k) => {
+    if (INTERNOS.has(k)) return false;
+    const a = antes?.[k] ?? null;
+    const d = despues?.[k] ?? null;
+    return JSON.stringify(a) !== JSON.stringify(d);
+  });
+}
+
+export interface CambioActividad {
+  cambiadoAt: string;
+  usuarioEmail: string | null;
+  tabla: 'actividades' | 'actividad_dgcs';
+  operacion: 'INSERT' | 'UPDATE' | 'DELETE';
+  campos: string[];
 }

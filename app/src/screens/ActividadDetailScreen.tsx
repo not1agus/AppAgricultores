@@ -17,6 +17,9 @@ import { InfoRow } from '@/components/InfoRow';
 import { ListRow } from '@/components/ListRow';
 import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
+import { AvisosCue } from '@/components/cue/AvisosCue';
+import { EstadoCuePill } from '@/components/cue/EstadoCuePill';
+import { HistorialActividad } from '@/components/HistorialActividad';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
 import {
@@ -25,6 +28,7 @@ import {
   Fitosanitario,
   actividadesService,
 } from '@/services/actividades.service';
+import { type EstadoActividadCue, cueService } from '@/services/cue.service';
 import { campanasService } from '@/services/campanas.service';
 import { OfflineQueuedError } from '@/services/mutationQueue.service';
 import { cancelDeadlineNotification } from '@/services/notifications.service';
@@ -95,6 +99,8 @@ export function ActividadDetailScreen({
   const { actividadId } = route.params;
 
   const [actividad, setActividad] = useState<Actividad | null>(null);
+  const [estadoCue, setEstadoCue] = useState<EstadoActividadCue | null>(null);
+  const [recargaHistorial, setRecargaHistorial] = useState(0);
   const [parcela, setParcela] = useState<Parcela | null>(null);
   // Resolved name of the campaña this activity is tagged to (if any).
   const [campanaName, setCampanaName] = useState<string | null>(null);
@@ -151,10 +157,19 @@ export function ActividadDetailScreen({
   }, [actividadId]);
 
   useEffect(() => {
+    const cargarEstado = () => {
+      cueService
+        .estadoActividad(actividadId)
+        .then(setEstadoCue)
+        .catch(() => setEstadoCue(null));
+    };
     void load().finally(() => setLoading(false));
+    cargarEstado();
     // Reload on focus so returning from EditActividad shows fresh data.
     const unsub = navigation.addListener('focus', () => {
       void load();
+      cargarEstado();
+      setRecargaHistorial((n) => n + 1);
     });
     return unsub;
   }, [load, navigation]);
@@ -250,8 +265,20 @@ export function ActividadDetailScreen({
           <View style={styles.flex}>
             <Text style={styles.title}>{ACTIVIDAD_TYPE_LABELS[actividad.type]}</Text>
             <Text style={styles.subtitle}>{fmtDate(actividad.performedAt)}</Text>
+            {estadoCue ? <EstadoCuePill estado={estadoCue.estado} /> : null}
           </View>
         </View>
+
+        {estadoCue && (estadoCue.avisos.length > 0 || estadoCue.partes.some((p) => p.avisos.length > 0)) ? (
+          <View style={styles.panel}>
+            <AvisosCue
+              avisos={[...estadoCue.avisos, ...estadoCue.partes.flatMap((p) => p.avisos)].filter(
+                (a, i, todos) => todos.findIndex((b) => b.ruta === a.ruta && b.mensaje === a.mensaje) === i,
+              )}
+              onIrAlCampo={() => navigation.navigate('EditActividad', { actividadId, fincaId: route.params.fincaId })}
+            />
+          </View>
+        ) : null}
 
         <View style={styles.panel}>
           {/* Parcela is the main exit ramp: only pressable once resolved. */}
@@ -269,6 +296,13 @@ export function ActividadDetailScreen({
                 : undefined
             }
           />
+          {(actividad.dgcs ?? []).length > 0 ? (
+            <InfoRow
+              icon="vector-square"
+              label="DGC del cuaderno"
+              value={(actividad.dgcs ?? []).length === 1 ? '1 DGC' : `${(actividad.dgcs ?? []).length} DGC`}
+            />
+          ) : null}
           <InfoRow
             icon="cash-multiple"
             label="Coste"
@@ -449,6 +483,11 @@ export function ActividadDetailScreen({
             loading={deleting}
             style={styles.flex}
           />
+        </View>
+
+        <SectionTitle icon="history" title="Historial" />
+        <View style={styles.panel}>
+          <HistorialActividad actividadId={actividadId} recarga={recargaHistorial} />
         </View>
       </ScrollView>
     </Screen>

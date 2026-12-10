@@ -51,4 +51,10 @@ export const actividadesController = {
     await actividadesService.remove(req.params.id as string, userId);
     res.status(204).send();
   },
+
+  async historial(req: Request, res: Response): Promise<void> {
+    if (!req.user) throw new UnauthorizedError('No has iniciado sesión.', 'NOT_AUTHENTICATED');
+    const data = await actividadesService.historial(req.params.id as string, req.user.id);
+    res.json({ success: true, data });
+  },
 };

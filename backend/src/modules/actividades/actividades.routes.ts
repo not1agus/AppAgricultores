@@ -43,3 +43,9 @@ actividadesRoutes.delete(
   validate(actividadIdParamsSchema, 'params'),
   asyncHandler(actividadesController.remove),
 );
+
+actividadesRoutes.get(
+  '/:id/historial',
+  validate(actividadIdParamsSchema, 'params'),
+  asyncHandler(actividadesController.historial),
+);

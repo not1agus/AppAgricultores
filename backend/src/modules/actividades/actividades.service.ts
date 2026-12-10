@@ -5,20 +5,29 @@ import {
   NotFoundError,
 } from '../../common/errors';
 import { assertOwnPhotos, signStorageUrls } from '../../common/utils/storageSigner';
+import { enTrozos } from '../../common/utils/trozos';
+import { collectPages } from '../catalogos/catalogos.types';
 import { catalogosService } from '../catalogos/catalogos.service';
 import { onlyNewCodigos, siexCodigosOf } from '../catalogos/catalogos.types';
 import { fincasService } from '../fincas/fincas.service';
+import { dgcsDeTipo } from '../cue/cue.types';
+import { validarDatosCue, validarDatosDgc } from '../cue/cue.secciones/secciones';
 import {
   Actividad,
+  ActividadDgcInput,
   ActividadRow,
+  ActividadType,
   CreateActividadInput,
   ListActividadesQuery,
   UpdateActividadInput,
+  resolverDgcs,
+  CambioActividad,
+  camposCambiados,
 } from './actividades.types';
 
 const ACTIVIDAD_COLUMNS =
   'id, parcela_id, type, performed_at, description, cost_eur, photos, ' +
-  'fitosanitario, campana_id, created_by, created_at, updated_at';
+  'fitosanitario, datos_cue, campana_id, created_by, created_at, updated_at';
 
 function toActividad(row: ActividadRow): Actividad {
   return {
@@ -31,6 +40,8 @@ function toActividad(row: ActividadRow): Actividad {
     photos: row.photos ?? [],
     fitosanitario: row.fitosanitario ?? null,
     campanaId: row.campana_id ?? null,
+    datosCue: row.datos_cue ?? null,
+    dgcs: [],
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -43,6 +54,8 @@ function toActividad(row: ActividadRow): Actividad {
 /** Actividades listas para la app: las fotos van como enlaces firmados que caducan. */
 async function present(rows: ActividadRow[]): Promise<Actividad[]> {
   const actividades = rows.map(toActividad);
+  const dgcs = await dgcsDeActividades(actividades.map((a) => a.id));
+  for (const a of actividades) a.dgcs = dgcs.get(a.id) ?? [];
   const all = actividades.flatMap((a) => a.photos);
   const signed = await signStorageUrls('actividades', all);
   let i = 0;
@@ -80,6 +93,107 @@ async function assertCampanaInFinca(
 
 interface ActividadWithFinca extends ActividadRow {
   parcelas: { finca_id: string };
+}
+
+async function dgcsDeActividades(ids: string[]): Promise<Map<string, Actividad['dgcs']>> {
+  const m = new Map<string, Actividad['dgcs']>();
+  if (ids.length === 0) return m;
+  // En trozos de 100 ids (longitud de la URL) y por páginas (límite de 1000 filas).
+  const data: { actividad_id: string; dgc_id: string; superficie_ha: number | string | null; datos: unknown }[] = [];
+  for (const trozo of enTrozos(ids, 100)) {
+    data.push(
+      ...(await collectPages(async (from, to) => {
+        const { data: pagina, error } = await getSupabaseServiceClient()
+          .from('actividad_dgcs')
+          .select('actividad_id, dgc_id, superficie_ha, datos')
+          .in('actividad_id', trozo)
+          .order('actividad_id')
+          .order('dgc_id')
+          .range(from, to);
+        if (error) throw error;
+        return (pagina ?? []) as typeof data;
+      }, 1000)),
+    );
+  }
+  for (const r of data) {
+    const lista = m.get(r.actividad_id as string) ?? [];
+    lista.push({
+      dgcId: r.dgc_id as string,
+      superficieHa: r.superficie_ha === null ? null : Number(r.superficie_ha),
+      datos: (r.datos as Record<string, unknown>) ?? {},
+    });
+    m.set(r.actividad_id as string, lista);
+  }
+  return m;
+}
+
+/** Parcela y finca de cada DGC; error si alguna no existe o es de otra finca. */
+async function parcelasDeDgcs(dgcIds: string[], fincaEsperada?: string): Promise<{ parcelaId: string; fincaId: string }[]> {
+  if (dgcIds.length === 0) return [];
+  const { data, error } = await getSupabaseServiceClient()
+    .from('dgcs')
+    .select('id, parcela_id, parcelas!inner(finca_id)')
+    .in('id', dgcIds);
+  if (error) throw error;
+  const porId = new Map(
+    ((data ?? []) as unknown as { id: string; parcela_id: string; parcelas: { finca_id: string } }[]).map((d) => [
+      d.id,
+      { parcelaId: d.parcela_id, fincaId: d.parcelas.finca_id },
+    ]),
+  );
+  const resultado = dgcIds.map((id) => porId.get(id));
+  if (resultado.some((r) => !r)) throw new NotFoundError('Alguna parcela (DGC) no existe.', 'DGC_NOT_FOUND');
+  const fincas = new Set(resultado.map((r) => r!.fincaId));
+  if (fincas.size > 1 || (fincaEsperada && !fincas.has(fincaEsperada))) {
+    throw new BadRequestError('Todas las parcelas (DGC) tienen que ser de la misma finca.', 'DGC_FINCA_MISMATCH');
+  }
+  return resultado as { parcelaId: string; fincaId: string }[];
+}
+
+async function dgcIdsDeParcela(parcelaId: string): Promise<string[]> {
+  const { data, error } = await getSupabaseServiceClient().from('dgcs').select('id').eq('parcela_id', parcelaId).order('orden');
+  if (error) throw error;
+  return (data ?? []).map((d) => d.id as string);
+}
+
+async function guardarDgcs(actividadId: string, dgcs: ActividadDgcInput[]): Promise<void> {
+  const supabase = getSupabaseServiceClient();
+  const { error: e1 } = await supabase.from('actividad_dgcs').delete().eq('actividad_id', actividadId);
+  if (e1) throw e1;
+  if (dgcs.length === 0) return;
+  const { error } = await supabase.from('actividad_dgcs').insert(
+    dgcs.map((d) => ({ actividad_id: actividadId, dgc_id: d.dgcId, superficie_ha: d.superficieHa ?? null, datos: d.datos ?? {} })),
+  );
+  if (error) throw error;
+}
+
+/** Valida datos_cue y los datos de cada DGC con el esquema de la sección del tipo. */
+function datosCueValidados(tipo: ActividadType, datosCue: Record<string, unknown> | undefined | null, dgcs: ActividadDgcInput[] | undefined) {
+  let datos: Record<string, unknown> | null | undefined = datosCue;
+  if (datosCue) {
+    const r = validarDatosCue(tipo, datosCue);
+    if (!r.ok) throw new BadRequestError(`Datos del cuaderno no válidos: ${r.mensaje}`, 'DATOS_CUE_INVALIDOS');
+    datos = r.datos;
+  }
+  const dgcsValidadas = dgcs?.map((d) => {
+    if (!d.datos) return d;
+    const r = validarDatosDgc(tipo, d.datos);
+    if (!r.ok) throw new BadRequestError(`Datos de la parcela (DGC) no válidos: ${r.mensaje}`, 'DATOS_DGC_INVALIDOS');
+    return { ...d, datos: r.datos };
+  });
+  return { datos, dgcs: dgcsValidadas };
+}
+
+/** Comprobación en el servidor de cuántas DGC admite el tipo (al editar, zod no ve la fila). */
+function assertCardinalidad(tipo: ActividadType, n: number): void {
+  const c = dgcsDeTipo(tipo);
+  if (c === 'ninguna' && n > 0) throw new BadRequestError('Esta actividad no lleva parcelas (DGC).', 'DGCS_NO_PERMITIDAS');
+  if (c === 'exactamente_una' && n !== 1) {
+    throw new BadRequestError('Esta actividad va sobre exactamente una parcela (DGC).', 'DGCS_EXACTAMENTE_UNA');
+  }
+  if (c === 'al_menos_una' && n === 0) {
+    throw new BadRequestError('Elige al menos una parcela (DGC) para esta actividad.', 'DGCS_AL_MENOS_UNA');
+  }
 }
 
 async function getParcelaFincaId(parcelaId: string): Promise<string> {
@@ -170,8 +284,16 @@ export const actividadesService = {
   },
 
   async create(userId: string, input: CreateActividadInput): Promise<Actividad> {
-    const fincaId = await getParcelaFincaId(input.parcelaId);
+    const deDgcs = await parcelasDeDgcs((input.dgcs ?? []).map((d) => d.dgcId));
+    const parcelaId = input.parcelaId ?? deDgcs[0]?.parcelaId;
+    if (!parcelaId) throw new BadRequestError('Falta la parcela.', 'PARCELA_REQUIRED');
+    const fincaId = await getParcelaFincaId(parcelaId);
     await fincasService.assertMember(fincaId, userId);
+    if (deDgcs.some((d) => d.fincaId !== fincaId)) {
+      throw new BadRequestError('Todas las parcelas (DGC) tienen que ser de la misma finca.', 'DGC_FINCA_MISMATCH');
+    }
+    const validados = datosCueValidados(input.type, input.datosCue, input.dgcs);
+    const dgcs = resolverDgcs({ ...input, dgcs: validados.dgcs }, input.dgcs ? [] : await dgcIdsDeParcela(parcelaId));
 
     if (input.campanaId !== undefined) {
       await assertCampanaInFinca(input.campanaId, fincaId);
@@ -182,13 +304,14 @@ export const actividadesService = {
     const { data, error } = await supabase
       .from('actividades')
       .insert({
-        parcela_id: input.parcelaId,
+        parcela_id: parcelaId,
         type: input.type,
         performed_at: input.performedAt,
         description: input.description ?? null,
         cost_eur: input.costEur ?? null,
         photos: assertOwnPhotos('actividades', input.photos, userId),
         fitosanitario: input.fitosanitario ?? null,
+        datos_cue: validados.datos ?? null,
         campana_id: input.campanaId ?? null,
         created_by: userId,
       })
@@ -197,6 +320,7 @@ export const actividadesService = {
     if (error || !data) {
       throw error ?? new Error('Failed to create actividad');
     }
+    await guardarDgcs((data as unknown as { id: string }).id, dgcs);
     return presentOne(data as unknown as ActividadRow);
   },
 
@@ -252,6 +376,22 @@ export const actividadesService = {
       );
     }
 
+    const validados = datosCueValidados(resultingType as ActividadType, input.datosCue, input.dgcs);
+    if (input.datosCue !== undefined) patch['datos_cue'] = validados.datos ?? null;
+    // Quién edita, para el historial (el trigger lo lee de aquí; con service_role no hay auth.uid()).
+    // Antes de tocar las DGC, para que sus filas del historial también lleven a este usuario.
+    {
+      const { error: e } = await getSupabaseServiceClient().from('actividades').update({ updated_by: userId }).eq('id', actividadId);
+      if (e) throw e;
+    }
+    if (input.dgcs !== undefined) {
+      assertCardinalidad(resultingType as ActividadType, input.dgcs.length);
+      await parcelasDeDgcs(input.dgcs.map((d) => d.dgcId), row.parcelas.finca_id);
+      await guardarDgcs(actividadId, validados.dgcs ?? input.dgcs);
+    } else if (input.type !== undefined && dgcsDeTipo(input.type) === 'ninguna') {
+      await guardarDgcs(actividadId, []);
+    }
+
     if (Object.keys(patch).length === 0) {
       return presentOne(row);
     }
@@ -267,6 +407,35 @@ export const actividadesService = {
       throw error ?? new NotFoundError('Actividad no encontrada.', 'ACTIVIDAD_NOT_FOUND');
     }
     return presentOne(data as unknown as ActividadRow);
+  },
+
+  /** Quién cambió qué y cuándo (más reciente primero). Lo ve cualquier miembro de la finca. */
+  async historial(actividadId: string, userId: string): Promise<CambioActividad[]> {
+    const row = await loadWithFincaOrThrow(actividadId);
+    await fincasService.assertMember(row.parcelas.finca_id, userId);
+    const { data, error } = await getSupabaseServiceClient()
+      .from('actividades_historial')
+      .select('cambiado_at, tabla, operacion, antes, despues, users(email)')
+      .eq('actividad_id', actividadId)
+      .order('cambiado_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return (
+      (data ?? []) as unknown as {
+        cambiado_at: string;
+        tabla: CambioActividad['tabla'];
+        operacion: CambioActividad['operacion'];
+        antes: Record<string, unknown> | null;
+        despues: Record<string, unknown> | null;
+        users: { email: string } | null;
+      }[]
+    ).map((h) => ({
+      cambiadoAt: h.cambiado_at,
+      usuarioEmail: h.users?.email ?? null,
+      tabla: h.tabla,
+      operacion: h.operacion,
+      campos: camposCambiados(h.antes, h.despues),
+    }));
   },
 
   async remove(actividadId: string, userId: string): Promise<void> {

@@ -46,6 +46,33 @@ export interface UpdateParcelaInput {
   codigoCultivoRea?: string | null;
 }
 
+/** DGC del REA: códigos de 16 cifras como texto (pueden ser negativos). */
+export interface Dgc {
+  id: string;
+  parcelaId: string;
+  orden: number;
+  codigoDgc: string | null;
+  codigoDgcAjena: string | null;
+  codigoCultivo: string | null;
+  cultivo: number | null;
+  variedad: number | null;
+  sistemaExplotacion: 'S' | 'R' | null;
+  sistCultivo: number | null;
+  superficieHa: number | null;
+  fechaInicio: string | null;
+  fechaFin: string | null;
+  origen: 'rea' | 'alta' | 'manual';
+}
+
+export interface DgcInput {
+  codigoDgc?: string;
+  codigoCultivo?: string;
+  cultivo?: number;
+  variedad?: number;
+  superficieHa?: number;
+  sistemaExplotacion?: 'S' | 'R';
+}
+
 export const parcelasService = {
   listByFinca(fincaId: string): Promise<Parcela[]> {
     return api.get<Parcela[]>('/parcelas', { fincaId });
@@ -71,5 +98,14 @@ export const parcelasService = {
     return api.delete<void>(`/parcelas/${id}`, {
       enqueueOnOffline: { label: 'Eliminar parcela' },
     });
+  },
+  listDgcs(parcelaId: string): Promise<Dgc[]> {
+    return api.get<Dgc[]>(`/parcelas/${parcelaId}/dgcs`);
+  },
+  createDgc(parcelaId: string, input: DgcInput): Promise<Dgc> {
+    return api.post<Dgc>(`/parcelas/${parcelaId}/dgcs`, input);
+  },
+  removeDgc(parcelaId: string, dgcId: string): Promise<void> {
+    return api.delete<void>(`/parcelas/${parcelaId}/dgcs/${dgcId}`);
   },
 };

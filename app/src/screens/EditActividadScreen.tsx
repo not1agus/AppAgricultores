@@ -18,14 +18,22 @@ import {
   fitosanitarioToDraft,
   parseFitosanitarioDraft,
 } from '@/components/FitosanitarioFields';
+import { DgcSelector } from '@/components/cue/DgcSelector';
+import { TratamFitoFields } from '@/components/cue/secciones/TratamFitoFields';
+import { type CatalogoConVersion, catalogosService } from '@/services/catalogos.service';
+import { CATALOGOS_TRATAMIENTO, type PendienteMigracion, type TratamFitoDatos, propuestaDesdeFitosanitario } from '@/services/cue.service';
+import { RevisarTratamiento } from '@/components/cue/RevisarTratamiento';
 import { FormActions } from '@/components/FormActions';
+import { FormSection } from '@/components/FormSection';
 import { FormHeader } from '@/components/FormHeader';
 import { PhotoPickerSection } from '@/components/PhotoPickerSection';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import {
   Actividad,
+  ActividadDgc,
   ActividadType,
+  TIPOS_SIN_DGC,
   actividadesService,
 } from '@/services/actividades.service';
 import { Campana, campanasService } from '@/services/campanas.service';
@@ -34,7 +42,7 @@ import {
   cancelDeadlineNotification,
   scheduleDeadlineNotification,
 } from '@/services/notifications.service';
-import { parcelasService } from '@/services/parcelas.service';
+import { Parcela, parcelasService } from '@/services/parcelas.service';
 import { uploadActividadImage } from '@/services/storage.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
@@ -118,6 +126,30 @@ export function EditActividadScreen({
   const [campanas, setCampanas] = useState<Campana[]>([]);
   const [campanaId, setCampanaId] = useState<string | null>(null);
 
+  // DGC de la actividad; se envían solo si el usuario las cambia.
+  const [parcelaId, setParcelaId] = useState<string | null>(null);
+  const [parcelasFinca, setParcelasFinca] = useState<Parcela[]>([]);
+  const [dgcs, setDgcs] = useState<ActividadDgc[]>([]);
+  const [dgcsOriginales, setDgcsOriginales] = useState('');
+
+  // Datos del cuaderno de la Junta (sección TratamFito).
+  const [datosCue, setDatosCue] = useState<TratamFitoDatos>({});
+  const [estadoFenologico, setEstadoFenologico] = useState<number | null>(null);
+  const [estadoOriginal, setEstadoOriginal] = useState<number | null>(null);
+  const [catalogos, setCatalogos] = useState<Record<string, CatalogoConVersion['items']>>({});
+  const [cargandoCatalogos, setCargandoCatalogos] = useState(false);
+  const [pendientes, setPendientes] = useState<PendienteMigracion[]>([]);
+
+  useEffect(() => {
+    if (type !== 'tratamiento_fitosanitario' || Object.keys(catalogos).length > 0) return;
+    setCargandoCatalogos(true);
+    catalogosService
+      .getCatalogos(CATALOGOS_TRATAMIENTO)
+      .then((r) => setCatalogos(Object.fromEntries(Object.entries(r.catalogos).map(([k, v]) => [k, v.items]))))
+      .catch(() => undefined)
+      .finally(() => setCargandoCatalogos(false));
+  }, [type, catalogos]);
+
   useEffect(() => {
     let cancelled = false;
     actividadesService
@@ -130,6 +162,24 @@ export function EditActividadScreen({
         setCostEur(a.costEur !== null ? String(a.costEur) : '');
         setRemoteUrls(a.photos);
         setCampanaId(a.campanaId);
+        setParcelaId(a.parcelaId);
+        setDgcs((a.dgcs ?? []).map((d) => ({ dgcId: d.dgcId, superficieHa: d.superficieHa ?? null })));
+        setDgcsOriginales((a.dgcs ?? []).map((d) => d.dgcId).sort().join(','));
+        setDatosCue((a.datosCue as TratamFitoDatos | null | undefined) ?? {});
+        const estado = (a.dgcs ?? [])[0]?.datos?.estadoFenologico;
+        setEstadoFenologico(typeof estado === 'number' ? estado : null);
+        setEstadoOriginal(typeof estado === 'number' ? estado : null);
+        // Tratamiento del formulario antiguo: se precarga el formato del cuaderno.
+        if (a.type === 'tratamiento_fitosanitario' && !a.datosCue && a.fitosanitario) {
+          void propuestaDesdeFitosanitario(actividadId)
+            .then((p) => {
+              if (cancelled || !p) return;
+              setDatosCue(p.datos);
+              if (p.estadoFenologico !== null && typeof estado !== 'number') setEstadoFenologico(p.estadoFenologico);
+              setPendientes(p.pendientes);
+            })
+            .catch(() => undefined);
+        }
         if (a.fitosanitario) {
           setFitoDraft(fitosanitarioToDraft(a.fitosanitario));
           setOriginalHadFito(true);
@@ -144,6 +194,12 @@ export function EditActividadScreen({
               setParcelaName(p.name);
               setParcelaAreaHa(p.areaHa);
             }
+            void parcelasService
+              .listByFinca(p.fincaId)
+              .then((l) => {
+                if (!cancelled) setParcelasFinca(l);
+              })
+              .catch(() => undefined);
             return campanasService.listByFinca(p.fincaId);
           })
           .then((list) => {
@@ -257,6 +313,22 @@ export function EditActividadScreen({
           : {}),
         // Always send campanaId: null explicitly unlinks, a string links.
         campanaId,
+        // Solo se mandan si hay alguna: sin DGC el backend no deja guardar (y una
+        // parcela sin DGC no tiene ninguna que elegir), y el resto de cambios se perdería.
+        ...(dgcs.length > 0 &&
+        (dgcs.map((d) => d.dgcId).sort().join(',') !== dgcsOriginales || estadoFenologico !== estadoOriginal) &&
+        !TIPOS_SIN_DGC.includes(type)
+          ? {
+              dgcs: dgcs.map((d) => ({
+                dgcId: d.dgcId,
+                ...(d.superficieHa ? { superficieHa: d.superficieHa } : {}),
+                ...(type === 'tratamiento_fitosanitario' && estadoFenologico !== null ? { datos: { estadoFenologico } } : {}),
+              })),
+            }
+          : {}),
+        ...(type === 'tratamiento_fitosanitario'
+          ? { datosCue: Object.keys(datosCue).length > 0 ? { ...datosCue } : null }
+          : {}),
       });
 
       // Keep the plazo de seguridad notification in sync with the edit.
@@ -329,6 +401,35 @@ export function EditActividadScreen({
           description={description}
           onDescription={setDescription}
         />
+
+        {!TIPOS_SIN_DGC.includes(type) && parcelasFinca.length > 0 ? (
+          <FormSection
+            icon="vector-square"
+            title="Parcelas (DGC) del cuaderno"
+            hint="Las DGC del Registro sobre las que hiciste esta labor."
+          >
+            <DgcSelector
+              parcelas={parcelasFinca}
+              parcelaPrincipalId={parcelaId}
+              value={dgcs}
+              onChange={setDgcs}
+              disabled={submitting}
+            />
+          </FormSection>
+        ) : null}
+
+        {type === 'tratamiento_fitosanitario' ? <RevisarTratamiento pendientes={pendientes} /> : null}
+
+        {type === 'tratamiento_fitosanitario' ? (
+          <TratamFitoFields
+            value={datosCue}
+            onChange={setDatosCue}
+            estadoFenologico={estadoFenologico}
+            onEstadoFenologico={setEstadoFenologico}
+            catalogos={catalogos}
+            loading={cargandoCatalogos}
+          />
+        ) : null}
 
         {type === 'tratamiento_fitosanitario' ? (
           <FitosanitarioFields

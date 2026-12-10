@@ -7,6 +7,8 @@ import { authRoutes } from './modules/auth/auth.routes';
 import { campanasRoutes } from './modules/campanas/campanas.routes';
 import { catalogosRoutes } from './modules/catalogos/catalogos.routes';
 import { cdeRoutes } from './modules/cde/cde.routes';
+import { cueRoutes } from './modules/cue/cue.routes';
+import { explotacionesRoutes } from './modules/explotaciones/explotaciones.routes';
 import { fincasRoutes } from './modules/fincas/fincas.routes';
 import { membersRoutes } from './modules/members/members.routes';
 import { parcelasRoutes } from './modules/parcelas/parcelas.routes';
@@ -28,6 +30,7 @@ apiRouter.get('/health', (_req, res) => {
 apiRouter.use(requireAuth, userLimiter);
 
 apiRouter.use('/auth', authRoutes);
+apiRouter.use('/explotaciones', explotacionesRoutes);
 apiRouter.use('/fincas', fincasRoutes);
 apiRouter.use('/members', membersRoutes);
 apiRouter.use('/parcelas', parcelasRoutes);
@@ -41,3 +44,4 @@ apiRouter.use('/sigpac', sigpacRoutes);
 apiRouter.use('/weather', weatherRoutes);
 apiRouter.use('/ai', aiRoutes);
 apiRouter.use('/cde', cdeRoutes);
+apiRouter.use('/cue', cueRoutes);

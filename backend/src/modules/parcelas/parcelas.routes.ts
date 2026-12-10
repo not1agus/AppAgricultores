@@ -3,6 +3,9 @@ import { requireAuth, validate } from '../../common/middleware';
 import { asyncHandler } from '../../common/utils/asyncHandler';
 import { parcelasController } from './parcelas.controller';
 import {
+  createDgcSchema,
+  dgcParamsSchema,
+  updateDgcSchema,
   createParcelaFromSigpacSchema,
   createParcelaSchema,
   listParcelasQuerySchema,
@@ -50,3 +53,18 @@ parcelasRoutes.delete(
   validate(parcelaIdParamsSchema, 'params'),
   asyncHandler(parcelasController.remove),
 );
+
+parcelasRoutes.get('/:id/dgcs', validate(parcelaIdParamsSchema, 'params'), asyncHandler(parcelasController.listDgcs));
+parcelasRoutes.post(
+  '/:id/dgcs',
+  validate(parcelaIdParamsSchema, 'params'),
+  validate(createDgcSchema, 'body'),
+  asyncHandler(parcelasController.createDgc),
+);
+parcelasRoutes.patch(
+  '/:id/dgcs/:dgcId',
+  validate(dgcParamsSchema, 'params'),
+  validate(updateDgcSchema, 'body'),
+  asyncHandler(parcelasController.updateDgc),
+);
+parcelasRoutes.delete('/:id/dgcs/:dgcId', validate(dgcParamsSchema, 'params'), asyncHandler(parcelasController.removeDgc));

@@ -9,7 +9,18 @@ export type ActividadType =
   | 'abonado'
   | 'siembra'
   | 'laboreo'
-  | 'otro';
+  | 'otro'
+  // Secciones del cuaderno de la Junta; su formulario llega en su fase.
+  | 'cubierta'
+  | 'pastoreo'
+  | 'analitica'
+  | 'plan_abonado'
+  | 'energia'
+  | 'actividad_agraria'
+  | 'postcosecha'
+  | 'tratamiento_edificacion'
+  | 'semilla_tratada'
+  | 'venta';
 
 export const ACTIVIDAD_TYPES: ActividadType[] = [
   'tratamiento_fitosanitario',
@@ -31,6 +42,16 @@ export const ACTIVIDAD_TYPE_LABELS: Record<ActividadType, string> = {
   siembra: 'Siembra',
   laboreo: 'Laboreo',
   otro: 'Otro',
+  cubierta: 'Cubierta vegetal',
+  pastoreo: 'Pastoreo',
+  analitica: 'Análisis',
+  plan_abonado: 'Plan de abonado',
+  energia: 'Energía utilizada',
+  actividad_agraria: 'Actividad agraria',
+  postcosecha: 'Tratamiento postcosecha',
+  tratamiento_edificacion: 'Tratamiento de instalaciones',
+  semilla_tratada: 'Semilla tratada',
+  venta: 'Venta',
 };
 
 // --- Cuaderno fitosanitario (RD 1311/2012) -----------------------------------
@@ -89,6 +110,16 @@ export interface Fitosanitario {
   siexEstadoFenologico?: number | null;
 }
 
+/** Una DGC de la actividad (backend `actividad_dgcs`). */
+export interface ActividadDgc {
+  dgcId: string;
+  superficieHa?: number | null;
+  datos?: Record<string, unknown>;
+}
+
+/** Tipos que no van sobre parcelas (DGC) en el cuaderno de la Junta. */
+export const TIPOS_SIN_DGC: ActividadType[] = ['otro', 'postcosecha', 'tratamiento_edificacion'];
+
 export interface Actividad {
   id: string;
   parcelaId: string;
@@ -100,9 +131,22 @@ export interface Actividad {
   fitosanitario: Fitosanitario | null;
   /** Optional campaña this activity belongs to. null = not tagged. */
   campanaId: string | null;
+  /** DGC sobre las que se hizo. */
+  dgcs: ActividadDgc[];
+  /** Datos de la sección del cuaderno de la Junta. */
+  datosCue?: Record<string, unknown> | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Una entrada del historial de cambios de la actividad. */
+export interface CambioActividad {
+  cambiadoAt: string;
+  usuarioEmail: string | null;
+  tabla: 'actividades' | 'actividad_dgcs';
+  operacion: 'INSERT' | 'UPDATE' | 'DELETE';
+  campos: string[];
 }
 
 export interface ListActividadesQuery {
@@ -123,6 +167,9 @@ export interface CreateActividadInput {
   fitosanitario?: Fitosanitario;
   /** Optional campaña tag. Must belong to the same finca as the parcela. */
   campanaId?: string;
+  /** DGC de la actividad; si falta, el backend usa la primera DGC de la parcela. */
+  dgcs?: ActividadDgc[];
+  datosCue?: Record<string, unknown>;
 }
 
 export interface UpdateActividadInput {
@@ -135,6 +182,10 @@ export interface UpdateActividadInput {
   fitosanitario?: Fitosanitario | null;
   // null unlinks the campaña; a string links/relinks it.
   campanaId?: string | null;
+  /** Sustituye las DGC de la actividad. */
+  dgcs?: ActividadDgc[];
+  /** Sustituye los datos del cuaderno; null los borra. */
+  datosCue?: Record<string, unknown> | null;
 }
 
 function toQueryRecord(q: ListActividadesQuery): Record<string, string> {
@@ -174,5 +225,8 @@ export const actividadesService = {
     return api.delete<void>(`/actividades/${id}`, {
       enqueueOnOffline: { label: 'Eliminar actividad' },
     });
+  },
+  historial(id: string): Promise<CambioActividad[]> {
+    return api.get<CambioActividad[]>(`/actividades/${id}/historial`);
   },
 };

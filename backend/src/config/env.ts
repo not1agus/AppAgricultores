@@ -24,6 +24,18 @@ const envSchema = z.object({
   // Clave compartida con el servicio OCR (cabecera Authorization: Bearer).
   // Debe ser la misma que OCR_SERVICE_TOKEN en el servicio Python.
   OCR_SERVICE_TOKEN: z.string().min(32).optional(),
+  // CIF de la entidad que gestiona los cuadernos (UnidadGestora, modo CUE comercial).
+  // Sin él, la cabecera usa el NIF del titular (productor particular).
+  CUE_UNIDAD_GESTORA_CIF: z.string().regex(/^[A-Z0-9]{9}$/).optional(),
+  // Conexión con el IUWS del FEGA. Opcional: sin ella, lo que habla con la Junta da 503.
+  // El certificado (.pfx/.p12) va en Base64 o como ruta a un archivo fuera del repo.
+  IUWS_BASE_URL: z.string().url().optional(),
+  IUWS_APP_CUE: z.string().min(1).optional(),
+  IUWS_NIF: z.string().regex(/^[A-Za-z0-9]{9}$/).optional(),
+  IUWS_ENTORNO: z.enum(['integracion', 'produccion']).default('integracion'),
+  IUWS_CERT_PFX_BASE64: z.string().min(1).optional(),
+  IUWS_CERT_PFX_PATH: z.string().min(1).optional(),
+  IUWS_CERT_PASSWORD: z.string().min(1).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

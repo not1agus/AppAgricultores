@@ -103,12 +103,37 @@ function nifDe(o: Record<string, unknown>, profundidad = 0): string | null {
   return null;
 }
 
-export function leerJwt(token: string, ahora = new Date()): { nif: string; caducaAt: Date } {
+/**
+ * Lo que Campolivo puede leer del permiso. En integración la Junta cifra los datos
+ * (sub, cifCeti…) con una clave suya: el NIF no se puede leer y es null. La caducidad
+ * (exp) sí viene en claro.
+ */
+export function leerPermiso(token: string, ahora = new Date()): { nif: string | null; caducaAt: Date } {
   const payload = payloadJwt(token);
-  const nif = nifDe(payload);
-  if (!nif) throw new Error('El permiso de la Junta no trae el NIF del productor.');
   const exp = typeof payload.exp === 'number' ? new Date(payload.exp * 1000) : new Date(ahora.getTime() + UN_DIA_MS);
-  return { nif: nif.trim().toUpperCase(), caducaAt: exp };
+  const nif = nifDe(payload);
+  return { nif: nif ? nif.trim().toUpperCase() : null, caducaAt: exp };
+}
+
+/**
+ * A qué titular queda asociado el permiso: al de la explotación desde la que se pulsó
+ * "Conectar" (la Junta comprueba en cada llamada que el permiso es suyo). Si el permiso
+ * deja leer el NIF y es otro, se identificó otra persona: no se guarda.
+ */
+export function nifDeConexion(nifPermiso: string | null, nifTitular: string | null): string {
+  if (!nifTitular) throw new Error('La petición no está ligada a ninguna explotación.');
+  const titular = nifTitular.trim().toUpperCase();
+  if (nifPermiso && nifPermiso.trim().toUpperCase() !== titular) {
+    throw new Error('Te has identificado en la Junta con otro NIF: tiene que entrar el titular de la explotación (otra persona).');
+  }
+  return titular;
+}
+
+/** Como leerPermiso, pero exige que el NIF se pueda leer. */
+export function leerJwt(token: string, ahora = new Date()): { nif: string; caducaAt: Date } {
+  const { nif, caducaAt } = leerPermiso(token, ahora);
+  if (!nif) throw new Error('El permiso de la Junta no trae el NIF del productor.');
+  return { nif, caducaAt };
 }
 
 /**

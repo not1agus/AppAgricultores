@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { claveDesdeEnv, cifrarToken, descifrarToken, leerJwt, nuevaPeticion } from './iuws.token';
+import { claveDesdeEnv, cifrarToken, clavesJwt, descifrarToken, leerJwt, nuevaPeticion } from './iuws.token';
 
 // Datos inventados: nunca NIF ni tokens reales (repositorio público).
 const jwt = (payload: Record<string, unknown>) =>
@@ -54,8 +54,44 @@ describe('leerJwt', () => {
     expect(() => leerJwt('no-es-un-token')).toThrow();
   });
 
+  it('acepta el NIF con otro nombre o en mayúsculas (CIF, NIF, nif)', () => {
+    expect(leerJwt(jwt({ CIF: '12345678Z' })).nif).toBe('12345678Z');
+    expect(leerJwt(jwt({ NIF: '12345678Z' })).nif).toBe('12345678Z');
+    expect(leerJwt(jwt({ nif: '12345678Z' })).nif).toBe('12345678Z');
+  });
+
+  it('acepta el NIF dentro de un objeto del token', () => {
+    expect(leerJwt(jwt({ sub: 'Campolivo', datos: { cif: '12345678Z' } })).nif).toBe('12345678Z');
+  });
+
+  it('acepta un campo cuyo nombre contiene nif (p. ej. nifProductor)', () => {
+    expect(leerJwt(jwt({ nifProductor: '12345678Z' })).nif).toBe('12345678Z');
+  });
+
+  it('no toma un campo que contiene "cif" pero no es un NIF (p. ej. cifrado)', () => {
+    expect(leerJwt(jwt({ cifrado: 'AES', cif: '12345678Z' })).nif).toBe('12345678Z');
+    expect(() => leerJwt(jwt({ cifrado: 'AES-256-GCM' }))).toThrow(/NIF/);
+  });
+
+  it('el payload en base64 normal (con relleno) también se lee', () => {
+    const payload = Buffer.from(JSON.stringify({ cif: '12345678Z' })).toString('base64');
+    expect(leerJwt(`eyJhbGciOiJIUzI1NiJ9.${payload}.firma`).nif).toBe('12345678Z');
+  });
+
   it('sin NIF en el token da error', () => {
     expect(() => leerJwt(jwt({ sub: 'Campolivo' }))).toThrow(/NIF/);
+  });
+});
+
+describe('clavesJwt', () => {
+  it('da solo los nombres de los campos, nunca los valores', () => {
+    const claves = clavesJwt(jwt({ sub: 'Campolivo', datos: { x: '12345678Z' }, exp: 1 }));
+    expect(claves).toEqual(['sub', 'datos', 'datos.x', 'exp']);
+    expect(JSON.stringify(claves)).not.toContain('12345678Z');
+  });
+
+  it('con un texto que no es un JWT devuelve una lista vacía', () => {
+    expect(clavesJwt('no-es-un-token')).toEqual([]);
   });
 });
 

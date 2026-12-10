@@ -37,19 +37,70 @@ export function descifrarToken(guardado: string, clave: Buffer): string {
  * tenemos la clave de la Junta): solo sirve para saber de quién es y hasta cuándo vale;
  * quien lo valida de verdad es la Junta en cada llamada.
  */
-export function leerJwt(token: string, ahora = new Date()): { nif: string; caducaAt: Date } {
-  const m = /^(?:Bearer\s+)?[\w-]+\.([\w-]+)\.[\w-]+$/.exec(token.trim());
+/** Payload del JWT (sin verificar la firma: lo valida la Junta al usarlo). */
+function payloadJwt(token: string): Record<string, unknown> {
+  const m = /^(?:Bearer\s+)?[\w-]+\.([\w+/=-]+)\.[\w+/=-]+$/.exec(token.trim());
   if (!m) throw new Error('El permiso de la Junta no tiene el formato esperado.');
-  let payload: Record<string, unknown>;
   try {
-    payload = JSON.parse(Buffer.from(m[1]!, 'base64url').toString('utf8')) as Record<string, unknown>;
+    // base64url o base64 normal (el Anexo VI usa este para el payload): Node acepta los dos.
+    const texto = Buffer.from(m[1]!.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+    const payload = JSON.parse(texto) as unknown;
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('no es un objeto');
+    return payload as Record<string, unknown>;
   } catch {
     throw new Error('El permiso de la Junta no se puede leer.');
   }
-  const nif = typeof payload.cif === 'string' ? payload.cif : typeof payload.nif === 'string' ? payload.nif : null;
+}
+
+/**
+ * NIF del productor. El Anexo VI lo llama `cif`; se acepta también con otra mayúscula,
+ * `nif`, un nombre que contenga nif o cif, o dentro de un objeto del token.
+ */
+function nifDe(o: Record<string, unknown>, profundidad = 0): string | null {
+  // NIF, NIE o CIF: 9 letras o cifras.
+  const texto = (k: string) => (typeof o[k] === 'string' && /^[0-9A-Z]{9}$/i.test((o[k] as string).trim()) ? (o[k] as string) : null);
+  const claves = Object.keys(o);
+  for (const preferida of [/^cif$/i, /^nif$/i, /nif/i, /cif/i]) {
+    for (const k of claves) if (preferida.test(k) && texto(k)) return texto(k);
+  }
+  if (profundidad >= 2) return null;
+  for (const k of claves) {
+    const v = o[k];
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const n = nifDe(v as Record<string, unknown>, profundidad + 1);
+      if (n) return n;
+    }
+  }
+  return null;
+}
+
+export function leerJwt(token: string, ahora = new Date()): { nif: string; caducaAt: Date } {
+  const payload = payloadJwt(token);
+  const nif = nifDe(payload);
   if (!nif) throw new Error('El permiso de la Junta no trae el NIF del productor.');
   const exp = typeof payload.exp === 'number' ? new Date(payload.exp * 1000) : new Date(ahora.getTime() + UN_DIA_MS);
   return { nif: nif.trim().toUpperCase(), caducaAt: exp };
+}
+
+/** Nombres de los campos del token (sin valores), para el registro cuando no se puede leer. */
+export function clavesJwt(token: string): string[] {
+  let payload: Record<string, unknown>;
+  try {
+    payload = payloadJwt(token);
+  } catch {
+    return [];
+  }
+  const claves: string[] = [];
+  const recorrer = (o: Record<string, unknown>, prefijo: string, profundidad: number) => {
+    for (const [k, v] of Object.entries(o)) {
+      claves.push(prefijo + k);
+      if (profundidad < 2 && v && typeof v === 'object' && !Array.isArray(v)) {
+        recorrer(v as Record<string, unknown>, `${prefijo}${k}.`, profundidad + 1);
+      }
+    }
+  };
+  recorrer(payload, '', 0);
+  return claves;
 }
 
 /** Identificador de la petición a la Junta: numérico (Anexo 8), 12 cifras al azar. */

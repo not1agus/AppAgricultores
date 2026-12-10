@@ -2,12 +2,28 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Chip } from '@/components/Chip';
+import { TextField } from '@/components/TextField';
 import type { ActividadDgc } from '@/services/actividades.service';
 import { type Dgc, type Parcela, parcelasService } from '@/services/parcelas.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 
 const clave = (d: Dgc) => (d.cultivo === null ? null : `${d.cultivo}:${d.variedad ?? ''}`);
+
+/** Texto escrito → hectáreas (acepta coma decimal); null si está vacío. NaN si no es un número. */
+function leerHa(texto: string): number | null {
+  const t = texto.trim().replace(',', '.');
+  if (t === '') return null;
+  return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN;
+}
+
+function errorSuperficie(texto: string, max: number | null): string | undefined {
+  const ha = leerHa(texto);
+  if (ha === null) return undefined;
+  if (Number.isNaN(ha) || ha <= 0) return 'Escribe las hectáreas, con hasta dos decimales (ej. 1,5).';
+  if (max !== null && ha > max) return `No puede pasar de la superficie del recinto (${max.toLocaleString('es-ES')} ha).`;
+  return undefined;
+}
 
 function etiqueta(d: Dgc): string {
   const codigo = d.codigoDgc ?? `nueva ${d.codigoDgcAjena ?? ''}`;
@@ -70,6 +86,29 @@ export function DgcSelector({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [porParcela, parcelaPrincipalId]);
 
+  // Lo que se va escribiendo en cada superficie (para poder teclear "1," sin que se borre).
+  const [textos, setTextos] = useState<Record<string, string>>(() =>
+    Object.fromEntries(value.filter((v) => v.superficieHa).map((v) => [v.dgcId, String(v.superficieHa).replace('.', ',')])),
+  );
+
+  // Al editar, la actividad puede llegar después de montar el selector: rellena lo guardado.
+  useEffect(() => {
+    const faltan = value.filter((v) => v.superficieHa && textos[v.dgcId] === undefined);
+    if (faltan.length === 0) return;
+    setTextos((t) => ({
+      ...t,
+      ...Object.fromEntries(faltan.map((v) => [v.dgcId, String(v.superficieHa).replace('.', ',')])),
+    }));
+    // Solo cuando cambian las DGC elegidas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  function cambiarSuperficie(dgcId: string, texto: string): void {
+    setTextos((t) => ({ ...t, [dgcId]: texto }));
+    const ha = leerHa(texto);
+    onChange(value.map((v) => (v.dgcId === dgcId ? { ...v, superficieHa: ha !== null && !Number.isNaN(ha) && ha > 0 ? ha : null } : v)));
+  }
+
   const elegidas = new Set(value.map((v) => v.dgcId));
   const todas = useMemo(() => [...(porParcela?.values() ?? [])].flat(), [porParcela]);
   const grupos = new Set(todas.filter((d) => elegidas.has(d.id)).map(clave).filter(Boolean));
@@ -104,6 +143,30 @@ export function DgcSelector({
             </View>
           </View>
         ))}
+      {todas
+        .filter((d) => elegidas.has(d.id))
+        .map((d) => {
+          const texto = textos[d.id] ?? '';
+          return (
+            <TextField
+              key={`sup-${d.id}`}
+              label={`Superficie tratada en la DGC ${d.codigoDgc ?? d.codigoDgcAjena ?? ''} (ha)`}
+              icon="ruler-square"
+              value={texto}
+              onChangeText={(t) => cambiarSuperficie(d.id, t)}
+              keyboardType="decimal-pad"
+              editable={!disabled}
+              placeholder={d.superficieHa !== null ? `Toda: ${d.superficieHa.toLocaleString('es-ES')} ha` : 'Toda la DGC'}
+              errorText={errorSuperficie(texto, d.superficieHa)}
+            />
+          );
+        })}
+      {value.length > 0 ? (
+        <Text style={styles.aviso}>
+          Déjala vacía si trataste el recinto entero. Si solo trataste una parte, pon esas hectáreas: la Junta no acepta
+          más de lo que tiene declarado.
+        </Text>
+      ) : null}
       {value.length === 0 ? <Text style={styles.error}>Elige al menos una DGC.</Text> : null}
       {grupos.size > 1 ? (
         <Text style={styles.aviso}>

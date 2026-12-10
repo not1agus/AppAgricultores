@@ -27,6 +27,7 @@ import {
   resolverDgcs,
   CambioActividad,
   camposCambiados,
+  superficieTratadaExcedida,
 } from './actividades.types';
 
 const ACTIVIDAD_COLUMNS =
@@ -132,19 +133,31 @@ async function dgcsDeActividades(ids: string[]): Promise<Map<string, Actividad['
 }
 
 /** Parcela y finca de cada DGC; error si alguna no existe o es de otra finca. */
-async function parcelasDeDgcs(dgcIds: string[], fincaEsperada?: string): Promise<{ parcelaId: string; fincaId: string }[]> {
+async function parcelasDeDgcs(dgcs: ActividadDgcInput[], fincaEsperada?: string): Promise<{ parcelaId: string; fincaId: string }[]> {
+  const dgcIds = dgcs.map((d) => d.dgcId);
   if (dgcIds.length === 0) return [];
   const { data, error } = await getSupabaseServiceClient()
     .from('dgcs')
-    .select('id, parcela_id, parcelas!inner(finca_id)')
+    .select('id, parcela_id, superficie_ha, parcelas!inner(finca_id)')
     .in('id', dgcIds);
   if (error) throw error;
-  const porId = new Map(
-    ((data ?? []) as unknown as { id: string; parcela_id: string; parcelas: { finca_id: string } }[]).map((d) => [
-      d.id,
-      { parcelaId: d.parcela_id, fincaId: d.parcelas.finca_id },
-    ]),
+  const filas = (data ?? []) as unknown as {
+    id: string;
+    parcela_id: string;
+    superficie_ha: number | string | null;
+    parcelas: { finca_id: string };
+  }[];
+  const porId = new Map(filas.map((d) => [d.id, { parcelaId: d.parcela_id, fincaId: d.parcelas.finca_id }]));
+  const excedida = superficieTratadaExcedida(
+    dgcs,
+    new Map(filas.map((d) => [d.id, d.superficie_ha === null ? null : Number(d.superficie_ha)])),
   );
+  if (excedida) {
+    throw new BadRequestError(
+      `La superficie tratada no puede ser mayor que la del recinto (${excedida.maxHa.toLocaleString('es-ES')} ha).`,
+      'DGC_SUPERFICIE_EXCEDIDA',
+    );
+  }
   const resultado = dgcIds.map((id) => porId.get(id));
   if (resultado.some((r) => !r)) throw new NotFoundError('Alguna parcela (DGC) no existe.', 'DGC_NOT_FOUND');
   const fincas = new Set(resultado.map((r) => r!.fincaId));
@@ -345,7 +358,7 @@ export const actividadesService = {
       const yaCreada = await existenteParaReenvio(input.id, userId);
       if (yaCreada) return yaCreada;
     }
-    const deDgcs = await parcelasDeDgcs((input.dgcs ?? []).map((d) => d.dgcId));
+    const deDgcs = await parcelasDeDgcs(input.dgcs ?? []);
     const parcelaId = input.parcelaId ?? deDgcs[0]?.parcelaId;
     if (!parcelaId) throw new BadRequestError('Falta la parcela.', 'PARCELA_REQUIRED');
     const fincaId = await getParcelaFincaId(parcelaId);
@@ -458,7 +471,7 @@ export const actividadesService = {
     }
     if (input.dgcs !== undefined) {
       assertCardinalidad(resultingType as ActividadType, input.dgcs.length);
-      await parcelasDeDgcs(input.dgcs.map((d) => d.dgcId), row.parcelas.finca_id);
+      await parcelasDeDgcs(input.dgcs, row.parcelas.finca_id);
       await guardarDgcs(actividadId, validados.dgcs ?? input.dgcs);
     } else if (input.type !== undefined && dgcsDeTipo(input.type) === 'ninguna') {
       await guardarDgcs(actividadId, []);

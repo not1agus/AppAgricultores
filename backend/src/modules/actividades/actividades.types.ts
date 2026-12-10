@@ -152,6 +152,24 @@ export const actividadDgcSchema = z
   .strict();
 export type ActividadDgcInput = z.infer<typeof actividadDgcSchema>;
 
+/**
+ * La superficie tratada de una DGC no puede pasar de la del recinto (la Junta lo
+ * rechaza). Sin superficie tratada se envía la del recinto; si la del recinto no se
+ * conoce, no hay con qué comparar. Devuelve la primera que se pasa, o null.
+ */
+export function superficieTratadaExcedida(
+  dgcs: ActividadDgcInput[],
+  superficiePorDgc: Map<string, number | null>,
+): { dgcId: string; maxHa: number } | null {
+  for (const d of dgcs) {
+    const max = superficiePorDgc.get(d.dgcId);
+    if (d.superficieHa !== undefined && max !== null && max !== undefined && d.superficieHa > max) {
+      return { dgcId: d.dgcId, maxHa: max };
+    }
+  }
+  return null;
+}
+
 const MENSAJES_DGCS = {
   al_menos_una: 'Elige al menos una parcela (DGC) para esta actividad.',
   exactamente_una: 'Esta actividad va sobre exactamente una parcela (DGC).',

@@ -1,4 +1,4 @@
-import { fitosanitarioSchema } from './actividades.types';
+import { fitosanitarioSchema, superficieTratadaExcedida } from './actividades.types';
 
 const BASE = {
   productoComercial: 'Producto X',
@@ -126,5 +126,29 @@ describe('camposCambiados', () => {
 
   it('compara objetos por contenido', () => {
     expect(camposCambiados({ datos_cue: { a: 1 } }, { datos_cue: { a: 1 } })).toEqual([]);
+  });
+});
+
+describe('superficieTratadaExcedida', () => {
+  const sup = new Map<string, number | null>([
+    ['a', 17.66],
+    ['b', null],
+  ]);
+
+  it('acepta una superficie tratada menor o igual que la del recinto', () => {
+    expect(superficieTratadaExcedida([{ dgcId: 'a', superficieHa: 17.66 }], sup)).toBeNull();
+    expect(superficieTratadaExcedida([{ dgcId: 'a', superficieHa: 1.5 }], sup)).toBeNull();
+  });
+
+  it('acepta que no se indique (se usa la del recinto)', () => {
+    expect(superficieTratadaExcedida([{ dgcId: 'a' }], sup)).toBeNull();
+  });
+
+  it('acepta cualquier valor si no se conoce la del recinto', () => {
+    expect(superficieTratadaExcedida([{ dgcId: 'b', superficieHa: 500 }], sup)).toBeNull();
+  });
+
+  it('rechaza una superficie tratada mayor que la del recinto', () => {
+    expect(superficieTratadaExcedida([{ dgcId: 'a', superficieHa: 18 }], sup)).toEqual({ dgcId: 'a', maxHa: 17.66 });
   });
 });

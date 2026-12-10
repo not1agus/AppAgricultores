@@ -52,16 +52,45 @@ function payloadJwt(token: string): Record<string, unknown> {
   }
 }
 
+const LETRAS_DNI = 'TRWAGMYFPDXBNJZSQVHLCKE';
+
+/** DNI o NIE con la letra de control correcta. */
+function nifValido(nif: string): boolean {
+  const m = /^([XYZ]?)(\d{7,8})([A-Z])$/.exec(nif);
+  if (!m) return false;
+  const [, inicial, cifras, letra] = m as unknown as [string, string, string, string];
+  // NIE: X, Y, Z valen 0, 1, 2 y van con 7 cifras; DNI: 8 cifras.
+  if (cifras.length !== (inicial ? 7 : 8)) return false;
+  const numero = Number(`${inicial ? 'XYZ'.indexOf(inicial) : ''}${cifras}`);
+  return LETRAS_DNI[numero % 23] === letra;
+}
+
 /**
- * NIF del productor. El Anexo VI lo llama `cif`; se acepta también con otra mayúscula,
- * `nif`, un nombre que contenga nif o cif, o dentro de un objeto del token.
+ * Busca un DNI/NIE válido dentro del texto: puede venir solo, con prefijo (el
+ * serialNumber de la FNMT es `IDCES-12345678Z`; también `ES`) o con espacios.
+ */
+function nifEnTexto(valor: unknown): string | null {
+  if (typeof valor !== 'string') return null;
+  const limpio = valor.toUpperCase().replace(/[^0-9A-Z]/g, ' ');
+  for (const candidato of limpio.match(/[XYZ]?\d{7,8}[A-Z]/g) ?? []) {
+    if (nifValido(candidato)) return candidato;
+  }
+  return null;
+}
+
+/**
+ * NIF del productor: el que validó la Junta al iniciar sesión. El Anexo VI lo llama
+ * `cif`; en integración llega como `cifCeti`. Se acepta también `nif` o un nombre que
+ * contenga "nif", y dentro de un objeto del token. Nunca un campo de la empresa gestora:
+ * comunicacionProductor es solo para personas físicas (wiki del FEGA).
  */
 function nifDe(o: Record<string, unknown>, profundidad = 0): string | null {
-  // NIF, NIE o CIF: 9 letras o cifras.
-  const texto = (k: string) => (typeof o[k] === 'string' && /^[0-9A-Z]{9}$/i.test((o[k] as string).trim()) ? (o[k] as string) : null);
   const claves = Object.keys(o);
-  for (const preferida of [/^cif$/i, /^nif$/i, /nif/i, /cif/i]) {
-    for (const k of claves) if (preferida.test(k) && texto(k)) return texto(k);
+  for (const preferida of [/^cif$/i, /^nif$/i, /^cifceti$/i, /nif/i]) {
+    for (const k of claves) {
+      const nif = preferida.test(k) ? nifEnTexto(o[k]) : null;
+      if (nif) return nif;
+    }
   }
   if (profundidad >= 2) return null;
   for (const k of claves) {
@@ -80,6 +109,22 @@ export function leerJwt(token: string, ahora = new Date()): { nif: string; caduc
   if (!nif) throw new Error('El permiso de la Junta no trae el NIF del productor.');
   const exp = typeof payload.exp === 'number' ? new Date(payload.exp * 1000) : new Date(ahora.getTime() + UN_DIA_MS);
   return { nif: nif.trim().toUpperCase(), caducaAt: exp };
+}
+
+/**
+ * Forma de cada campo de texto del token (cifras→9, letras→A, el resto igual), para el
+ * registro cuando no se encuentra el NIF: dice cómo viene sin desvelar el valor.
+ */
+export function formaJwt(token: string): Record<string, string> {
+  try {
+    return Object.fromEntries(
+      Object.entries(payloadJwt(token))
+        .filter(([, v]) => typeof v === 'string')
+        .map(([k, v]) => [k, (v as string).replace(/[0-9]/g, '9').replace(/[A-Za-zÀ-ÿ]/g, 'A')]),
+    );
+  } catch {
+    return {};
+  }
 }
 
 /** Nombres de los campos del token (sin valores), para el registro cuando no se puede leer. */

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { claveDesdeEnv, cifrarToken, clavesJwt, descifrarToken, leerJwt, nuevaPeticion } from './iuws.token';
+import { claveDesdeEnv, cifrarToken, clavesJwt, descifrarToken, formaJwt, leerJwt, nuevaPeticion } from './iuws.token';
 
 // Datos inventados: nunca NIF ni tokens reales (repositorio público).
 const jwt = (payload: Record<string, unknown>) =>
@@ -73,6 +73,28 @@ describe('leerJwt', () => {
     expect(() => leerJwt(jwt({ cifrado: 'AES-256-GCM' }))).toThrow(/NIF/);
   });
 
+  it('lee el NIF del campo cifCeti, que es el que manda la Junta en integración', () => {
+    expect(leerJwt(jwt({ jti: 'x', sub: 'Campolivo', exp: 1_800_000_000, cifCeti: '12345678Z' })).nif).toBe('12345678Z');
+  });
+
+  it('saca el NIF aunque venga con prefijo (IDCES- de la FNMT, ES) o espacios', () => {
+    expect(leerJwt(jwt({ cifCeti: 'IDCES-12345678Z' })).nif).toBe('12345678Z');
+    expect(leerJwt(jwt({ cifCeti: 'ES12345678Z' })).nif).toBe('12345678Z');
+    expect(leerJwt(jwt({ cifCeti: ' 12345678z ' })).nif).toBe('12345678Z');
+  });
+
+  it('acepta un NIE', () => {
+    expect(leerJwt(jwt({ cifCeti: 'X1234567L' })).nif).toBe('X1234567L');
+  });
+
+  it('rechaza un NIF con la letra de control mal', () => {
+    expect(() => leerJwt(jwt({ cifCeti: '12345678A' }))).toThrow(/NIF/);
+  });
+
+  it('no toma el CIF de una empresa gestora como NIF del productor', () => {
+    expect(() => leerJwt(jwt({ cifGestora: '12345678Z' }))).toThrow(/NIF/);
+  });
+
   it('el payload en base64 normal (con relleno) también se lee', () => {
     const payload = Buffer.from(JSON.stringify({ cif: '12345678Z' })).toString('base64');
     expect(leerJwt(`eyJhbGciOiJIUzI1NiJ9.${payload}.firma`).nif).toBe('12345678Z');
@@ -92,6 +114,14 @@ describe('clavesJwt', () => {
 
   it('con un texto que no es un JWT devuelve una lista vacía', () => {
     expect(clavesJwt('no-es-un-token')).toEqual([]);
+  });
+});
+
+describe('formaJwt', () => {
+  it('da la forma de cada texto (cifras→9, letras→A), nunca el valor', () => {
+    const forma = formaJwt(jwt({ sub: 'Campolivo', cifCeti: 'IDCES-12345678Z', exp: 1 }));
+    expect(forma).toEqual({ sub: 'AAAAAAAAA', cifCeti: 'AAAAA-99999999A' });
+    expect(JSON.stringify(forma)).not.toContain('12345678Z');
   });
 });
 

@@ -103,12 +103,12 @@ const respuestaFallo = {
     {
       codigo: 11,
       descripcion:
-        'No se importa la actividad Tratamientos Fitosanitarios, del código Rea: ES010000071569 con IdAjenaTratamFito : 900000001 porque IdentificadorAplicador->NumROPO: 0114253138SU/2 genera el error preservicio.mapa.gob.es: Name or service not known',
+        'No se importa la actividad Tratamientos Fitosanitarios, del código Rea: ES999999999999 con IdAjenaTratamFito : 900000001 porque IdentificadorAplicador->NumROPO: 0114253138SU/2 genera el error preservicio.mapa.gob.es: Name or service not known',
     },
   ],
   cuadernos: [
     {
-      CodigoRea: 'ES010000071569',
+      CodigoRea: 'ES999999999999',
       ActividadesExplotacion: {
         TratamFito: [
           { esValida: false, IdCuaderno: 3644, IdAjenaTratamFito: 900000001 },

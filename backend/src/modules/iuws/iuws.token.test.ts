@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { claveDesdeEnv, cifrarToken, clavesJwt, descifrarToken, formaJwt, leerJwt, nuevaPeticion } from './iuws.token';
+import { claveDesdeEnv, cifrarToken, clavesJwt, descifrarToken, formaJwt, leerJwt, leerPermiso, nifDeConexion, nuevaPeticion } from './iuws.token';
 
 // Datos inventados: nunca NIF ni tokens reales (repositorio público).
 const jwt = (payload: Record<string, unknown>) =>
@@ -114,6 +114,48 @@ describe('clavesJwt', () => {
 
   it('con un texto que no es un JWT devuelve una lista vacía', () => {
     expect(clavesJwt('no-es-un-token')).toEqual([]);
+  });
+});
+
+describe('leerPermiso (permiso con los datos cifrados por la Junta)', () => {
+  const cifrado = 'A9AA9AAAAAAAA9AAAA9A9A9AAAA9AAAA9A/AAAAAAAAAA/9AAAAAAAA=';
+
+  it('sin NIF legible no falla: devuelve nif null y la caducidad de exp', () => {
+    expect(leerPermiso(jwt({ jti: 'x', sub: cifrado, exp: 1_800_000_000, cifCeti: cifrado }))).toEqual({
+      nif: null,
+      caducaAt: new Date(1_800_000_000 * 1000),
+    });
+  });
+
+  it('si el NIF se puede leer, lo devuelve', () => {
+    expect(leerPermiso(jwt({ cifCeti: '12345678Z', exp: 1_800_000_000 })).nif).toBe('12345678Z');
+  });
+
+  it('sin exp, caduca a las 24 horas', () => {
+    const ahora = new Date('2026-12-10T10:00:00Z');
+    expect(leerPermiso(jwt({ cifCeti: cifrado }), ahora).caducaAt).toEqual(new Date('2026-12-11T10:00:00Z'));
+  });
+
+  it('un texto que no es un JWT da error', () => {
+    expect(() => leerPermiso('no-es-un-token')).toThrow();
+  });
+});
+
+describe('nifDeConexion', () => {
+  it('con el NIF cifrado, la conexión es del titular de la explotación desde la que se conectó', () => {
+    expect(nifDeConexion(null, '12345678z')).toBe('12345678Z');
+  });
+
+  it('si el permiso trae el mismo NIF que el titular, vale', () => {
+    expect(nifDeConexion('12345678Z', '12345678Z')).toBe('12345678Z');
+  });
+
+  it('si el permiso trae otro NIF, da error (se identificó otra persona)', () => {
+    expect(() => nifDeConexion('X1234567L', '12345678Z')).toThrow(/otra persona|otro NIF/);
+  });
+
+  it('sin titular (petición sin explotación) da error', () => {
+    expect(() => nifDeConexion(null, null)).toThrow();
   });
 });
 

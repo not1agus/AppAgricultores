@@ -10,6 +10,9 @@ export const callbackQuerySchema = z.object({
 });
 export type CallbackQuery = z.infer<typeof callbackQuerySchema>;
 
+export const iniciarBodySchema = z.object({ explotacionId: z.string().uuid() }).strict();
+export type IniciarBody = z.infer<typeof iniciarBodySchema>;
+
 export const peticionParamsSchema = z.object({ peticion: z.string().regex(/^\d{12}$/) });
 
 export interface InicioConexion {

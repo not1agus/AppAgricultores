@@ -13,7 +13,7 @@ const hora = (iso: string) => new Date(iso).toLocaleString('es-ES', { dateStyle:
  * "Conectar con la Junta": el agricultor se identifica en la web de la Junta con su
  * certificado o Cl@ve y Campolivo envía con su propio permiso, que dura un día.
  */
-export function ConexionJunta(): JSX.Element {
+export function ConexionJunta({ explotacionId }: { explotacionId: string }): JSX.Element {
   const [estado, setEstado] = useState<EstadoConexionJunta | null>(null);
   const [abriendo, setAbriendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +32,7 @@ export function ConexionJunta(): JSX.Element {
     setAbriendo(true);
     setError(null);
     try {
-      const { url } = await iuwsService.conectar();
+      const { url } = await iuwsService.conectar(explotacionId);
       await Linking.openURL(url);
       setEsperando(true);
     } catch (e) {

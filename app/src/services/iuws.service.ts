@@ -17,8 +17,9 @@ export const iuwsService = {
    * Dirección que se abre en el navegador: pasa por Campolivo (deja una marca en ese
    * navegador) y lleva a la web de la Junta para identificarse con certificado o Cl@ve.
    */
-  async conectar(): Promise<{ url: string }> {
-    const { peticion } = await api.post<{ peticion: string }>('/iuws/conectar', {});
+  async conectar(explotacionId: string): Promise<{ url: string }> {
+    // El permiso queda asociado al titular de esta explotación.
+    const { peticion } = await api.post<{ peticion: string }>('/iuws/conectar', { explotacionId });
     return { url: `${env.API_BASE_URL.replace(/\/+$/, '')}/api/iuws/ir/${peticion}` };
   },
   conexion(): Promise<EstadoConexionJunta> {

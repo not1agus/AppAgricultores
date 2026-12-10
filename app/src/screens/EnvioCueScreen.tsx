@@ -137,7 +137,7 @@ export function EnvioCueScreen({ route, navigation }: Props): JSX.Element {
         </FormSection>
 
         <FormSection icon="account-key-outline" title="Tu conexión con la Junta">
-          <ConexionJunta />
+          <ConexionJunta explotacionId={explotacionId} />
         </FormSection>
 
         <FormSection icon="send-outline" title="Enviar">

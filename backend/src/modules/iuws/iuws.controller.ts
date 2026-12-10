@@ -1,9 +1,9 @@
 import { Request, Response } from 'express';
-import { AppError, UnauthorizedError } from '../../common/errors';
+import { AppError, BadRequestError, UnauthorizedError } from '../../common/errors';
 import { logger } from '../../common/utils/logger';
 import { iuwsService } from './iuws.service';
 import { cookieBorrada, cookiePeticion, peticionDeCookie } from './iuws.token';
-import { callbackQuerySchema, peticionParamsSchema } from './iuws.types';
+import { callbackQuerySchema, iniciarBodySchema, peticionParamsSchema } from './iuws.types';
 
 function requireUserId(req: Request): string {
   if (!req.user) throw new UnauthorizedError('No has iniciado sesión.', 'NOT_AUTHENTICATED');
@@ -24,7 +24,9 @@ function mensajeDe(e: unknown): string {
 
 export const iuwsController = {
   async iniciar(req: Request, res: Response): Promise<void> {
-    const data = await iuwsService.iniciar(requireUserId(req));
+    const body = iniciarBodySchema.safeParse(req.body ?? {});
+    if (!body.success) throw new BadRequestError('Falta la explotación desde la que conectar con la Junta.', 'IUWS_SIN_EXPLOTACION');
+    const data = await iuwsService.iniciar(requireUserId(req), body.data.explotacionId);
     res.json({ success: true, data });
   },
 

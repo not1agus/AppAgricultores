@@ -1,3 +1,4 @@
+import { nuevoId } from '@/utils/id';
 import { api } from '@/services/api';
 import type { SiexProblematicaTipo } from '@/services/catalogos.service';
 
@@ -212,7 +213,9 @@ export const actividadesService = {
   // an app restart cleanly.
   create(input: CreateActividadInput): Promise<Actividad> {
     const typeLabel = ACTIVIDAD_TYPE_LABELS[input.type] ?? 'Actividad';
-    return api.post<Actividad>('/actividades', input, {
+    // El id lo pone el móvil: si la cola sin conexión repite la petición, el servidor
+    // devuelve la misma actividad en vez de crear otra (y otro número para la Junta).
+    return api.post<Actividad>('/actividades', { id: nuevoId(), ...input }, {
       enqueueOnOffline: { label: `Crear ${typeLabel.toLowerCase()}` },
     });
   },

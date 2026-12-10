@@ -507,6 +507,7 @@ export interface RechazoCue {
   parteId: string;
   /** null si la actividad ya se borró en Campolivo (era un Borrar). */
   actividadId: string | null;
+  fincaId: string | null;
   idAjena: number;
   motivo: string;
 }
@@ -608,14 +609,26 @@ async function verEnvios(explotacionId: string, userId: string, comprobar: boole
   const actividades = await idsDeActividades(explotacionId);
   const partes = await partesDeExplotacion(explotacionId, actividades.map((a) => a.id));
   const resumen = await resumenDe(explotacionId);
+  const rechazadas = partes.filter((p) => p.estado === 'rechazada');
+  const fincaDe = new Map<string, string>();
+  const conActividad = [...new Set(rechazadas.map((p) => p.actividad_id).filter((id): id is string => id !== null))];
+  if (conActividad.length) {
+    const { data, error } = await supabase.from('actividades').select('id, parcelas!inner(finca_id)').in('id', conActividad.slice(0, TROZO_IN));
+    if (error) throw error;
+    for (const a of (data ?? []) as unknown as Array<{ id: string; parcelas: { finca_id: string } }>) fincaDe.set(a.id, a.parcelas.finca_id);
+  }
   return {
     resumen,
     puedeEnviar,
     pendientesDeBorrar: partes.filter((p) => p.actividad_id === null && p.borrar && p.estado !== 'borrada').length,
     recordatorio: new Date().getUTCDate() >= 20 && resumen.pendientes > 0,
     envios: envios.map((e) => ({ id: e.id, enviadoAt: e.enviado_at, codigoResultado: e.codigo_resultado, anotaciones: anotaciones.get(e.id) ?? 0 })),
-    rechazos: partes
-      .filter((p) => p.estado === 'rechazada')
-      .map((p) => ({ parteId: p.id, actividadId: p.actividad_id, idAjena: Number(p.id_ajena), motivo: p.motivo_rechazo ?? 'La Junta no ha dado el motivo.' })),
+    rechazos: rechazadas.map((p) => ({
+      parteId: p.id,
+      actividadId: p.actividad_id,
+      fincaId: p.actividad_id ? (fincaDe.get(p.actividad_id) ?? null) : null,
+      idAjena: Number(p.id_ajena),
+      motivo: p.motivo_rechazo ?? 'La Junta no ha dado el motivo.',
+    })),
   };
 }

@@ -176,10 +176,13 @@ export function ActividadDetailScreen({
 
   async function confirmDelete(): Promise<void> {
     if (!actividad || deleting) return;
+    // Ya está (o estuvo) en la Junta: el próximo envío la borrará también allí.
+    const enLaJunta = estadoCue?.partes.some((p) => p.estado === 'enviada' || p.estado === 'aceptada') ?? false;
     const ok = await confirmDestructive({
       title: 'Eliminar actividad',
-      message:
-        '¿Seguro que quieres eliminar esta actividad? Esta acción no se puede deshacer.',
+      message: enLaJunta
+        ? 'Esta actividad ya se envió al cuaderno de la Junta. Se borrará de Campolivo ahora y de la Junta en el próximo envío. ¿Seguro?'
+        : '¿Seguro que quieres eliminar esta actividad? Esta acción no se puede deshacer.',
       confirmLabel: 'Eliminar',
     });
     if (ok) void doDelete();

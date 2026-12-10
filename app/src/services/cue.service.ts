@@ -24,12 +24,55 @@ export interface ResumenExplotacionCue {
   plazo: string;
 }
 
+export interface EnvioCue {
+  id: string;
+  enviadoAt: string;
+  /** null mientras la Junta no lo ha procesado. */
+  codigoResultado: 'OK' | 'PARCIAL' | 'FALLO' | null;
+  anotaciones: number;
+}
+
+export interface RechazoCue {
+  parteId: string;
+  /** null si la actividad ya se borró en Campolivo. */
+  actividadId: string | null;
+  fincaId: string | null;
+  idAjena: number;
+  motivo: string;
+}
+
+export interface EnviosExplotacionCue {
+  resumen: ResumenExplotacionCue;
+  puedeEnviar: boolean;
+  pendientesDeBorrar: number;
+  recordatorio: boolean;
+  envios: EnvioCue[];
+  rechazos: RechazoCue[];
+}
+
+export interface ResultadoEnvioCue {
+  enviadas: number;
+  peticiones: number;
+}
+
 export const cueService = {
   estadoActividad(actividadId: string): Promise<EstadoActividadCue> {
     return api.get<EstadoActividadCue>(`/cue/actividades/${actividadId}`);
   },
   resumenExplotacion(explotacionId: string): Promise<ResumenExplotacionCue> {
     return api.get<ResumenExplotacionCue>(`/cue/explotaciones/${explotacionId}/resumen`);
+  },
+  /** Envíos, rechazos y lo pendiente de la explotación (sin preguntar a la Junta). */
+  envios(explotacionId: string): Promise<EnviosExplotacionCue> {
+    return api.get<EnviosExplotacionCue>(`/cue/explotaciones/${explotacionId}/envios`);
+  },
+  /** Pregunta a la Junta por los envíos sin respuesta (como mucho una vez por minuto). */
+  comprobar(explotacionId: string): Promise<EnviosExplotacionCue> {
+    return api.post<EnviosExplotacionCue>(`/cue/explotaciones/${explotacionId}/comprobar`, {});
+  },
+  /** Manda a la Junta todo lo pendiente de la explotación. Necesita conexión. */
+  enviar(explotacionId: string): Promise<ResultadoEnvioCue> {
+    return api.post<ResultadoEnvioCue>(`/cue/explotaciones/${explotacionId}/enviar`, {});
   },
 };
 

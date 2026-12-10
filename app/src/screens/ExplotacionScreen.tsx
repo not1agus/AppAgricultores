@@ -2,6 +2,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Button } from '@/components/Button';
 import { CatalogPicker } from '@/components/CatalogPicker';
 import { Chip } from '@/components/Chip';
 import { opciones } from '@/components/cue/catalogoItems';
@@ -202,6 +203,20 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
             hint="Trae del Registro (REA) los recintos de esta explotación, con su DGC, cultivo y variedad, y los empareja con tus parcelas."
           >
             <ReaSincronizar explotacionId={explotacionId} entorno={entorno} fincaIds={fincaIds} reaSincronizadoAt={reaSincronizadoAt} />
+          </FormSection>
+        ) : null}
+        {explotacionId ? (
+          <FormSection
+            icon="cloud-upload-outline"
+            title="Cuaderno de la Junta"
+            hint="Manda a la Junta tus anotaciones pendientes y mira qué ha aceptado o rechazado."
+          >
+            <Button
+              title="Envíos a la Junta"
+              icon="cloud-upload-outline"
+              variant="secondary"
+              onPress={() => navigation.navigate('EnvioCue', { explotacionId })}
+            />
           </FormSection>
         ) : null}
         {explotacionId ? (

@@ -10,6 +10,7 @@ import { cdeRoutes } from './modules/cde/cde.routes';
 import { cueRoutes } from './modules/cue/cue.routes';
 import { explotacionesRoutes } from './modules/explotaciones/explotaciones.routes';
 import { fincasRoutes } from './modules/fincas/fincas.routes';
+import { iuwsCallback, iuwsIr, iuwsRoutes } from './modules/iuws/iuws.routes';
 import { membersRoutes } from './modules/members/members.routes';
 import { parcelasRoutes } from './modules/parcelas/parcelas.routes';
 import { rentabilidadRoutes } from './modules/rentabilidad/rentabilidad.routes';
@@ -23,6 +24,12 @@ export const apiRouter: Router = Router();
 apiRouter.get('/health', (_req, res) => {
   res.json({ success: true, data: { status: 'ok' } });
 });
+
+// Conexión del agricultor con la Junta: las abre su navegador, sin la sesión de Campolivo.
+// `ir` deja una marca en el navegador y lo lleva a la Junta; `callback` solo acepta la
+// vuelta en ese navegador y con una petición creada antes por un usuario con sesión.
+apiRouter.get('/iuws/ir/:peticion', iuwsIr);
+apiRouter.get('/iuws/callback', iuwsCallback);
 
 // Todo lo que sigue necesita sesión: se comprueba una vez aquí y se aplica el
 // tope general por usuario. Las rutas de cada módulo mantienen su requireAuth
@@ -45,3 +52,4 @@ apiRouter.use('/weather', weatherRoutes);
 apiRouter.use('/ai', aiRoutes);
 apiRouter.use('/cde', cdeRoutes);
 apiRouter.use('/cue', cueRoutes);
+apiRouter.use('/iuws', iuwsRoutes);

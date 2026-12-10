@@ -69,6 +69,14 @@ async function pickFromLibrary(): Promise<string | null> {
   return result.canceled ? null : (result.assets[0]?.uri ?? null);
 }
 
+/** DGC elegidas y su superficie tratada, para saber si han cambiado. */
+function firmaDgcs(dgcs: ActividadDgc[]): string {
+  return dgcs
+    .map((d) => `${d.dgcId}:${d.superficieHa ?? ''}`)
+    .sort()
+    .join(',');
+}
+
 function parseEsNumber(raw: string): number | null {
   const trimmed = raw.replace(',', '.').trim();
   if (trimmed.length === 0) return null;
@@ -153,7 +161,7 @@ export function EditActividadScreen({
         setCampanaId(a.campanaId);
         setParcelaId(a.parcelaId);
         setDgcs((a.dgcs ?? []).map((d) => ({ dgcId: d.dgcId, superficieHa: d.superficieHa ?? null })));
-        setDgcsOriginales((a.dgcs ?? []).map((d) => d.dgcId).sort().join(','));
+        setDgcsOriginales(firmaDgcs(a.dgcs ?? []));
         setDatosCue((a.datosCue as TratamFitoDatos | null | undefined) ?? {});
         const estado = (a.dgcs ?? [])[0]?.datos?.estadoFenologico;
         setEstadoFenologico(typeof estado === 'number' ? estado : null);
@@ -294,7 +302,7 @@ export function EditActividadScreen({
         // Solo se mandan si hay alguna: sin DGC el backend no deja guardar (y una
         // parcela sin DGC no tiene ninguna que elegir), y el resto de cambios se perdería.
         ...(dgcs.length > 0 &&
-        (dgcs.map((d) => d.dgcId).sort().join(',') !== dgcsOriginales || estadoFenologico !== estadoOriginal) &&
+        (firmaDgcs(dgcs) !== dgcsOriginales || estadoFenologico !== estadoOriginal) &&
         !TIPOS_SIN_DGC.includes(type)
           ? {
               dgcs: dgcs.map((d) => ({

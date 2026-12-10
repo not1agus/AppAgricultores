@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { ConexionJunta } from '@/components/cue/ConexionJunta';
 import { EstadoCuePill } from '@/components/cue/EstadoCuePill';
 import { FormHeader } from '@/components/FormHeader';
 import { FormSection } from '@/components/FormSection';
@@ -133,6 +134,10 @@ export function EnvioCueScreen({ route, navigation }: Props): JSX.Element {
           {resumen?.porEstado.incompleta ? (
             <Text style={styles.nota}>Las que tienen "Falta información" no se envían: complétalas desde cada anotación.</Text>
           ) : null}
+        </FormSection>
+
+        <FormSection icon="account-key-outline" title="Tu conexión con la Junta">
+          <ConexionJunta />
         </FormSection>
 
         <FormSection icon="send-outline" title="Enviar">

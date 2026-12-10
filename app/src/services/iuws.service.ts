@@ -5,6 +5,15 @@
 import { env } from '@/config/env';
 import { api } from '@/services/api';
 
+/** Con qué llave se habló con la Junta. */
+export type ViaJunta = 'productor' | 'entidad';
+
+/** Texto para el agricultor: con su permiso o con el certificado de Campolivo. */
+export const TEXTO_VIA: Record<ViaJunta, string> = {
+  productor: 'Con tu permiso de la Junta',
+  entidad: 'Como Campolivo (entidad autorizada)',
+};
+
 export interface EstadoConexionJunta {
   conectado: boolean;
   nif: string | null;

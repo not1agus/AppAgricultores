@@ -11,6 +11,7 @@ import { FormSection } from '@/components/FormSection';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import { type EnviosExplotacionCue, type EstadoCue, cueService } from '@/services/cue.service';
+import { TEXTO_VIA } from '@/services/iuws.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 
@@ -188,9 +189,12 @@ export function EnvioCueScreen({ route, navigation }: Props): JSX.Element {
           {datos?.envios.length ? (
             datos.envios.map((e) => (
               <View key={e.id} style={styles.fila}>
-                <Text style={styles.texto}>
-                  {fecha(e.enviadoAt)} · {e.anotaciones} {e.anotaciones === 1 ? 'anotación' : 'anotaciones'}
-                </Text>
+                <View style={styles.envioTextos}>
+                  <Text style={styles.texto}>
+                    {fecha(e.enviadoAt)} · {e.anotaciones} {e.anotaciones === 1 ? 'anotación' : 'anotaciones'}
+                  </Text>
+                  <Text style={styles.via}>{TEXTO_VIA[e.via]}</Text>
+                </View>
                 <Text style={[styles.estadoEnvio, e.codigoResultado === 'FALLO' ? styles.error : e.codigoResultado ? styles.ok : styles.nota]}>
                   {e.codigoResultado ? RESULTADO[e.codigoResultado] ?? e.codigoResultado : 'Esperando a la Junta'}
                 </Text>
@@ -216,6 +220,8 @@ const styles = StyleSheet.create({
   numero: { ...typography.bodyMedium, color: theme.colors.text },
   texto: { ...typography.body, color: theme.colors.text, flex: 1 },
   estadoEnvio: { ...typography.label, fontSize: 12 },
+  envioTextos: { flex: 1 },
+  via: { ...typography.body, fontSize: 12, color: theme.colors.textMuted },
   nota: { ...typography.body, fontSize: 13, color: theme.colors.textMuted },
   ok: { ...typography.body, color: theme.colors.primary },
   error: { ...typography.body, color: theme.colors.danger },

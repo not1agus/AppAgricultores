@@ -2,6 +2,7 @@ import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '.
 import { getSupabaseServiceClient } from '../../config';
 import { enTrozos } from '../../common/utils/trozos';
 import { iuwsService } from '../iuws/iuws.service';
+import type { ViaIuws } from '../iuws/iuws.types';
 import { fincasService } from '../fincas/fincas.service';
 import {
   type DgcExistente,
@@ -44,15 +45,15 @@ async function fincasDe(ids: string[]): Promise<Map<string, string[]>> {
  * justo después de traerlas, reutiliza la lectura. Sin datos personales (solo el NIF).
  */
 const LECTURA_REA_MS = 60_000;
-const lecturasRea = new Map<string, { rea: ReaExplotacion; hasta: number }>();
+const lecturasRea = new Map<string, { rea: ReaExplotacion; via: ViaIuws; hasta: number }>();
 
 const NOMBRE_ENTORNO = { integracion: 'pruebas (integración)', produccion: 'producción' } as const;
 
-async function leerReaDeExplotacion(row: ExplotacionRow): Promise<ReaExplotacion> {
+async function leerReaDeExplotacion(row: ExplotacionRow): Promise<{ rea: ReaExplotacion; via: ViaIuws }> {
   const guardada = lecturasRea.get(row.id);
-  if (guardada && Date.now() < guardada.hasta) return guardada.rea;
+  if (guardada && Date.now() < guardada.hasta) return { rea: guardada.rea, via: guardada.via };
   // Con el permiso del titular si se ha conectado; si no, como entidad habilitada.
-  const { iuws } = await iuwsService.clientePara(row.id_titular);
+  const { iuws, via } = await iuwsService.clientePara(row.id_titular);
   const rea = leerRea(await iuws.exportarRea(row.id_titular)).find((e) => e.codigoRea === row.codigo_rea);
   if (!rea) {
     throw new NotFoundError(
@@ -60,8 +61,8 @@ async function leerReaDeExplotacion(row: ExplotacionRow): Promise<ReaExplotacion
       'REA_NO_ENCONTRADA',
     );
   }
-  lecturasRea.set(row.id, { rea, hasta: Date.now() + LECTURA_REA_MS });
-  return rea;
+  lecturasRea.set(row.id, { rea, via, hasta: Date.now() + LECTURA_REA_MS });
+  return { rea, via };
 }
 
 async function parcelasDeFincas(fincaIds: string[]): Promise<Array<ParcelaParaEnlazar & { nombre: string }>> {
@@ -213,7 +214,7 @@ export const explotacionesService = {
       // Hasta comprobar que quien pide los datos es el titular (decisión pendiente antes de producción).
       throw new ForbiddenError('Traer los recintos de explotaciones reales todavía no está disponible.', 'REA_PRODUCCION_NO_DISPONIBLE');
     }
-    const rea = await leerReaDeExplotacion(row);
+    const { rea, via } = await leerReaDeExplotacion(row);
     const supabase = getSupabaseServiceClient();
     const fincaIds = (await fincasDe([id])).get(id) ?? [];
     if (fincaIdParaNuevas && !fincaIds.includes(fincaIdParaNuevas)) {
@@ -273,6 +274,7 @@ export const explotacionesService = {
       })),
       parcelasSinDgc: enlace.parcelasSinDgc.map((pid) => ({ id: pid, nombre: nombre.get(pid) ?? '' })),
       yaNoEstan: plan.yaNoEstan.map((d) => ({ parcelaId: d.parcela_id, parcelaNombre: nombre.get(d.parcela_id) ?? '', codigoDgc: d.codigo_dgc ?? '' })),
+      via,
     };
   },
 

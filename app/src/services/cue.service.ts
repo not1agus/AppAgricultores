@@ -2,6 +2,7 @@
  * Estado de cada actividad frente al cuaderno de la Junta (backend módulo `cue`).
  */
 import { api } from '@/services/api';
+import type { ViaJunta } from '@/services/iuws.service';
 
 export type EstadoCue = 'no_aplica' | 'incompleta' | 'lista' | 'enviada' | 'aceptada' | 'rechazada' | 'borrada';
 
@@ -30,6 +31,8 @@ export interface EnvioCue {
   /** null mientras la Junta no lo ha procesado. */
   codigoResultado: 'OK' | 'PARCIAL' | 'FALLO' | null;
   anotaciones: number;
+  /** Con qué llave salió. */
+  via: ViaJunta;
 }
 
 export interface RechazoCue {

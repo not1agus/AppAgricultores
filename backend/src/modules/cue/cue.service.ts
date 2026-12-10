@@ -25,6 +25,7 @@ import { collectPages } from '../catalogos/catalogos.types';
 import { MAX_LOTE_BYTES, estadoTrasResultado, explicarError, planEnvio, puedeComprobar, repartirEnLotes, resultadosDeEnvio } from './cue.cola';
 import { clienteIuws } from './cue.iuws.servidor';
 import { iuwsService } from '../iuws/iuws.service';
+import type { ViaIuws } from '../iuws/iuws.types';
 
 export interface EstadoParte {
   id: string;
@@ -509,6 +510,8 @@ export interface EnvioCue {
   /** null mientras la Junta no lo ha procesado. */
   codigoResultado: string | null;
   anotaciones: number;
+  /** Con qué llave salió: el permiso del productor o Campolivo como entidad. */
+  via: ViaIuws;
 }
 
 export interface RechazoCue {
@@ -641,7 +644,13 @@ async function verEnvios(explotacionId: string, userId: string, comprobar: boole
     puedeEnviar,
     pendientesDeBorrar: partes.filter((p) => p.actividad_id === null && p.borrar && p.estado !== 'borrada').length,
     recordatorio: new Date().getUTCDate() >= 20 && resumen.pendientes > 0,
-    envios: envios.map((e) => ({ id: e.id, enviadoAt: e.enviado_at, codigoResultado: e.codigo_resultado, anotaciones: anotaciones.get(e.id) ?? 0 })),
+    envios: envios.map((e) => ({
+      id: e.id,
+      enviadoAt: e.enviado_at,
+      codigoResultado: e.codigo_resultado,
+      anotaciones: anotaciones.get(e.id) ?? 0,
+      via: e.via === 'productor' ? 'productor' : 'entidad',
+    })),
     rechazos: rechazadas.map((p) => ({
       parteId: p.id,
       actividadId: p.actividad_id,

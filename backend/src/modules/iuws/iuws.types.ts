@@ -20,6 +20,9 @@ export interface InicioConexion {
   peticion: string;
 }
 
+/** Con qué llave se habló con la Junta: el permiso del productor o el certificado de Campolivo. */
+export type ViaIuws = 'productor' | 'entidad';
+
 export interface EstadoConexion {
   conectado: boolean;
   /** NIF con el que se identificó (null si nunca conectó). */

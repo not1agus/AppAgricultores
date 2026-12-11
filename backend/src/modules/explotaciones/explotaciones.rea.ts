@@ -128,17 +128,57 @@ function leerRef(d: unknown): RefRecinto | null {
   return ref as RefRecinto;
 }
 
+const RADIO_TIERRA_M = 6378137;
+
+/** Área de un anillo en m² sobre la esfera (lon/lat en grados). Con signo según el sentido. */
+function areaAnillo(anillo: number[][]): number {
+  let suma = 0;
+  for (let i = 0; i + 1 < anillo.length; i++) {
+    const [lon1, lat1] = anillo[i]!;
+    const [lon2, lat2] = anillo[i + 1]!;
+    const rad = Math.PI / 180;
+    suma += (lon2! - lon1!) * rad * (2 + Math.sin(lat1! * rad) + Math.sin(lat2! * rad));
+  }
+  return (suma * RADIO_TIERRA_M * RADIO_TIERRA_M) / 2;
+}
+
+/** Hectáreas que mide un dibujo (Polygon o MultiPolygon, con huecos). */
+export function superficieDibujoHa(geo: GeoJsonGeometry | null): number | null {
+  if (!geo) return null;
+  const poligonos = geo.type === 'Polygon' ? [geo.coordinates] : geo.coordinates;
+  let m2 = 0;
+  for (const [exterior, ...huecos] of poligonos) {
+    if (!exterior) continue;
+    m2 += Math.abs(areaAnillo(exterior)) - huecos.reduce((s, h) => s + Math.abs(areaAnillo(h)), 0);
+  }
+  return m2 > 0 ? m2 / 10_000 : null;
+}
+
+/**
+ * La Junta rechaza una superficie mayor que la declarada en SIGPAC (Anexo VI, error 10). Si la
+ * del REA pasa de lo que mide el dibujo del recinto, el dato no cuadra: se usa la del dibujo con
+ * un 1 % de margen, porque el cálculo sobre la esfera puede dar algo más que el de SIGPAC.
+ */
+function superficieQueCabe(rea: number | null, geometria: GeoJsonGeometry | null): number | null {
+  const dibujo = superficieDibujoHa(geometria);
+  if (rea === null || dibujo === null || rea <= dibujo) return rea;
+  const conMargen = Math.floor(dibujo * 0.99 * 100) / 100;
+  return conMargen > 0 ? conMargen : rea;
+}
+
 function leerDgc(d: unknown): Omit<ReaDgc, 'orden'> | null {
   const ref = leerRef(d);
   const codigoDgc = codigo(campo(d, 'codigoDGC', 'codigo_DGC'));
   if (!ref || !codigoDgc) return null;
   const generales = campo(d, 'datosGeneralesDGC');
   const wkt = campo(generales, 'WKT') ?? campo(d, 'WKT');
+  const geometria = typeof wkt === 'string' ? wktAGeoJson(wkt) : null;
+  const superficieRea = superficie(campo(generales, 'superficieDGC', 'Superficie_DGC') ?? campo(d, 'superficieDGC', 'Superficie_DGC'));
   return {
     ...ref,
     codigoDgc,
-    superficieHa: superficie(campo(generales, 'superficieDGC', 'Superficie_DGC') ?? campo(d, 'superficieDGC', 'Superficie_DGC')),
-    geometria: typeof wkt === 'string' ? wktAGeoJson(wkt) : null,
+    superficieHa: superficieQueCabe(superficieRea, geometria),
+    geometria,
     cultivos: lista(campo(d, 'cultivos')).map(leerCultivo).filter((c): c is ReaCultivo => c !== null),
   };
 }

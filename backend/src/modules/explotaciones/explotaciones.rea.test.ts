@@ -1,4 +1,4 @@
-import { type DgcExistente, claveRecinto, enlazarDgcs, leerRea, parcelasDesdeRecintos, planificarDgcs, wktAGeoJson } from './explotaciones.rea';
+import { type DgcExistente, claveRecinto, enlazarDgcs, leerRea, parcelasDesdeRecintos, planificarDgcs, superficieDibujoHa, wktAGeoJson } from './explotaciones.rea';
 
 // Respuesta inventada con la forma real de exportarREA en integración (09/12/2026).
 // Nada de NIF, nombres ni códigos reales: el repositorio es público.
@@ -123,9 +123,56 @@ describe('leerRea', () => {
     expect(e!.dgcs[0]!.superficieHa).toBeNull();
   });
 
+  it('si la superficie del REA pasa de lo que mide el dibujo, usa la del dibujo con un 1 % de margen', () => {
+    const r = JSON.parse(JSON.stringify(RESPUESTA_REAL));
+    r.resultado.explotacionREA.EXPLOTACION[0].DGC[0].datosGeneralesDGC.superficieDGC = 200;
+    const d = leerRea(r)[0]!.dgcs[0]!;
+    const dibujo = superficieDibujoHa(d.geometria)!;
+    expect(dibujo).toBeGreaterThan(40);
+    expect(dibujo).toBeLessThan(60);
+    expect(d.superficieHa).toBe(Math.floor(dibujo * 0.99 * 100) / 100);
+  });
+
+  it('si la superficie del REA cabe en el dibujo, se queda tal cual', () => {
+    expect(leerRea(RESPUESTA_REAL)[0]!.dgcs[0]!.superficieHa).toBe(1.23);
+  });
+
+  it('sin dibujo se queda la superficie del REA', () => {
+    const r = JSON.parse(JSON.stringify(RESPUESTA_REAL));
+    r.resultado.explotacionREA.EXPLOTACION[0].DGC[0].datosGeneralesDGC.superficieDGC = 200;
+    delete r.resultado.explotacionREA.EXPLOTACION[0].DGC[0].datosGeneralesDGC.WKT;
+    expect(leerRea(r)[0]!.dgcs[0]!.superficieHa).toBe(200);
+  });
+
   it('algo que no es una respuesta del REA da lista vacía', () => {
     expect(leerRea(null)).toEqual([]);
     expect(leerRea({ resultado: { codigoResultado: 'OK' } })).toEqual([]);
+  });
+});
+
+describe('superficieDibujoHa', () => {
+  it('un cuadrado de 0,001° en el ecuador mide unas 1,24 ha', () => {
+    const cuadrado = { type: 'Polygon' as const, coordinates: [[[0, 0], [0.001, 0], [0.001, 0.001], [0, 0.001], [0, 0]]] };
+    expect(superficieDibujoHa(cuadrado)).toBeCloseTo(1.239, 2);
+  });
+
+  it('da lo mismo en un sentido que en el otro', () => {
+    const anillo = [[0, 0], [0.001, 0], [0.001, 0.001], [0, 0.001], [0, 0]];
+    const a = superficieDibujoHa({ type: 'Polygon', coordinates: [anillo] });
+    const b = superficieDibujoHa({ type: 'Polygon', coordinates: [[...anillo].reverse()] });
+    expect(a).toBeCloseTo(b!, 6);
+  });
+
+  it('resta los huecos y suma los polígonos de un MultiPolygon', () => {
+    const grande = [[0, 0], [0.002, 0], [0.002, 0.002], [0, 0.002], [0, 0]];
+    const hueco = [[0.0005, 0.0005], [0.0015, 0.0005], [0.0015, 0.0015], [0.0005, 0.0015], [0.0005, 0.0005]];
+    const pequeno = [[0.01, 0.01], [0.011, 0.01], [0.011, 0.011], [0.01, 0.011], [0.01, 0.01]];
+    const ha = superficieDibujoHa({ type: 'MultiPolygon', coordinates: [[grande, hueco], [pequeno]] });
+    expect(ha).toBeCloseTo(1.239 * 4, 1);
+  });
+
+  it('sin dibujo da null', () => {
+    expect(superficieDibujoHa(null)).toBeNull();
   });
 });
 

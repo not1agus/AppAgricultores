@@ -199,6 +199,24 @@ describe('explicarError', () => {
     expect(explicarError(codigo, 'x')).toMatch(new RegExp(`^${inicio}`));
   });
 
+  it('si la superficie pasa de la declarada, dice dónde corregirla', () => {
+    const texto = explicarError(
+      5,
+      'La anotación no es válida porque La superficie fertilizada (200) no puede ser mayor que la superficie declarada (17.66).',
+    );
+    expect(texto).toMatch(/^La superficie tratada pasa de la que la Junta tiene declarada para el recinto/);
+    expect(texto).toContain('«La superficie fertilizada (200) no puede ser mayor que la superficie declarada (17.66).»');
+    expect(texto).toMatch(/Editar.*«Superficie tratada en la DGC»/);
+  });
+
+  it('si la superficie pasa de la de SIGPAC (código 10), también dice dónde corregirla', () => {
+    expect(explicarError(10, 'x')).toMatch(/Editar.*«Superficie tratada en la DGC»/);
+  });
+
+  it('los demás errores no llevan esa indicación', () => {
+    expect(explicarError(6, 'x')).not.toContain('Superficie tratada');
+  });
+
   it('un código desconocido da un mensaje general con el texto literal', () => {
     expect(explicarError(99, 'algo raro')).toBe('La Junta ha rechazado la anotación. Texto de la Junta: «algo raro»');
   });

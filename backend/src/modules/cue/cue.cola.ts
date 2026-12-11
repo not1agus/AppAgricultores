@@ -196,12 +196,21 @@ const EXPLICACION: Record<number, string> = {
   19: 'El identificador del cuaderno no es correcto',
 };
 
-/** Mensaje para el agricultor: qué pasa, en español, y el texto literal de la Junta. */
+const COMO_CORREGIR_SUPERFICIE =
+  'Para corregirlo: abre la actividad, pulsa Editar y pon en «Superficie tratada en la DGC» como mucho la superficie que dice la Junta.';
+
+/** Mensaje para el agricultor: qué pasa, en español, el texto literal de la Junta y, si se sabe, cómo arreglarlo. */
 export function explicarError(codigo: number | null, descripcion: string): string {
   const literal = descripcion.includes(' porque ') ? descripcion.slice(descripcion.indexOf(' porque ') + 8) : descripcion;
   let explicacion = (codigo !== null && EXPLICACION[codigo]) || 'La Junta ha rechazado la anotación';
+  let comoCorregir: string | null = codigo === 10 ? COMO_CORREGIR_SUPERFICIE : null;
   if (/IdentificadorAplicador.*NumROPO/.test(descripcion)) explicacion = 'La Junta no ha podido comprobar el ROPO del aplicador';
-  return `${explicacion}. Texto de la Junta: «${literal}»`;
+  if (/superficie .*no puede ser mayor que la superficie declarada/i.test(descripcion)) {
+    explicacion = 'La superficie tratada pasa de la que la Junta tiene declarada para el recinto';
+    comoCorregir = COMO_CORREGIR_SUPERFICIE;
+  }
+  const texto = `${explicacion}. Texto de la Junta: «${literal}»`;
+  return comoCorregir ? `${texto}. ${comoCorregir}` : texto;
 }
 
 /** Si ya se puede volver a preguntar a la Junta por un envío. */

@@ -35,4 +35,5 @@ export type MainStackParamList = {
   AiAssistant: { fincaId: string; fincaName: string };
   Weather: { fincaId: string; fincaName: string; lat: number; lon: number };
   Settings: undefined;
+  BorrarCuenta: undefined;
 };

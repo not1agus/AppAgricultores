@@ -38,6 +38,11 @@ const envSchema = z.object({
   IUWS_CERT_PASSWORD: z.string().min(1).optional(),
   // Clave para cifrar el permiso diario de cada agricultor (32 bytes en Base64).
   IUWS_TOKEN_KEY: z.string().min(1).optional(),
+  // Responsable de los datos para la política de privacidad (fuera del código: el repositorio es público).
+  LEGAL_RESPONSABLE: z.string().min(1).optional(),
+  LEGAL_NIF: z.string().min(1).optional(),
+  LEGAL_EMAIL: z.string().email().optional(),
+  LEGAL_DIRECCION: z.string().min(1).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

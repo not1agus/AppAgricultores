@@ -136,7 +136,8 @@ export interface Actividad {
   dgcs: ActividadDgc[];
   /** Datos de la sección del cuaderno de la Junta. */
   datosCue?: Record<string, unknown> | null;
-  createdBy: string;
+  /** null si quien lo apuntó borró su cuenta ("usuario eliminado"). */
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -126,7 +126,7 @@ export interface TicketRow {
   parsed: TicketFields | null;
   corrected: TicketFields | null;
   notes: string | null;
-  created_by: string;
+  created_by: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -146,7 +146,7 @@ export interface Ticket {
   parsed: TicketFields | null;
   corrected: TicketFields | null;
   notes: string | null;
-  createdBy: string;
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 }

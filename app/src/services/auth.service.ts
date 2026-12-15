@@ -1,4 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { env } from '@/config/env';
 import { api } from '@/services/api';
+import { mutationQueue } from '@/services/mutationQueue.service';
 import { supabase } from '@/services/supabase';
 
 export type UserRole = 'superadmin' | 'owner' | 'worker';
@@ -9,6 +13,18 @@ export interface AuthUser {
   role: UserRole;
   isBlocked: boolean;
 }
+
+/** Lo que se perderá al borrar la cuenta. */
+export interface ResumenBorrado {
+  fincas: Array<{ id: string; name: string; otrosMiembros: number }>;
+  explotaciones: number;
+}
+
+const BASE_WEB = env.API_BASE_URL.replace(/\/+$/, '');
+
+/** Páginas públicas que sirve el backend (Google Play pide que existan en una web). */
+export const URL_PRIVACIDAD = `${BASE_WEB}/privacidad`;
+export const URL_BORRAR_CUENTA = `${BASE_WEB}/borrar-cuenta`;
 
 export const authService = {
   async signIn(email: string, password: string): Promise<void> {
@@ -76,5 +92,20 @@ export const authService = {
   /** Fetches the authenticated user profile from the backend (role, block status). */
   me(): Promise<AuthUser> {
     return api.get<AuthUser>('/auth/me');
+  },
+
+  resumenBorrado(): Promise<ResumenBorrado> {
+    return api.get<ResumenBorrado>('/auth/cuenta/borrado');
+  },
+
+  /**
+   * Borra la cuenta en el servidor y después todo lo guardado en este
+   * dispositivo (sesión, caché sin conexión y cambios pendientes).
+   */
+  async borrarCuenta(): Promise<void> {
+    await api.delete<{ borrada: true }>('/auth/cuenta', { body: { confirmacion: 'BORRAR' } });
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    await mutationQueue.clear().catch(() => undefined);
+    await AsyncStorage.clear().catch(() => undefined);
   },
 };

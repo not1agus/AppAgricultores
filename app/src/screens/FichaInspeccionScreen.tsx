@@ -25,8 +25,9 @@ import {
 } from '@/services/actividades.service';
 import { Campana, campanasService } from '@/services/campanas.service';
 import { exportCuadernoPdf } from '@/services/cuadernoExportPdf';
+import { EstadoCuePill } from '@/components/cue/EstadoCuePill';
 import { TratamFitoResumen } from '@/components/cue/TratamFitoResumen';
-import type { TratamFitoDatos } from '@/services/cue.service';
+import { type EstadoCue, type TratamFitoDatos, cueService } from '@/services/cue.service';
 import { Finca, fincasService } from '@/services/fincas.service';
 import { Parcela, parcelasService } from '@/services/parcelas.service';
 import { theme } from '@/theme';
@@ -97,6 +98,27 @@ export function FichaInspeccionScreen({ route }: Props): JSX.Element {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  // Si cada tratamiento está enviado a la Junta (llega después, sin frenar la ficha).
+  const [estados, setEstados] = useState<Record<string, EstadoCue>>({});
+
+  useEffect(() => {
+    if (!data || data.actividades.length === 0) return;
+    let cancelado = false;
+    void Promise.all(
+      data.actividades.map((a) =>
+        cueService
+          .estadoActividad(a.id)
+          .then((r) => [a.id, r.estado] as const)
+          .catch(() => null),
+      ),
+    ).then((lista) => {
+      if (cancelado) return;
+      setEstados(Object.fromEntries(lista.filter((x): x is readonly [string, EstadoCue] => x !== null)));
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [data]);
 
   const load = useCallback(async (silent = false): Promise<void> => {
     if (!silent) setError(null);
@@ -273,33 +295,25 @@ export function FichaInspeccionScreen({ route }: Props): JSX.Element {
           {parcelas.length === 0 ? (
             <Text style={styles.empty}>Sin parcelas registradas.</Text>
           ) : (
-            parcelas.map((p) => (
-              <View key={p.id} style={[styles.panel, styles.stacked]}>
-                <View style={styles.itemHeader}>
-                  <IconCircle name="map-marker-radius" size={32} />
-                  <Text style={styles.itemTitle}>{p.name}</Text>
+            <View style={styles.panel}>
+              {parcelas.map((p, i) => (
+                <View key={p.id} style={[styles.parcelaFila, i > 0 ? styles.parcelaSeparada : null]}>
+                  <View style={styles.flex}>
+                    <Text style={styles.parcelaNombre} numberOfLines={1}>
+                      {p.name}
+                    </Text>
+                    <Text style={styles.parcelaRef} numberOfLines={1}>
+                      {p.sigpacRef
+                        ? `SIGPAC ${p.sigpacRef.provincia} · ${p.sigpacRef.municipio} · pol. ${p.sigpacRef.poligono} · parc. ${p.sigpacRef.parcela}${p.sigpacRef.recinto ? ` · rec. ${p.sigpacRef.recinto}` : ''}`
+                        : 'Sin referencia SIGPAC'}
+                    </Text>
+                  </View>
+                  {p.areaHa !== null ? (
+                    <Text style={styles.parcelaHa}>{p.areaHa.toLocaleString('es-ES', { maximumFractionDigits: 2 })} ha</Text>
+                  ) : null}
                 </View>
-                {p.sigpacRef ? (
-                  <>
-                    <InfoRow label="Provincia" value={String(p.sigpacRef.provincia)} />
-                    <InfoRow label="Municipio" value={String(p.sigpacRef.municipio)} />
-                    <InfoRow label="Polígono" value={String(p.sigpacRef.poligono)} />
-                    <InfoRow label="Parcela" value={String(p.sigpacRef.parcela)} />
-                    {p.sigpacRef.recinto ? (
-                      <InfoRow label="Recinto" value={String(p.sigpacRef.recinto)} />
-                    ) : null}
-                  </>
-                ) : (
-                  <Text style={styles.muted}>Sin referencia SIGPAC</Text>
-                )}
-                {p.areaHa !== null ? (
-                  <InfoRow
-                    label="Superficie"
-                    value={`${p.areaHa.toLocaleString('es-ES', { maximumFractionDigits: 2 })} ha`}
-                  />
-                ) : null}
-              </View>
-            ))
+              ))}
+            </View>
           )}
         </View>
 
@@ -322,6 +336,7 @@ export function FichaInspeccionScreen({ route }: Props): JSX.Element {
                       <View style={styles.flex}>
                         <Text style={styles.itemTitle}>{fmtDate(a.performedAt)}</Text>
                       </View>
+                      {estados[a.id] ? <EstadoCuePill estado={estados[a.id]!} /> : null}
                     </View>
                     {a.datosCue ? <TratamFitoResumen datos={a.datosCue as TratamFitoDatos} /> : null}
                   </View>
@@ -339,6 +354,7 @@ export function FichaInspeccionScreen({ route }: Props): JSX.Element {
                         </Text>
                       ) : null}
                     </View>
+                    {estados[a.id] ? <EstadoCuePill estado={estados[a.id]!} /> : null}
                   </View>
                   <InfoRow label="Producto" value={f.productoComercial} />
                   <InfoRow label="Nº registro" value={f.numeroRegistro} />
@@ -396,6 +412,11 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   flex: { flex: 1, minWidth: 0 },
+  parcelaFila: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.xs },
+  parcelaSeparada: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, paddingTop: theme.spacing.sm },
+  parcelaNombre: { ...typography.bodyMedium, fontSize: 14, color: theme.colors.text },
+  parcelaRef: { ...typography.body, fontSize: 12, color: theme.colors.textMuted },
+  parcelaHa: { ...typography.label, fontSize: 13, color: theme.colors.text },
   scroll: { paddingBottom: theme.spacing.xl },
   section: { marginTop: theme.spacing.lg },
   errorTitle: {

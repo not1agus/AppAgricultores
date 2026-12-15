@@ -20,6 +20,7 @@ import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
 import { AvisosCue } from '@/components/cue/AvisosCue';
 import { EstadoCuePill } from '@/components/cue/EstadoCuePill';
+import { CosechaVentaResumen } from '@/components/cue/CosechaVentaResumen';
 import { TratamFitoResumen } from '@/components/cue/TratamFitoResumen';
 import { HistorialActividad } from '@/components/HistorialActividad';
 import { SectionTitle } from '@/components/SectionTitle';
@@ -444,6 +445,13 @@ export function ActividadDetailScreen({
           <View style={styles.section}>
             <SectionTitle icon="spray" title="Cuaderno fitosanitario" />
             <TratamFitoResumen datos={actividad.datosCue as TratamFitoDatos} style={styles.panel} />
+          </View>
+        ) : null}
+
+        {(actividad.type === 'cosecha' || actividad.type === 'venta') && actividad.datosCue && Object.keys(actividad.datosCue).length > 0 ? (
+          <View style={styles.section}>
+            <SectionTitle icon={actividad.type === 'cosecha' ? 'basket' : 'cash-register'} title="Cuaderno de la Junta" />
+            <CosechaVentaResumen tipo={actividad.type} datos={actividad.datosCue} style={styles.panel} />
           </View>
         ) : null}
 

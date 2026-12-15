@@ -156,6 +156,85 @@ export interface TratamFitoDatos {
   observaciones?: string;
 }
 
+/** Maquinaria de la cosecha (todos sus campos son obligatorios). */
+export interface Maquinaria {
+  tipoMaquinariaUne: string;
+  potencia: number;
+  unidadesMedida: number;
+  tipoEnergia: number;
+  numRepeticiones: number;
+  /** Horas, entera. */
+  duracion: number;
+}
+
+/** Datos del cuaderno de una cosecha (sección Cosecha), con los nombres del servidor. */
+export interface CosechaDatos {
+  fechaFin?: string;
+  /** 1 cosecha o recolección, 0 siega. */
+  cosechaSiega?: 0 | 1;
+  cantidad?: number;
+  unidad?: number;
+  finalidades?: number[];
+  gestionInsumos?: boolean;
+  destinosResto?: number[];
+  semillasSiembra?: boolean;
+  plantas?: boolean;
+  sinCosechado?: boolean;
+  depositadoSuelo?: boolean;
+  maquinaria?: Maquinaria[];
+}
+
+export interface Comprador {
+  nif?: string;
+  nombre?: string;
+  primerApellido?: string;
+  segundoApellido?: string;
+  razonSocial?: string;
+  direccion?: string;
+  /** Provincia INE, dos cifras. */
+  provincia?: string;
+  /** Municipio INE, tres cifras. */
+  municipio?: string;
+  cp?: string;
+  pais?: string;
+}
+
+/** Datos del cuaderno de una venta (sección ComercializacionVD). */
+export interface VentaDatos {
+  fechaFin?: string;
+  productoVegetal?: number;
+  /** 1 venta de cosecha comercializada, 0 venta directa. */
+  tipoVenta?: 0 | 1;
+  cantidad?: number;
+  unidad?: number;
+  numFactura?: string;
+  numLote?: string;
+  numRegDigital?: string;
+  comprador?: Comprador;
+}
+
+/** Códigos SIEX por defecto en olivar. */
+export const PRODUCTO_ACEITUNAS = 1;
+export const UNIDAD_KG = 5;
+
+/** Con qué empieza el formulario de cada tipo. */
+export function datosCueIniciales(tipo: string): Record<string, unknown> {
+  if (tipo === 'cosecha') return { cosechaSiega: 1, unidad: UNIDAD_KG };
+  if (tipo === 'venta') return { productoVegetal: PRODUCTO_ACEITUNAS, tipoVenta: 1, unidad: UNIDAD_KG };
+  return {};
+}
+
+/** Tipos cuyo formulario guarda datos del cuaderno de la Junta. */
+export const TIPOS_CON_DATOS_CUE = ['tratamiento_fitosanitario', 'cosecha', 'venta'];
+
+/** Catálogos que usa el formulario de cada tipo. */
+export function catalogosDeTipo(tipo: string): string[] {
+  if (tipo === 'cosecha') return ['producto_vegetal', 'unidad', 'finalidad_cosecha', 'destino_resto_vegetal', 'tipo_energia'];
+  if (tipo === 'venta') return ['producto_vegetal', 'unidad'];
+  if (tipo === 'tratamiento_fitosanitario') return CATALOGOS_TRATAMIENTO;
+  return [];
+}
+
 /** Catálogos que usa el formulario del tratamiento. */
 export const CATALOGOS_TRATAMIENTO = [
   'enfermedad',

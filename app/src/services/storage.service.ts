@@ -1,3 +1,4 @@
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { decode } from 'base64-arraybuffer';
 // expo-file-system v19 reorganizó el top-level (cacheDirectory / EncodingType
 // quedaron fuera). El subpath `/legacy` mantiene la API anterior 1:1; cuando
@@ -51,12 +52,32 @@ async function leerImagen(localUri: string): Promise<{ datos: ArrayBuffer; conte
  * Each caller (tickets, actividades) gets its own thin wrapper below so it's
  * obvious at the call site which bucket is being written to.
  */
+/** Lado mayor de las fotos que se suben: de sobra para leer un ticket y diez veces menos que la foto original. */
+const LADO_MAXIMO = 2000;
+
+/**
+ * Reduce la foto antes de subirla (una foto de móvil pesa 3–5 MB; así baja a unos
+ * cientos de KB). Si no se puede, se sube tal cual.
+ */
+async function reducirImagen(localUri: string): Promise<string> {
+  try {
+    const original = await manipulateAsync(localUri, []);
+    const lado = Math.max(original.width, original.height);
+    if (lado <= LADO_MAXIMO) return localUri;
+    const resize = original.width >= original.height ? { width: LADO_MAXIMO } : { height: LADO_MAXIMO };
+    const reducida = await manipulateAsync(localUri, [{ resize }], { compress: 0.8, format: SaveFormat.JPEG });
+    return reducida.uri;
+  } catch {
+    return localUri;
+  }
+}
+
 async function uploadImage(bucket: string, localUri: string): Promise<string> {
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user?.id;
   if (!userId) throw new Error('No has iniciado sesión.');
 
-  const { datos, contentType } = await leerImagen(localUri);
+  const { datos, contentType } = await leerImagen(await reducirImagen(localUri));
   const ext = extFromContentType(contentType);
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 

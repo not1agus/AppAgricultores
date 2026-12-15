@@ -8,6 +8,7 @@ import {
   WorkSans_500Medium,
   useFonts as useWorkSans,
 } from '@expo-google-fonts/work-sans';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -17,12 +18,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { startNetSync, stopNetSync } from '@/services/netSync.service';
 import { useAuthStore } from '@/store/useAuthStore';
-import { useTutorialStore } from '@/store/useTutorialStore';
 import { theme } from '@/theme';
 
 export default function App(): JSX.Element {
   const hydrate = useAuthStore((s) => s.hydrate);
-  const hydrateTutorial = useTutorialStore((s) => s.hydrate);
 
   const [jakartaLoaded] = usePlusJakarta({
     PlusJakartaSans_700Bold,
@@ -31,15 +30,13 @@ export default function App(): JSX.Element {
   const [workSansLoaded] = useWorkSans({
     WorkSans_400Regular,
     WorkSans_500Medium,
+    // Los iconos también: si no, con mala conexión salen huecos hasta que llega su fuente.
+    ...MaterialCommunityIcons.font,
   });
 
   useEffect(() => {
     hydrate();
   }, [hydrate]);
-
-  useEffect(() => {
-    void hydrateTutorial();
-  }, [hydrateTutorial]);
 
   useEffect(() => {
     startNetSync();

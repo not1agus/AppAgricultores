@@ -101,6 +101,8 @@ export function CreateActividadScreen({
   const [campanas, setCampanas] = useState<Campana[]>([]);
   const [campanaId, setCampanaId] = useState<string | null>(null);
   const [dgcs, setDgcs] = useState<ActividadDgc[]>([]);
+  // De qué parcela es cada DGC de la finca; null hasta que se cargan.
+  const [parcelaDeDgc, setParcelaDeDgc] = useState<Record<string, string> | null>(null);
   // Datos del cuaderno de la Junta de la sección del tipo elegido (TratamFito, Cosecha, ComercializacionVD).
   const [datosCue, setDatosCue] = useState<Record<string, unknown>>({});
   const [estadoFenologico, setEstadoFenologico] = useState<number | null>(null);
@@ -198,8 +200,13 @@ export function CreateActividadScreen({
     setLocalPhotos((prev) => prev.filter((_, i) => i !== index));
   }
 
+  // Si la finca tiene DGC, las parcelas se eligen una sola vez, en el selector de DGC;
+  // la parcela de la actividad sale de la primera DGC elegida.
+  const usaDgc = !TIPOS_SIN_DGC.includes(type) && parcelaDeDgc !== null && Object.keys(parcelaDeDgc).length > 0;
+
   function validationError(): string | null {
-    if (!parcelaId) return 'Selecciona una parcela.';
+    if (usaDgc && dgcs.length === 0) return 'Elige al menos una parcela.';
+    if (!usaDgc && !parcelaId) return 'Selecciona una parcela.';
     if (!ISO_RE.test(performedAt))
       return 'Fecha inválida (YYYY-MM-DD).';
     if (costEur.trim().length > 0) {
@@ -215,7 +222,7 @@ export function CreateActividadScreen({
       setError(v);
       return;
     }
-    if (!parcelaId) return;
+    if (!usaDgc && !parcelaId) return;
 
 
     setSubmitting(true);
@@ -235,7 +242,7 @@ export function CreateActividadScreen({
       setUploadStage(null);
 
       const created = await actividadesService.create({
-        parcelaId,
+        ...(usaDgc ? {} : { parcelaId: parcelaId! }),
         type,
         performedAt,
         ...(trimmedDesc.length > 0 ? { description: trimmedDesc } : {}),
@@ -256,7 +263,7 @@ export function CreateActividadScreen({
       });
       // El servidor rellena el formato antiguo desde los datos del cuaderno (nombre y plazo).
       if (type === 'tratamiento_fitosanitario') {
-        const parcelaName = parcelas.find((p) => p.id === parcelaId)?.name ?? '';
+        const parcelaName = parcelas.find((p) => p.id === created.parcelaId)?.name ?? '';
         if (created.fitosanitario) {
           void scheduleDeadlineNotification(
             created.id,
@@ -333,7 +340,7 @@ export function CreateActividadScreen({
         <ActividadMainFields
           parcelas={parcelas}
           parcelaId={parcelaId}
-          onParcela={setParcelaId}
+          {...(usaDgc ? {} : { onParcela: setParcelaId })}
           type={type}
           onType={setType}
           campanas={campanas}
@@ -350,12 +357,14 @@ export function CreateActividadScreen({
         {!TIPOS_SIN_DGC.includes(type) ? (
           <FormSection
             icon="vector-square"
-            title="Parcelas (DGC) del cuaderno"
-            hint="Las DGC del Registro sobre las que hiciste esta labor. Puedes elegir de varias parcelas."
+            title="Parcelas"
+            hint="Elige dónde hiciste esta labor (los recintos de la Junta de cada parcela). Puedes elegir varias."
           >
             <DgcSelector
               parcelas={parcelas}
-              parcelaPrincipalId={parcelaId}
+              // Sin la fila «Parcela», solo se proponen DGC si se llegó desde una parcela.
+              parcelaPrincipalId={usaDgc ? (preselectedParcelaId ?? null) : parcelaId}
+              onCargadas={setParcelaDeDgc}
               value={dgcs}
               onChange={setDgcs}
               disabled={submitting}

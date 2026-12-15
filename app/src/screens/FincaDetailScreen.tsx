@@ -17,6 +17,7 @@ import { ListRow } from '@/components/ListRow';
 import { FROST_BLUE, forecastIcon } from '@/components/weatherIcons';
 import { ParcelaMap, ParcelaMapShape } from '@/components/ParcelaMap';
 import { Bloque, PantallaCargando } from '@/components/Esqueleto';
+import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { Screen } from '@/components/Screen';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
@@ -292,6 +293,8 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
     title: string;
     subtitle: string;
     onPress: () => void;
+    /** Marca para las guías guiadas. */
+    guia?: string;
   }> = [
     {
       icon: 'map-marker-radius',
@@ -310,12 +313,14 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
       title: 'Cuaderno de campo',
       subtitle: 'Tratamientos, riegos, podas y otras labores',
       onPress: () => navigation.navigate('ActividadesList', { fincaId }),
+      guia: 'seccion-cuaderno',
     },
     {
       icon: 'receipt-text-outline',
       title: 'Tickets de almazara',
       subtitle: 'Escanea y revisa los tickets con OCR',
       onPress: () => navigation.navigate('TicketsList', { fincaId }),
+      guia: 'seccion-tickets',
     },
     {
       icon: 'file-document-check-outline',
@@ -475,7 +480,7 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
           </View>
         ) : null}
 
-        <View style={styles.section}>
+        <PuntoGuia id="junta-tarjeta" style={styles.section}>
           <SectionTitle icon="file-certificate-outline" title="Cuaderno de la Junta" />
           <CuadernoJuntaResumen
             fincaId={finca.id}
@@ -487,7 +492,7 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
             onPrevencionPlagas={(explotacionId) => navigation.navigate('PrevencionPlagas', { explotacionId })}
             onEnlazada={() => void load()}
           />
-        </View>
+        </PuntoGuia>
 
         <View style={styles.section}>
           <SectionTitle icon="cash-multiple" title="Resumen financiero" />
@@ -595,22 +600,31 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
         <View style={styles.section}>
           <SectionTitle icon="view-grid-outline" title="Secciones" />
           <View style={styles.grid}>
-            {sections.map((s) => (
-              <Pressable
-                key={s.title}
-                onPress={s.onPress}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
-              >
-                <IconCircle name={s.icon} />
-                <Text style={styles.tileTitle} numberOfLines={2}>
-                  {s.title}
-                </Text>
-                <Text style={styles.tileSubtitle} numberOfLines={3}>
-                  {s.subtitle}
-                </Text>
-              </Pressable>
-            ))}
+            {sections.map((s) => {
+              const tile = (
+                <Pressable
+                  key={s.title}
+                  onPress={s.onPress}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+                >
+                  <IconCircle name={s.icon} />
+                  <Text style={styles.tileTitle} numberOfLines={2}>
+                    {s.title}
+                  </Text>
+                  <Text style={styles.tileSubtitle} numberOfLines={3}>
+                    {s.subtitle}
+                  </Text>
+                </Pressable>
+              );
+              return s.guia ? (
+                <PuntoGuia key={s.title} id={s.guia} style={styles.tileHueco}>
+                  {tile}
+                </PuntoGuia>
+              ) : (
+                tile
+              );
+            })}
           </View>
         </View>
 
@@ -842,6 +856,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: theme.spacing.sm,
   },
+  // Hueco de una sección marcada para las guías: ocupa lo mismo que una sección.
+  tileHueco: { flexBasis: '47%', flexGrow: 1, flexDirection: 'row' },
   tile: {
     flexBasis: '47%',
     flexGrow: 1,

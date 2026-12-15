@@ -16,6 +16,7 @@ import {
 import { Chip } from '@/components/Chip';
 import { IconCircle } from '@/components/IconCircle';
 import { PillButton } from '@/components/PillButton';
+import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { Screen } from '@/components/Screen';
 import { SectionTitle } from '@/components/SectionTitle';
 import { TicketCuaderno } from '@/components/cue/TicketCuaderno';
@@ -427,10 +428,12 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
 
         {/* Tickets ya leídos (o a mano): de ellos salen la venta y la cosecha del cuaderno. */}
         {ticket.status === 'done' || ticket.status === 'manual' ? (
-          <TicketCuaderno
-            ticket={ticket}
-            onAbrir={(actividadId) => navigation.navigate('ActividadDetail', { actividadId, fincaId: ticket.fincaId })}
-          />
+          <PuntoGuia id="ticket-cuaderno">
+            <TicketCuaderno
+              ticket={ticket}
+              onAbrir={(actividadId) => navigation.navigate('ActividadDetail', { actividadId, fincaId: ticket.fincaId })}
+            />
+          </PuntoGuia>
         ) : null}
 
         {ticket.status === 'failed' && !ticket.transaccionId ? (
@@ -453,7 +456,7 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
         ) : null}
 
         {/* ── Identificación ── */}
-        <View style={styles.section}>
+        <PuntoGuia id="ticket-datos" style={styles.section}>
           <SectionTitle icon="barcode" title="Identificación" />
           <View style={styles.panel}>
             <TextField
@@ -477,7 +480,7 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
             />
             {renderOcrHint('fecha')}
           </View>
-        </View>
+        </PuntoGuia>
 
         {/* ── Producción ── */}
         <View style={styles.section}>

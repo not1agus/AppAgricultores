@@ -22,7 +22,7 @@ Las otras guías siguen solo como texto.
 - **hacerlo con lo que trae React Native** (`measureInWindow`, que funciona en móvil y en web). Elegido: sin dependencias nuevas.
 
 **Cómo:**
-- `PuntoGuia`: un envoltorio que marca un elemento con un id y avisa de su posición.
+- `PuntoGuia`: un envoltorio que marca un elemento con un id y avisa de su posición. Solo cuenta si su pantalla está delante: la pila de navegación deja montadas las de atrás.
 - `useGuiaStore`: la guía activa y el paso.
 - `GuiaOverlay`: se dibuja encima de todo. Son cuatro rectángulos oscuros alrededor del hueco, que deja pasar los toques al botón, más la burbuja. Mide la posición cada 300 ms, así que sigue al botón aunque se haga scroll.
 

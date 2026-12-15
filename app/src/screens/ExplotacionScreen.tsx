@@ -8,6 +8,7 @@ import { ReaSincronizar } from '@/components/cue/ReaSincronizar';
 import { FormActions } from '@/components/FormActions';
 import { FormHeader } from '@/components/FormHeader';
 import { FormSection } from '@/components/FormSection';
+import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
@@ -129,6 +130,7 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
     <Screen>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         <FormHeader icon="file-certificate-outline" title={explotacionId ? 'Tu explotación en la Junta' : 'Conectar con la Junta'} />
+        <PuntoGuia id="explotacion-datos">
         <FormSection
           icon="card-account-details-outline"
           title="Datos de tu explotación"
@@ -158,6 +160,7 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
             Empieza por ES y tiene 12 cifras. Viene en los papeles de la PAC o de la cooperativa, y en REAFA.
           </Text>
         </FormSection>
+        </PuntoGuia>
         {avanzadasForzadas ? null : (
         <Button
           title={mostrarAvanzadas ? 'Ocultar opciones avanzadas' : 'Opciones avanzadas'}
@@ -225,14 +228,16 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
           </FormSection>
         ) : null}
         {esDueno ? (
-          <FormActions
-            error={error}
-            onCancel={() => navigation.goBack()}
-            onSubmit={() => void onSubmit()}
-            submitLabel="Guardar"
-            submitIcon="content-save-outline"
-            submitting={submitting}
-          />
+          <PuntoGuia id="explotacion-guardar">
+            <FormActions
+              error={error}
+              onCancel={() => navigation.goBack()}
+              onSubmit={() => void onSubmit()}
+              submitLabel="Guardar"
+              submitIcon="content-save-outline"
+              submitting={submitting}
+            />
+          </PuntoGuia>
         ) : (
           <Text style={styles.aviso}>Solo el dueño de la explotación puede cambiar estos datos.</Text>
         )}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Chip } from '@/components/Chip';
+import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { ListRow } from '@/components/ListRow';
 import { type ResumenExplotacionCue, cueService } from '@/services/cue.service';
 import { type Explotacion, explotacionesService } from '@/services/explotaciones.service';
@@ -103,24 +104,28 @@ export function CuadernoJuntaResumen({
           </>
         ) : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        <ListRow
-          icon="link-variant-plus"
-          title="Conectar con la Junta"
-          meta="Crea tu explotación con tu NIF y el código REA."
-          onPress={onCrearExplotacion}
-        />
+        <PuntoGuia id="junta-conectar">
+          <ListRow
+            icon="link-variant-plus"
+            title="Conectar con la Junta"
+            meta="Crea tu explotación con tu NIF y el código REA."
+            onPress={onCrearExplotacion}
+          />
+        </PuntoGuia>
       </View>
     );
   }
 
   return (
     <View>
-      <ListRow
-        icon="cloud-upload-outline"
-        title="Enviar a la Junta"
-        meta={resumen ? textoResumen(resumen) : 'Cargando…'}
-        onPress={() => onAbrirEnvios(explotacionId)}
-      />
+      <PuntoGuia id="junta-enviar">
+        <ListRow
+          icon="cloud-upload-outline"
+          title="Enviar a la Junta"
+          meta={resumen ? textoResumen(resumen) : 'Cargando…'}
+          onPress={() => onAbrirEnvios(explotacionId)}
+        />
+      </PuntoGuia>
       <ListRow
         icon="file-certificate-outline"
         title="Tu explotación y sus recintos"

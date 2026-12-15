@@ -16,6 +16,7 @@ import { IconCircle, IconName } from '@/components/IconCircle';
 import { MiniStat } from '@/components/MiniStat';
 import { OfflineBadge } from '@/components/OfflineBadge';
 import { PantallaCargando } from '@/components/Esqueleto';
+import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import { fetchFincaStats, FincaStats } from '@/services/dashboardStats.service';
@@ -157,19 +158,22 @@ export function FincasListScreen({ navigation }: Props): JSX.Element {
           </View>
         }
         renderItem={({ item }) => (
-          <FincaCard
-            finca={item}
-            stats={statsByFinca.get(item.id)}
-            statsLoaded={statsByFinca.has(item.id)}
-            ytdBalance={ytdBalanceByFinca.get(item.id) ?? null}
-            financeLoaded={financeByFinca.has(item.id)}
-            onPress={() =>
-              navigation.navigate('FincaDetail', {
-                fincaId: item.id,
-                fincaName: item.name,
-              })
-            }
-          />
+          // Todas llevan la marca; la guía señala la primera.
+          <PuntoGuia id="finca">
+            <FincaCard
+              finca={item}
+              stats={statsByFinca.get(item.id)}
+              statsLoaded={statsByFinca.has(item.id)}
+              ytdBalance={ytdBalanceByFinca.get(item.id) ?? null}
+              financeLoaded={financeByFinca.has(item.id)}
+              onPress={() =>
+                navigation.navigate('FincaDetail', {
+                  fincaId: item.id,
+                  fincaName: item.name,
+                })
+              }
+            />
+          </PuntoGuia>
         )}
       />
 

@@ -8,6 +8,7 @@ import { ConexionJunta } from '@/components/cue/ConexionJunta';
 import { EstadoCuePill } from '@/components/cue/EstadoCuePill';
 import { FormHeader } from '@/components/FormHeader';
 import { FormSection } from '@/components/FormSection';
+import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import { type EnviosExplotacionCue, type EstadoCue, cueService } from '@/services/cue.service';
@@ -141,6 +142,7 @@ export function EnvioCueScreen({ route, navigation }: Props): JSX.Element {
           <ConexionJunta explotacionId={explotacionId} />
         </FormSection>
 
+        <PuntoGuia id="envio-enviar">
         <FormSection icon="send-outline" title="Enviar">
           {datos?.puedeEnviar ? (
             <>
@@ -159,6 +161,7 @@ export function EnvioCueScreen({ route, navigation }: Props): JSX.Element {
           {aviso ? <Text style={styles.ok}>{aviso}</Text> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </FormSection>
+        </PuntoGuia>
 
         {datos?.rechazos.length ? (
           <FormSection icon="alert-circle-outline" title="Rechazadas por la Junta" hint="Corrígelas y vuelve a enviar.">

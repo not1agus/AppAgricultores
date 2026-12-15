@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { CORREO_SOPORTE, GUIAS, type Guia, PLAN_B } from '@/components/ayuda/guias';
+import { GUIAS_GUIADAS } from '@/components/guia/guiasGuiadas';
 import { IconCircle } from '@/components/IconCircle';
 import { ListRow } from '@/components/ListRow';
 import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
+import { useGuiaStore } from '@/store/useGuiaStore';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 
@@ -19,7 +21,18 @@ function escribirnos(asunto: string): void {
   void Linking.openURL(`mailto:${CORREO_SOPORTE}?subject=${encodeURIComponent(asunto)}`);
 }
 
-function GuiaPlegable({ guia, abierta, onToggle }: { guia: Guia; abierta: boolean; onToggle: () => void }): JSX.Element {
+function GuiaPlegable({
+  guia,
+  abierta,
+  onToggle,
+  onHazloConmigo,
+}: {
+  guia: Guia;
+  abierta: boolean;
+  onToggle: () => void;
+  /** Si la guía tiene versión guiada, la arranca. */
+  onHazloConmigo?: () => void;
+}): JSX.Element {
   return (
     <View style={styles.guia}>
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: abierta }} style={styles.cabecera}>
@@ -29,6 +42,15 @@ function GuiaPlegable({ guia, abierta, onToggle }: { guia: Guia; abierta: boolea
       </Pressable>
       {abierta ? (
         <View style={styles.pasos}>
+          {onHazloConmigo ? (
+            <PillButton
+              icon="gesture-tap"
+              label="Hazlo conmigo"
+              variant="primary"
+              onPress={onHazloConmigo}
+              style={styles.hazlo}
+            />
+          ) : null}
           {guia.pasos.map((p, i) => (
             <View key={i} style={styles.paso}>
               <Text style={styles.numero}>{i + 1}</Text>
@@ -46,13 +68,25 @@ function GuiaPlegable({ guia, abierta, onToggle }: { guia: Guia; abierta: boolea
 export function AyudaScreen({ navigation }: Props): JSX.Element {
   const [abierta, setAbierta] = useState<string | null>(null);
   const alternar = (id: string) => setAbierta((a) => (a === id ? null : id));
+  const iniciarGuia = useGuiaStore((s) => s.iniciar);
+  // La guía guiada empieza siempre desde la pantalla de inicio.
+  const hazloConmigo = (id: string) => {
+    iniciarGuia(id);
+    navigation.navigate('Home');
+  };
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <SectionTitle icon="book-open-variant" title="Cómo hacer…" />
         {GUIAS.map((g) => (
-          <GuiaPlegable key={g.id} guia={g} abierta={abierta === g.id} onToggle={() => alternar(g.id)} />
+          <GuiaPlegable
+            key={g.id}
+            guia={g}
+            abierta={abierta === g.id}
+            onToggle={() => alternar(g.id)}
+            {...(GUIAS_GUIADAS.some((gg) => gg.id === g.id) ? { onHazloConmigo: () => hazloConmigo(g.id) } : {})}
+          />
         ))}
 
         <View style={styles.seccion}>
@@ -105,4 +139,5 @@ const styles = StyleSheet.create({
   textoPaso: { ...typography.body, fontSize: 14, color: theme.colors.text, lineHeight: 20 },
   nota: { ...typography.body, fontSize: 13, color: theme.colors.textMuted, marginTop: theme.spacing.xs },
   boton: { marginTop: theme.spacing.sm },
+  hazlo: { alignSelf: 'flex-start', marginBottom: theme.spacing.xs },
 });

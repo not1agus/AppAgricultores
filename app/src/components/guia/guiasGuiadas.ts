@@ -46,10 +46,11 @@ export const GUIAS_GUIADAS: GuiaGuiada[] = [
       ...IR_A_LA_FINCA,
       { marca: 'seccion-tickets', tipo: 'pulsar', texto: 'Entra en «Tickets de almazara».', donde: 'Vuelve a la ficha de tu finca para seguir.' },
       { marca: 'escanear-ticket', tipo: 'pulsar', texto: 'Pulsa «Escanear» para hacer la foto del ticket.', donde: 'Vuelve a «Tickets de almazara» para seguir.' },
-      { marca: 'ticket-tipo', tipo: 'mirar', texto: 'Elige «Ingreso» si te pagan la aceituna, o «Gasto» si pagas tú (por ejemplo, la molienda).', donde: 'Vuelve a «Escanear ticket» para seguir.' },
-      { marca: 'ticket-camara', tipo: 'pulsar', texto: 'Pulsa «Cámara» y haz la foto del ticket, con buena luz y que se vea entero.', donde: 'Vuelve a «Escanear ticket» para seguir.' },
+      { marca: 'ticket-tipo', tipo: 'pulsar', texto: 'Elige «Ingreso» si te pagan la aceituna, o «Gasto» si pagas tú (por ejemplo, la molienda).', donde: 'Vuelve a «Escanear ticket» para seguir.' },
+      { marca: 'ticket-camara', tipo: 'mirar', texto: 'Pulsa «Cámara» y haz la foto del ticket, con buena luz y que se vea entero (o elígela de la «Galería»). Cuando la tengas, pulsa «Siguiente».', donde: 'Vuelve a «Escanear ticket» para seguir.' },
+      { marca: 'ticket-subir', tipo: 'pulsar', texto: 'Pulsa «Subir y procesar». La app lee el ticket; tarda unos segundos.', donde: 'Vuelve a «Escanear ticket» para seguir.' },
       { marca: 'ticket-datos', tipo: 'mirar', texto: 'Revisa lo que ha leído la app (kg, fecha, nº de ticket) y corrige lo que esté mal: la lectura automática se equivoca a veces.', donde: 'Abre el ticket ya leído para seguir.' },
-      { marca: 'ticket-cuaderno', tipo: 'mirar', texto: 'Abajo, en «Cuaderno de la Junta», comprueba la parcela, elige si es una venta o aceite propio y pulsa «Apuntar en el cuaderno».', donde: 'Abre el ticket ya leído para seguir.' },
+      { marca: 'ticket-cuaderno', tipo: 'mirar', texto: 'Con los datos bien, ve a «Cuaderno de la Junta» (encima de los datos del ticket): comprueba la parcela, elige si es una venta o aceite propio y pulsa «Apuntar en el cuaderno».', donde: 'Abre el ticket ya leído para seguir.' },
     ],
   },
   {
@@ -68,6 +69,7 @@ export const GUIAS_GUIADAS: GuiaGuiada[] = [
     titulo: 'Enviar el cuaderno a la Junta',
     pasos: [
       ...IR_A_LA_FINCA,
+      { marca: 'junta-tarjeta', tipo: 'mirar', texto: 'Esta es la tarjeta «Cuaderno de la Junta». Si tu finca aún no está conectada, usa antes la guía «Conectar tu finca con la Junta».', donde: 'Vuelve a la ficha de tu finca para seguir.' },
       { marca: 'junta-enviar', tipo: 'pulsar', texto: 'En «Cuaderno de la Junta», pulsa «Enviar a la Junta».', donde: 'Vuelve a la ficha de tu finca. Si no ves «Enviar a la Junta», primero conecta la finca con la Junta.' },
       { marca: 'envio-enviar', tipo: 'mirar', texto: 'Aquí ves lo que está listo. Pulsa «Enviar a la Junta». La Junta tarda unos minutos en contestar: vuelve después para ver qué ha aceptado.', donde: 'Vuelve a «Envíos a la Junta» para seguir.' },
     ],

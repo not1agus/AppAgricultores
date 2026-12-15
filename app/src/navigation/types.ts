@@ -12,6 +12,7 @@ export type MainStackParamList = {
   EditFinca: { fincaId: string };
   Explotacion: { explotacionId?: string; fincaId?: string };
   EnvioCue: { explotacionId: string };
+  PrevencionPlagas: { explotacionId: string };
   FincaMembers: { fincaId: string; fincaName: string };
   ParcelasList: { fincaId: string };
   CreateParcela: { fincaId: string };

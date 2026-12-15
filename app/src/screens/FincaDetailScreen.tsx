@@ -479,10 +479,14 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
         <View style={styles.section}>
           <SectionTitle icon="file-certificate-outline" title="Cuaderno de la Junta" />
           <CuadernoJuntaResumen
+            fincaId={finca.id}
             explotacionId={finca.explotacionId}
             recarga={finca}
             onAbrirEnvios={(explotacionId) => navigation.navigate('EnvioCue', { explotacionId })}
-            onEnlazar={() => navigation.navigate('EditFinca', { fincaId: finca.id })}
+            onAbrirExplotacion={(explotacionId) => navigation.navigate('Explotacion', { explotacionId })}
+            onCrearExplotacion={() => navigation.navigate('Explotacion', { fincaId: finca.id })}
+            onPrevencionPlagas={(explotacionId) => navigation.navigate('PrevencionPlagas', { explotacionId })}
+            onEnlazada={() => void load()}
           />
         </View>
 

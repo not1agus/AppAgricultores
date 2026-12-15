@@ -3,9 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { CatalogPicker } from '@/components/CatalogPicker';
 import { Chip } from '@/components/Chip';
-import { opciones } from '@/components/cue/catalogoItems';
 import { ReaSincronizar } from '@/components/cue/ReaSincronizar';
 import { FormActions } from '@/components/FormActions';
 import { FormHeader } from '@/components/FormHeader';
@@ -13,7 +11,6 @@ import { FormSection } from '@/components/FormSection';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
-import { type CatalogoItem, catalogosService } from '@/services/catalogos.service';
 import { type Entorno, explotacionesService } from '@/services/explotaciones.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
@@ -40,33 +37,8 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Medidas de gestión integrada de plagas de la campaña en curso.
-  const anio = new Date().getFullYear();
-  const [medidas, setMedidas] = useState<number[]>([]);
-  const [medidasOriginales, setMedidasOriginales] = useState('');
-  const [catalogoMedidas, setCatalogoMedidas] = useState<CatalogoItem[]>([]);
-
-  useEffect(() => {
-    if (!explotacionId) return;
-    let cancelado = false;
-    explotacionesService
-      .getMedidas(explotacionId, anio)
-      .then((r) => {
-        if (cancelado) return;
-        setMedidas(r.medidas);
-        setMedidasOriginales(r.medidas.join(','));
-      })
-      .catch(() => undefined);
-    catalogosService
-      .getCatalogos(['medida_preventiva'])
-      .then((r) => {
-        if (!cancelado) setCatalogoMedidas(r.catalogos.medida_preventiva?.items ?? []);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelado = true;
-    };
-  }, [explotacionId, anio]);
+  // «Opciones avanzadas» plegadas, salvo que algo no tenga el valor de siempre.
+  const [avanzadas, setAvanzadas] = useState(false);
 
   useEffect(() => {
     if (!explotacionId) return;
@@ -122,7 +94,6 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
     try {
       if (explotacionId) {
         await explotacionesService.update(explotacionId, { ...datos, codigoSiex: codigoSiex.trim() || null });
-        if (medidas.join(',') !== medidasOriginales) await explotacionesService.setMedidas(explotacionId, anio, medidas);
       } else {
         const creada = await explotacionesService.create({
           ...datos,
@@ -149,16 +120,21 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
     );
   }
 
+  // Se abren solas si algo no tiene el valor de siempre o el error está en ellas.
+  const avanzadasForzadas =
+    caExplotacion !== '01' || codigoSiex.trim() !== '' || entorno === 'integracion' || Boolean(error && /SIEX|comunidad/i.test(error));
+  const mostrarAvanzadas = avanzadas || avanzadasForzadas;
+
   return (
     <Screen>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
-        <FormHeader icon="file-certificate-outline" title={explotacionId ? 'Explotación' : 'Nueva explotación'} />
+        <FormHeader icon="file-certificate-outline" title={explotacionId ? 'Tu explotación en la Junta' : 'Conectar con la Junta'} />
         <FormSection
           icon="card-account-details-outline"
-          title="Datos del Registro (REA)"
-          hint="Son los que aparecen en tu explotación del Registro de Explotaciones Agrarias. Encabezan el cuaderno que se envía a la Junta."
+          title="Datos de tu explotación"
+          hint="Los de tu explotación en el Registro de Explotaciones Agrarias (REA) de la Junta. Con ellos se traen tus recintos y se envía el cuaderno."
         >
-          <TextField label="Nombre" icon="barn" value={nombre} onChangeText={setNombre} placeholder="Ej. Olivar de la familia" editable={esDueno} />
+          <TextField label="Nombre (el que tú quieras)" icon="barn" value={nombre} onChangeText={setNombre} placeholder="Ej. Olivar de la familia" editable={esDueno} />
           <TextField
             label="NIF del titular"
             icon="card-account-details"
@@ -168,6 +144,7 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
             placeholder="12345678Z"
             editable={esDueno}
           />
+          <Text style={styles.ayuda}>El NIF de quien figura como titular de la explotación.</Text>
           <TextField
             label="Código REA"
             icon="identifier"
@@ -177,6 +154,24 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
             placeholder="ES + 12 cifras"
             editable={esDueno}
           />
+          <Text style={styles.ayuda}>
+            Empieza por ES y tiene 12 cifras. Viene en los papeles de la PAC o de la cooperativa, y en REAFA.
+          </Text>
+        </FormSection>
+        {avanzadasForzadas ? null : (
+        <Button
+          title={mostrarAvanzadas ? 'Ocultar opciones avanzadas' : 'Opciones avanzadas'}
+          icon={mostrarAvanzadas ? 'chevron-up' : 'chevron-down'}
+          variant="ghost"
+          onPress={() => setAvanzadas(!mostrarAvanzadas)}
+        />
+        )}
+        {mostrarAvanzadas ? (
+        <FormSection
+          icon="tune-variant"
+          title="Opciones avanzadas"
+          hint="Casi nunca hace falta tocarlas."
+        >
           <TextField
             label="Código SIEX (opcional)"
             icon="identifier"
@@ -195,12 +190,22 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
             placeholder="01"
             editable={esDueno}
           />
+          {explotacionId ? null : (
+            <>
+              <Text style={styles.ayuda}>¿Explotación real o de pruebas? Las de pruebas son del entorno de integración del FEGA.</Text>
+              <View style={styles.chips}>
+                <Chip label="Real" icon="check-decagram-outline" selected={entorno === 'produccion'} onPress={() => setEntorno('produccion')} />
+                <Chip label="Pruebas" icon="flask-outline" selected={entorno === 'integracion'} onPress={() => setEntorno('integracion')} />
+              </View>
+            </>
+          )}
         </FormSection>
+        ) : null}
         {explotacionId && esDueno ? (
           <FormSection
             icon="cloud-sync-outline"
             title="Recintos de la Junta"
-            hint="Trae del Registro (REA) los recintos de esta explotación, con su DGC, cultivo y variedad, y los empareja con tus parcelas."
+            hint="Trae de la Junta los recintos de esta explotación, con su cultivo y variedad, y los empareja con tus parcelas."
           >
             <ReaSincronizar explotacionId={explotacionId} entorno={entorno} fincaIds={fincaIds} reaSincronizadoAt={reaSincronizadoAt} />
           </FormSection>
@@ -219,34 +224,6 @@ export function ExplotacionScreen({ route, navigation }: Props): JSX.Element {
             />
           </FormSection>
         ) : null}
-        {explotacionId ? (
-          <FormSection
-            icon="shield-bug-outline"
-            title={`Gestión integrada de plagas (${anio})`}
-            hint="Medidas preventivas o culturales de esta campaña. Van en el cuaderno de la Junta."
-          >
-            <CatalogPicker
-              label="Medidas aplicadas"
-              items={opciones({ medida_preventiva: catalogoMedidas }, 'medida_preventiva', medidas)}
-              value={medidas}
-              onChange={setMedidas}
-              multiple
-              optional
-            />
-          </FormSection>
-        ) : null}
-        {explotacionId ? null : (
-          <FormSection
-            icon="server-network"
-            title="¿Explotación real o de pruebas?"
-            hint="Las de pruebas son las del entorno de integración del FEGA. Nunca se mezclan con las reales."
-          >
-            <View style={styles.chips}>
-              <Chip label="Real" icon="check-decagram-outline" selected={entorno === 'produccion'} onPress={() => setEntorno('produccion')} />
-              <Chip label="Pruebas" icon="flask-outline" selected={entorno === 'integracion'} onPress={() => setEntorno('integracion')} />
-            </View>
-          </FormSection>
-        )}
         {esDueno ? (
           <FormActions
             error={error}
@@ -269,4 +246,5 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: theme.spacing.xl },
   chips: { flexDirection: 'row', gap: theme.spacing.sm },
   aviso: { ...typography.body, color: theme.colors.textMuted, padding: theme.spacing.lg },
+  ayuda: { ...typography.body, fontSize: 12, color: theme.colors.textMuted, marginTop: -theme.spacing.xs, marginBottom: theme.spacing.sm },
 });

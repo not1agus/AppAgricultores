@@ -1,18 +1,26 @@
 import { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { Chip } from '@/components/Chip';
 import { ListRow } from '@/components/ListRow';
 import { type ResumenExplotacionCue, cueService } from '@/services/cue.service';
+import { type Explotacion, explotacionesService } from '@/services/explotaciones.service';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
 
 interface Props {
+  fincaId: string;
   /** null si la finca aún no está enlazada con su explotación. */
   explotacionId: string | null;
   /** Cambia cada vez que la pantalla vuelve a cargar, para refrescar el resumen. */
   recarga: unknown;
   onAbrirEnvios: (explotacionId: string) => void;
-  onEnlazar: () => void;
+  /** Datos de la explotación (y traer recintos). */
+  onAbrirExplotacion: (explotacionId: string) => void;
+  onCrearExplotacion: () => void;
+  onPrevencionPlagas: (explotacionId: string) => void;
+  /** La finca se acaba de enlazar con una explotación: hay que recargarla. */
+  onEnlazada: () => void;
 }
 
 function textoResumen(r: ResumenExplotacionCue): string {
@@ -24,45 +32,115 @@ function textoResumen(r: ResumenExplotacionCue): string {
   return partes.length ? partes.join(' · ') : 'Todo enviado';
 }
 
-/** Acceso a los envíos a la Junta desde la finca, con lo que hay pendiente. */
-export function CuadernoJuntaResumen({ explotacionId, recarga, onAbrirEnvios, onEnlazar }: Props): JSX.Element {
+/** Todo lo de la Junta de una finca, a la vista: envíos, explotación, recintos y prevención de plagas. */
+export function CuadernoJuntaResumen({
+  fincaId,
+  explotacionId,
+  recarga,
+  onAbrirEnvios,
+  onAbrirExplotacion,
+  onCrearExplotacion,
+  onPrevencionPlagas,
+  onEnlazada,
+}: Props): JSX.Element {
   const [resumen, setResumen] = useState<ResumenExplotacionCue | null>(null);
+  const [propias, setPropias] = useState<Explotacion[]>([]);
+  const [enlazando, setEnlazando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!explotacionId) return;
     let cancelado = false;
-    cueService
-      .resumenExplotacion(explotacionId)
-      .then((r) => !cancelado && setResumen(r))
-      .catch(() => !cancelado && setResumen(null));
+    if (explotacionId) {
+      cueService
+        .resumenExplotacion(explotacionId)
+        .then((r) => !cancelado && setResumen(r))
+        .catch(() => !cancelado && setResumen(null));
+    } else {
+      explotacionesService
+        .list()
+        .then((l) => !cancelado && setPropias(l.filter((e) => e.esDueno)))
+        .catch(() => undefined);
+    }
     return () => {
       cancelado = true;
     };
   }, [explotacionId, recarga]);
 
+  async function enlazar(id: string): Promise<void> {
+    setEnlazando(true);
+    setError(null);
+    try {
+      await explotacionesService.vincularFinca(id, fincaId);
+      onEnlazada();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se ha podido enlazar.');
+    } finally {
+      setEnlazando(false);
+    }
+  }
+
   if (!explotacionId) {
     return (
-      <ListRow
-        icon="cloud-upload-outline"
-        title="Cuaderno de la Junta"
-        meta="Enlaza esta finca con su explotación para enviar tus tratamientos."
-        onPress={onEnlazar}
-      />
+      <View>
+        <Text style={styles.ayuda}>
+          Conecta esta finca con tu explotación del Registro de la Junta (REA) para traer tus recintos y enviar el
+          cuaderno.
+        </Text>
+        {propias.length > 0 ? (
+          <>
+            <Text style={styles.titulo}>¿Es de una de tus explotaciones?</Text>
+            <View style={styles.chips}>
+              {propias.map((e) => (
+                <Chip
+                  key={e.id}
+                  icon="barn"
+                  label={e.entorno === 'integracion' ? `${e.nombre} (pruebas)` : e.nombre}
+                  selected={false}
+                  onPress={() => !enlazando && void enlazar(e.id)}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <ListRow
+          icon="link-variant-plus"
+          title="Conectar con la Junta"
+          meta="Crea tu explotación con tu NIF y el código REA."
+          onPress={onCrearExplotacion}
+        />
+      </View>
     );
   }
 
-  const pendiente = (resumen?.porEstado.lista ?? 0) + (resumen?.porEstado.rechazada ?? 0) > 0;
   return (
-    <ListRow
-      icon="cloud-upload-outline"
-      title="Envíos a la Junta"
-      meta={resumen ? textoResumen(resumen) : 'Cargando…'}
-      below={
-        pendiente ? (
-          <Text style={{ ...typography.label, fontSize: 12, color: theme.colors.primary }}>Enviar</Text>
-        ) : undefined
-      }
-      onPress={() => onAbrirEnvios(explotacionId)}
-    />
+    <View>
+      <ListRow
+        icon="cloud-upload-outline"
+        title="Enviar a la Junta"
+        meta={resumen ? textoResumen(resumen) : 'Cargando…'}
+        onPress={() => onAbrirEnvios(explotacionId)}
+      />
+      <ListRow
+        icon="file-certificate-outline"
+        title="Tu explotación y sus recintos"
+        meta="Datos del Registro (REA) y traer tus recintos de la Junta."
+        onPress={() => onAbrirExplotacion(explotacionId)}
+      />
+      <ListRow
+        icon="shield-bug-outline"
+        title="Prevención de plagas del año"
+        meta="Lo que haces durante el año para evitar plagas (rotación, trampas…). La Junta lo pide una vez al año."
+        metaLines={3}
+        onPress={() => onPrevencionPlagas(explotacionId)}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  ayuda: { ...typography.body, fontSize: 13, color: theme.colors.textMuted, marginBottom: theme.spacing.sm },
+  titulo: { ...typography.label, color: theme.colors.text, marginBottom: theme.spacing.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
+  error: { color: theme.colors.danger, fontSize: 13, marginBottom: theme.spacing.sm },
+});

@@ -147,7 +147,7 @@ export const actividadDgcSchema = z
   .object({
     dgcId: z.string().uuid(),
     superficieHa: z.number().positive().max(999999.99).optional(),
-    datos: z.record(z.unknown()).optional(),
+    datos: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 export type ActividadDgcInput = z.infer<typeof actividadDgcSchema>;
@@ -208,7 +208,7 @@ export const createActividadSchema = z
     parcelaId: z.string().uuid().optional(),
     dgcs: z.array(actividadDgcSchema).max(500).optional(),
     // Datos de la sección del cuaderno (se validan con el esquema de su sección en el servicio).
-    datosCue: z.record(z.unknown()).optional(),
+    datosCue: z.record(z.string(), z.unknown()).optional(),
     type: actividadTypeSchema,
     performedAt: isoDate,
     description: z.string().trim().max(2000).optional(),
@@ -260,7 +260,7 @@ export const updateActividadSchema = z
     // Sustituye las DGC de la actividad (la cardinalidad se comprueba en el servicio).
     dgcs: z.array(actividadDgcSchema).max(500).optional(),
     // Sustituye los datos del cuaderno; null los borra.
-    datosCue: z.record(z.unknown()).nullable().optional(),
+    datosCue: z.record(z.string(), z.unknown()).nullable().optional(),
   })
   .strict();
 export type UpdateActividadInput = z.infer<typeof updateActividadSchema>;

@@ -70,7 +70,7 @@ async function assertCanMutate(
   const role = await fincasService.assertMember(row.campanas.finca_id, userId);
   if (row.created_by !== userId && role !== 'owner') {
     throw new ForbiddenError(
-      `Only the creator or a finca owner can ${action} this transaccion`,
+      `Solo quien lo apuntó o el dueño de la finca pueden ${action === 'edit' ? 'editar' : 'borrar'} este movimiento.`,
       'FORBIDDEN_TRANSACCION',
     );
   }

@@ -49,19 +49,27 @@ export const iuwsService = {
     return { peticion };
   },
 
-  /** Dirección de la Junta para una petición en vigor (sin usar y de hace menos de 15 minutos). */
-  async urlJunta(peticion: string, ahora = new Date()): Promise<string> {
+  /**
+   * Dirección de la Junta para una petición en vigor (sin usar y de hace menos de 15 minutos)
+   * y el email de la cuenta que la pidió, para enseñarlo antes de seguir.
+   */
+  async urlJunta(peticion: string, ahora = new Date()): Promise<{ url: string; email: string | null }> {
     const { config } = configProductor();
-    const { data, error } = await getSupabaseServiceClient()
+    const supabase = getSupabaseServiceClient();
+    const { data, error } = await supabase
       .from('iuws_peticiones')
-      .select('peticion')
+      .select('user_id')
       .eq('peticion', peticion)
       .is('usada_at', null)
       .gt('created_at', new Date(ahora.getTime() - VIDA_PETICION_MS).toISOString())
       .maybeSingle();
     if (error) throw error;
     if (!data) throw new BadRequestError('Esta conexión ya no es válida. Vuelve a pulsar "Conectar con la Junta" en Campolivo.', 'IUWS_PETICION_CADUCADA');
-    return `${config.baseUrl}comunicacionProductor/${encodeURIComponent(config.app)}/${peticion}`;
+    const { data: cuenta } = await supabase.auth.admin.getUserById((data as { user_id: string }).user_id);
+    return {
+      url: `${config.baseUrl}comunicacionProductor/${encodeURIComponent(config.app)}/${peticion}`,
+      email: cuenta?.user?.email ?? null,
+    };
   },
 
   /**

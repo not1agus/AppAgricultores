@@ -112,3 +112,33 @@ export function resumenCosecha(tickets: Array<{ fecha: string; kg: number }>): {
 export function mismasDgcs(a: string[], b: string[]): boolean {
   return a.length === b.length && [...a].sort().join() === [...b].sort().join();
 }
+
+/**
+ * Datos de una venta ya apuntada, rehechos con lo que dice ahora el ticket. El comprador sale
+ * de la almazara del ticket: si ya no hay almazara se quita; si cambia, se cambia el nombre y
+ * se queda lo que el usuario añadió a mano (NIF, dirección…).
+ */
+export function datosVentaActualizados(
+  anterior: Record<string, unknown>,
+  nueva: Record<string, unknown>,
+): Record<string, unknown> {
+  const { comprador: compradorAnterior, ...resto } = anterior;
+  const r: Record<string, unknown> = { ...resto, ...nueva };
+  if (nueva['comprador'] && typeof nueva['comprador'] === 'object') {
+    const previo = compradorAnterior && typeof compradorAnterior === 'object' ? (compradorAnterior as Record<string, unknown>) : {};
+    r['comprador'] = { ...previo, ...(nueva['comprador'] as Record<string, unknown>) };
+  }
+  return r;
+}
+
+/** Lo más que admite la Junta en la cantidad de una cosecha (6 enteros y 2 decimales). */
+export const MAX_KG_COSECHA = 999999.99;
+
+/** Mensaje si la suma de los tickets no cabe en la cosecha de la Junta; null si cabe. */
+export function avisoCosechaDemasiadoGrande(kg: number): string | null {
+  if (kg <= MAX_KG_COSECHA) return null;
+  return (
+    `La cosecha de esta parcela sumaría ${Math.round(kg).toLocaleString('es-ES')} kg, más de lo que admite la Junta (999.999 kg). ` +
+    'Revisa los kg de los tickets: puede que alguno esté mal leído.'
+  );
+}

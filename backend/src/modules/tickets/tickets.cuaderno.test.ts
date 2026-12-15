@@ -1,4 +1,4 @@
-import { avisosDelTicket, camposDelTicket, cosechaNueva, dgcsDelTicket, mismasDgcs, resumenCosecha, ventaDesdeTicket } from './tickets.cuaderno';
+import { avisosDelTicket, camposDelTicket, cosechaNueva, dgcsDelTicket, avisoCosechaDemasiadoGrande, datosVentaActualizados, mismasDgcs, resumenCosecha, ventaDesdeTicket } from './tickets.cuaderno';
 
 const CAMPANA = '11111111-1111-1111-1111-111111111111';
 const D1 = '22222222-2222-2222-2222-222222222222';
@@ -108,5 +108,36 @@ describe('cosechaNueva y resumenCosecha', () => {
   it('mismasDgcs no depende del orden', () => {
     expect(mismasDgcs(['a', 'b'], ['b', 'a'])).toBe(true);
     expect(mismasDgcs(['a'], ['a', 'b'])).toBe(false);
+  });
+});
+
+describe('datosVentaActualizados', () => {
+  it('si el ticket ya no tiene almazara, quita el comprador', () => {
+    const r = datosVentaActualizados({ producto: 1, comprador: { razonSocial: 'Almazara X' } }, { producto: 2 });
+    expect(r).toEqual({ producto: 2 });
+  });
+
+  it('si la almazara cambia, cambia el nombre pero se queda lo que puso el usuario (NIF, provincia…)', () => {
+    const r = datosVentaActualizados(
+      { comprador: { razonSocial: 'Almazara X', nif: 'B00000000', provincia: 14 } },
+      { comprador: { razonSocial: 'Almazara Y' } },
+    );
+    expect(r).toEqual({ comprador: { razonSocial: 'Almazara Y', nif: 'B00000000', provincia: 14 } });
+  });
+
+  it('el resto de campos nuevos pisan a los anteriores y los demás se quedan', () => {
+    expect(datosVentaActualizados({ a: 1, b: 2 }, { b: 3 })).toEqual({ a: 1, b: 3 });
+  });
+});
+
+describe('avisoCosechaDemasiadoGrande', () => {
+  it('no dice nada si cabe en el campo de la Junta', () => {
+    expect(avisoCosechaDemasiadoGrande(999999.99)).toBeNull();
+  });
+  it('si no cabe, da los kg y pide revisar los tickets (la lectura se equivoca)', () => {
+    const m = avisoCosechaDemasiadoGrande(1250000);
+    expect(m).toContain('1.250.000');
+    expect(m).toContain('999.999');
+    expect(m).toMatch(/revisa los kg/i);
   });
 });

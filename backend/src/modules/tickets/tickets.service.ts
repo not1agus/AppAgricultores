@@ -7,6 +7,7 @@ import {
   NotFoundError,
 } from '../../common/errors';
 import { logger } from '../../common/utils/logger';
+import { borrarFotos } from '../../common/utils/storageFotos';
 import { assertOwnPhotos, signStorageUrls } from '../../common/utils/storageSigner';
 import { storageObjectPath } from '../../common/utils/storageUrl';
 import { actividadesService } from '../actividades/actividades.service';
@@ -15,7 +16,9 @@ import { transaccionesService } from '../transacciones/transacciones.service';
 import {
   avisosDelTicket,
   camposDelTicket,
+  avisoCosechaDemasiadoGrande,
   cosechaNueva,
+  datosVentaActualizados,
   dgcsDelTicket,
   mismasDgcs,
   type ParcelaParaTicket,
@@ -105,7 +108,7 @@ async function assertCanMutate(
   const role = await fincasService.assertMember(row.finca_id, userId);
   if (row.created_by !== userId && role !== 'owner') {
     throw new ForbiddenError(
-      `Only the creator or a finca owner can ${action} this ticket`,
+      `Solo quien lo subió o el dueño de la finca pueden ${{ edit: 'editar', delete: 'borrar', confirm: 'confirmar' }[action]} este ticket.`,
       'FORBIDDEN_TICKET',
     );
   }
@@ -143,6 +146,12 @@ async function dgcsDeActividad(actividadId: string): Promise<string[]> {
   return (data ?? []).map((d) => d.dgc_id as string);
 }
 
+async function campanaDeActividad(actividadId: string): Promise<string | null> {
+  const { data, error } = await getSupabaseServiceClient().from('actividades').select('campana_id').eq('id', actividadId).maybeSingle();
+  if (error) throw error;
+  return (data?.campana_id as string | null | undefined) ?? null;
+}
+
 /** La cosecha de la campaña que ya usan otros tickets con las mismas DGC, si la hay. */
 async function cosechaDeLasDgcs(campanaId: string, dgcIds: string[]): Promise<string | null> {
   const { data, error } = await getSupabaseServiceClient()
@@ -152,7 +161,9 @@ async function cosechaDeLasDgcs(campanaId: string, dgcIds: string[]): Promise<st
     .not('cosecha_actividad_id', 'is', null);
   if (error) throw error;
   const ids = [...new Set((data ?? []).map((t) => t.cosecha_actividad_id as string))];
-  for (const id of ids) if (mismasDgcs(await dgcsDeActividad(id), dgcIds)) return id;
+  for (const id of ids) {
+    if ((await campanaDeActividad(id)) === campanaId && mismasDgcs(await dgcsDeActividad(id), dgcIds)) return id;
+  }
   return null;
 }
 
@@ -173,6 +184,8 @@ async function recalcularCosecha(cosechaId: string, userId: string): Promise<voi
     .map((c) => ({ fecha: c.fecha!, kg: c.kgAceituna! }));
   const resumen = resumenCosecha(entregas);
   if (!resumen) return;
+  const exceso = avisoCosechaDemasiadoGrande(resumen.kg);
+  if (exceso) throw new BadRequestError(exceso, 'COSECHA_DEMASIADO_GRANDE');
   const actual = await actividadesService.getById(cosechaId, userId);
   await actividadesService.update(
     cosechaId,
@@ -191,7 +204,7 @@ async function rehacerCuaderno(row: TicketRow, userId: string): Promise<void> {
       await actividadesService.update(
         venta.id,
         userId,
-        { performedAt: nueva.performedAt, datosCue: { ...(venta.datosCue ?? {}), ...nueva.datosCue } },
+        { performedAt: nueva.performedAt, datosCue: datosVentaActualizados(venta.datosCue ?? {}, nueva.datosCue ?? {}) },
         { derivadaDeTicket: true },
       );
     }
@@ -430,7 +443,7 @@ export const ticketsService = {
       }
       if (data.finca_id !== input.fincaId) {
         throw new BadRequestError(
-          'Campana does not belong to the given finca',
+          'La campaña no es de esta finca.',
           'CAMPANA_FINCA_MISMATCH',
         );
       }
@@ -497,7 +510,7 @@ export const ticketsService = {
       }
       if (data.finca_id !== row.finca_id) {
         throw new BadRequestError(
-          'Campana does not belong to this ticket finca',
+          'La campaña no es de la finca del ticket.',
           'CAMPANA_FINCA_MISMATCH',
         );
       }
@@ -524,6 +537,16 @@ export const ticketsService = {
       throw error ?? new NotFoundError('Ticket no encontrado.', 'TICKET_NOT_FOUND');
     }
     const actualizado = data as unknown as TicketRow;
+    // Si cambia la campaña de un ticket ya apuntado, se vuelve a apuntar en la nueva
+    // (su venta pasa a ella y la cosecha es la de la nueva campaña).
+    const cambiaCampana = input.campanaId !== undefined && input.campanaId !== row.campana_id;
+    if (cambiaCampana && actualizado.campana_id && actualizado.cosecha_actividad_id) {
+      await ticketsService.apuntarEnCuaderno(ticketId, userId, {
+        dgcIds: await dgcsDeActividad(actualizado.cosecha_actividad_id),
+        venta: actualizado.venta_actividad_id !== null,
+      });
+      return presentOne(await loadOrThrow(ticketId));
+    }
     // Si el usuario corrige lo leído, la venta y la cosecha del cuaderno se rehacen.
     if (input.corrected !== undefined) await rehacerCuaderno(actualizado, userId);
     return presentOne(actualizado);
@@ -577,7 +600,12 @@ export const ticketsService = {
         await actividadesService.update(
           ventaId,
           userId,
-          { performedAt: venta.performedAt, dgcs: venta.dgcs, datosCue: { ...(anterior.datosCue ?? {}), ...venta.datosCue } },
+          {
+            performedAt: venta.performedAt,
+            campanaId: venta.campanaId,
+            dgcs: venta.dgcs,
+            datosCue: datosVentaActualizados(anterior.datosCue ?? {}, venta.datosCue ?? {}),
+          },
           { derivadaDeTicket: true },
         );
       } else {
@@ -591,7 +619,9 @@ export const ticketsService = {
     // Cosecha: la de esta parcela en la campaña, o una nueva.
     const anteriorCosecha = row.cosecha_actividad_id;
     let cosechaId =
-      anteriorCosecha && mismasDgcs(await dgcsDeActividad(anteriorCosecha), input.dgcIds)
+      anteriorCosecha &&
+      (await campanaDeActividad(anteriorCosecha)) === row.campana_id &&
+      mismasDgcs(await dgcsDeActividad(anteriorCosecha), input.dgcIds)
         ? anteriorCosecha
         : await cosechaDeLasDgcs(row.campana_id, input.dgcIds);
     if (!cosechaId) cosechaId = (await actividadesService.create(userId, cosechaNueva(input.dgcIds, venta.performedAt, row.campana_id))).id;
@@ -624,7 +654,7 @@ export const ticketsService = {
 
     if (row.transaccion_id) {
       throw new BadRequestError(
-        'Ticket is already confirmed',
+        'Este ticket ya está confirmado.',
         'TICKET_ALREADY_CONFIRMED',
       );
     }
@@ -636,7 +666,7 @@ export const ticketsService = {
       undefined;
     if (amountEur === undefined || amountEur === null) {
       throw new BadRequestError(
-        'amountEur is required (no value in corrected/parsed)',
+        'Falta el importe del ticket: escríbelo antes de confirmar.',
         'TICKET_AMOUNT_MISSING',
       );
     }
@@ -684,6 +714,7 @@ export const ticketsService = {
     const supabase = getSupabaseServiceClient();
     const { error } = await supabase.from('tickets').delete().eq('id', ticketId);
     if (error) throw error;
+    await borrarFotos(supabase, env.SUPABASE_URL, 'tickets', row.image_url ? [row.image_url] : []);
     if (row.cosecha_actividad_id) await recalcularCosecha(row.cosecha_actividad_id, userId);
   },
 };

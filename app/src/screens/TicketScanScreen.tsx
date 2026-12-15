@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/Button';
 import { ErrorBox } from '@/components/ErrorBox';
 import { FormHeader } from '@/components/FormHeader';
+import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
@@ -102,20 +103,22 @@ export function TicketScanScreen({ route, navigation }: Props): JSX.Element {
           title="Escanear ticket"
           subtitle="¿Este ticket es un gasto o un ingreso?"
         />
-        <KindCard
-          icon="trending-down"
-          title="Gasto"
-          detail="Pago a la almazara, suministros…"
-          color={theme.colors.danger}
-          onPress={() => setKind('gasto')}
-        />
-        <KindCard
-          icon="trending-up"
-          title="Ingreso"
-          detail="Venta de aceite, liquidación…"
-          color={theme.colors.primary}
-          onPress={() => setKind('ingreso')}
-        />
+        <PuntoGuia id="ticket-tipo">
+          <KindCard
+            icon="trending-down"
+            title="Gasto"
+            detail="Pago a la almazara, suministros…"
+            color={theme.colors.danger}
+            onPress={() => setKind('gasto')}
+          />
+          <KindCard
+            icon="trending-up"
+            title="Ingreso"
+            detail="Venta de aceite, liquidación…"
+            color={theme.colors.primary}
+            onPress={() => setKind('ingreso')}
+          />
+        </PuntoGuia>
       </Screen>
     );
   }
@@ -161,7 +164,7 @@ export function TicketScanScreen({ route, navigation }: Props): JSX.Element {
           </View>
         )}
 
-        <View style={styles.pickRow}>
+        <PuntoGuia id="ticket-camara" style={styles.pickRow}>
           <Button
             title="Cámara"
             icon="camera-outline"
@@ -178,7 +181,7 @@ export function TicketScanScreen({ route, navigation }: Props): JSX.Element {
             disabled={busy}
             style={styles.flex}
           />
-        </View>
+        </PuntoGuia>
 
         {error ? (
           <View style={styles.errorWrap}>
@@ -192,14 +195,16 @@ export function TicketScanScreen({ route, navigation }: Props): JSX.Element {
           </View>
         ) : null}
 
-        <Button
-          title="Subir y procesar"
-          icon="cloud-upload-outline"
-          onPress={() => void handleUpload()}
-          loading={busy}
-          disabled={!localUri}
-          style={styles.submit}
-        />
+        <PuntoGuia id="ticket-subir">
+          <Button
+            title="Subir y procesar"
+            icon="cloud-upload-outline"
+            onPress={() => void handleUpload()}
+            loading={busy}
+            disabled={!localUri}
+            style={styles.submit}
+          />
+        </PuntoGuia>
       </ScrollView>
     </Screen>
   );

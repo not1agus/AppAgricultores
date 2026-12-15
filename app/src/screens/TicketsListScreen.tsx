@@ -17,6 +17,7 @@ import { IconCircle, IconName } from '@/components/IconCircle';
 import { MiniStat } from '@/components/MiniStat';
 import { PillButton } from '@/components/PillButton';
 import { PantallaCargando } from '@/components/Esqueleto';
+import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { Screen } from '@/components/Screen';
 import { SearchField } from '@/components/SearchField';
 import { StatusPill } from '@/components/StatusPill';
@@ -197,12 +198,14 @@ export function TicketsListScreen({ route, navigation }: Props): JSX.Element {
                 <Text style={styles.title}>Tickets</Text>
                 <Text style={styles.subtitle}>De almazara, leídos con OCR</Text>
               </View>
-              <PillButton
-                icon="camera-outline"
-                label="Escanear"
-                variant="primary"
-                onPress={() => navigation.navigate('TicketScan', { fincaId })}
-              />
+              <PuntoGuia id="escanear-ticket">
+                <PillButton
+                  icon="camera-outline"
+                  label="Escanear"
+                  variant="primary"
+                  onPress={() => navigation.navigate('TicketScan', { fincaId })}
+                />
+              </PuntoGuia>
             </View>
 
             {tickets.length > 0 ? (

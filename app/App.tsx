@@ -15,6 +15,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { GuiaOverlay } from '@/components/guia/GuiaOverlay';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { startNetSync, stopNetSync } from '@/services/netSync.service';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -54,6 +55,8 @@ export default function App(): JSX.Element {
       <NavigationContainer>
         <RootNavigator />
       </NavigationContainer>
+      {/* Encima de todo: las guías guiadas señalan elementos de cualquier pantalla. */}
+      <GuiaOverlay />
       <StatusBar style="auto" />
     </SafeAreaProvider>
   );

@@ -17,6 +17,7 @@ import { IconCircle, IconName } from '@/components/IconCircle';
 import { ListRow } from '@/components/ListRow';
 import { OfflineBadge } from '@/components/OfflineBadge';
 import { Bloque, PantallaCargando } from '@/components/Esqueleto';
+import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { Screen } from '@/components/Screen';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
@@ -414,12 +415,14 @@ export function HomeScreen({ navigation }: Props): JSX.Element {
 
         {/* Quick actions */}
         <View style={styles.quickRow}>
-          <QuickAction
-            icon="barn"
-            label={fincas.length === 0 ? 'Crear primera finca' : 'Mis fincas'}
-            primary
-            onPress={() => navigation.navigate('FincasList')}
-          />
+          <PuntoGuia id="mis-fincas" style={styles.quickHueco}>
+            <QuickAction
+              icon="barn"
+              label={fincas.length === 0 ? 'Crear primera finca' : 'Mis fincas'}
+              primary
+              onPress={() => navigation.navigate('FincasList')}
+            />
+          </PuntoGuia>
           {fincas.length > 0 ? (
             <QuickAction
               icon="plus"
@@ -771,6 +774,8 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.sm,
     marginBottom: theme.spacing.lg,
   },
+  // Hueco del botón marcado para las guías: ocupa lo mismo que el botón.
+  quickHueco: { flex: 1, flexDirection: 'row' },
   quick: {
     flex: 1,
     flexDirection: 'row',

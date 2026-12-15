@@ -16,6 +16,7 @@ import { FormActions } from '@/components/FormActions';
 import { FormHeader } from '@/components/FormHeader';
 import { IconCircle } from '@/components/IconCircle';
 import { PhotoPickerSection } from '@/components/PhotoPickerSection';
+import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import { ActividadDgc, ActividadType, TIPOS_SIN_DGC, actividadesService } from '@/services/actividades.service';
@@ -337,50 +338,56 @@ export function CreateActividadScreen({
           subtitle="Una labor en una parcela: tratamiento, riego, poda…"
         />
 
-        <ActividadMainFields
-          parcelas={parcelas}
-          parcelaId={parcelaId}
-          {...(usaDgc ? {} : { onParcela: setParcelaId })}
-          type={type}
-          onType={setType}
-          campanas={campanas}
-          campanaId={campanaId}
-          onCampana={setCampanaId}
-          performedAt={performedAt}
-          onPerformedAt={setPerformedAt}
-          costEur={costEur}
-          onCostEur={setCostEur}
-          description={description}
-          onDescription={setDescription}
-        />
+        <PuntoGuia id="tipo-actividad">
+          <ActividadMainFields
+            parcelas={parcelas}
+            parcelaId={parcelaId}
+            {...(usaDgc ? {} : { onParcela: setParcelaId })}
+            type={type}
+            onType={setType}
+            campanas={campanas}
+            campanaId={campanaId}
+            onCampana={setCampanaId}
+            performedAt={performedAt}
+            onPerformedAt={setPerformedAt}
+            costEur={costEur}
+            onCostEur={setCostEur}
+            description={description}
+            onDescription={setDescription}
+          />
+        </PuntoGuia>
 
         {!TIPOS_SIN_DGC.includes(type) ? (
-          <FormSection
-            icon="vector-square"
-            title="Parcelas"
-            hint="Elige dónde hiciste esta labor (los recintos de la Junta de cada parcela). Puedes elegir varias."
-          >
-            <DgcSelector
-              parcelas={parcelas}
-              // Sin la fila «Parcela», solo se proponen DGC si se llegó desde una parcela.
-              parcelaPrincipalId={usaDgc ? (preselectedParcelaId ?? null) : parcelaId}
-              onCargadas={setParcelaDeDgc}
-              value={dgcs}
-              onChange={setDgcs}
-              disabled={submitting}
-            />
-          </FormSection>
+          <PuntoGuia id="actividad-parcelas">
+            <FormSection
+              icon="vector-square"
+              title="Parcelas"
+              hint="Elige dónde hiciste esta labor (los recintos de la Junta de cada parcela). Puedes elegir varias."
+            >
+              <DgcSelector
+                parcelas={parcelas}
+                // Sin la fila «Parcela», solo se proponen DGC si se llegó desde una parcela.
+                parcelaPrincipalId={usaDgc ? (preselectedParcelaId ?? null) : parcelaId}
+                onCargadas={setParcelaDeDgc}
+                value={dgcs}
+                onChange={setDgcs}
+                disabled={submitting}
+              />
+            </FormSection>
+          </PuntoGuia>
         ) : null}
 
         {type === 'tratamiento_fitosanitario' ? (
-          <TratamFitoFields
-            value={datosCue as TratamFitoDatos}
-            onChange={(v) => setDatosCue(v as Record<string, unknown>)}
-            estadoFenologico={estadoFenologico}
-            onEstadoFenologico={setEstadoFenologico}
-            catalogos={catalogos}
-            loading={cargandoCatalogos}
-          />
+          <PuntoGuia id="actividad-productos">
+            <TratamFitoFields
+              value={datosCue as TratamFitoDatos}
+              onChange={(v) => setDatosCue(v as Record<string, unknown>)}
+              estadoFenologico={estadoFenologico}
+              onEstadoFenologico={setEstadoFenologico}
+              catalogos={catalogos}
+              loading={cargandoCatalogos}
+            />
+          </PuntoGuia>
         ) : null}
         {type === 'cosecha' ? (
           <CosechaFields
@@ -420,14 +427,16 @@ export function CreateActividadScreen({
           </View>
         ) : null}
 
-        <FormActions
-          error={error}
-          onCancel={() => navigation.goBack()}
-          onSubmit={() => void onSubmit()}
-          submitLabel="Crear"
-          submitIcon="plus"
-          submitting={submitting}
-        />
+        <PuntoGuia id="actividad-guardar">
+          <FormActions
+            error={error}
+            onCancel={() => navigation.goBack()}
+            onSubmit={() => void onSubmit()}
+            submitLabel="Crear"
+            submitIcon="plus"
+            submitting={submitting}
+          />
+        </PuntoGuia>
       </ScrollView>
     </Screen>
   );

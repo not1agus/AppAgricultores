@@ -22,6 +22,7 @@ import { IconCircle, IconName } from '@/components/IconCircle';
 import { OfflineBadge } from '@/components/OfflineBadge';
 import { PillButton } from '@/components/PillButton';
 import { PantallaCargando } from '@/components/Esqueleto';
+import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { Screen } from '@/components/Screen';
 import { SearchField } from '@/components/SearchField';
 import type { MainStackParamList } from '@/navigation/types';
@@ -371,12 +372,14 @@ export function ActividadesListScreen({
               : `${searchedActividades.length} actividades`}
           </Text>
         </View>
-        <PillButton
-          icon="plus"
-          label="Nueva"
-          variant="primary"
-          onPress={() => navigation.navigate('CreateActividad', { fincaId })}
-        />
+        <PuntoGuia id="nueva-actividad">
+          <PillButton
+            icon="plus"
+            label="Nueva"
+            variant="primary"
+            onPress={() => navigation.navigate('CreateActividad', { fincaId })}
+          />
+        </PuntoGuia>
       </View>
 
       <View style={styles.exportRow}>

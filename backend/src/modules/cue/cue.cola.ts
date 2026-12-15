@@ -181,6 +181,7 @@ export function resultadosDeEnvio(respuesta: Procesado, enviados: ParteEnviada[]
 }
 
 const EXPLICACION: Record<number, string> = {
+  4: 'Tu explotación todavía no ha autorizado a Campolivo en la Junta',
   5: 'Un dato no tiene un valor que la Junta acepte',
   6: 'La Junta no encuentra la maquinaria en el ROMA',
   7: 'La Junta no encuentra al asesor en el ROPO',
@@ -196,6 +197,9 @@ const EXPLICACION: Record<number, string> = {
   19: 'El identificador del cuaderno no es correcto',
 };
 
+const COMO_AUTORIZAR =
+  'Para enviar sin identificarte cada día, firma la autorización a Campolivo (la Junta la activa los días 1 y 15 de cada mes; mira «Ayuda»). Mientras tanto, pulsa «Identificarme en la Junta» en la pantalla de envíos y vuelve a enviar.';
+
 const COMO_CORREGIR_SUPERFICIE =
   'Para corregirlo: abre la actividad, pulsa Editar y pon en «Superficie tratada en el recinto» como mucho la superficie que dice la Junta.';
 
@@ -203,7 +207,7 @@ const COMO_CORREGIR_SUPERFICIE =
 export function explicarError(codigo: number | null, descripcion: string): string {
   const literal = descripcion.includes(' porque ') ? descripcion.slice(descripcion.indexOf(' porque ') + 8) : descripcion;
   let explicacion = (codigo !== null && EXPLICACION[codigo]) || 'La Junta ha rechazado la anotación';
-  let comoCorregir: string | null = codigo === 10 ? COMO_CORREGIR_SUPERFICIE : null;
+  let comoCorregir: string | null = codigo === 10 ? COMO_CORREGIR_SUPERFICIE : codigo === 4 ? COMO_AUTORIZAR : null;
   if (/IdentificadorAplicador.*NumROPO/.test(descripcion)) explicacion = 'La Junta no ha podido comprobar el ROPO del aplicador';
   if (/superficie .*no puede ser mayor que la superficie declarada/i.test(descripcion)) {
     explicacion = 'La superficie tratada pasa de la que la Junta tiene declarada para el recinto';

@@ -276,3 +276,57 @@ export async function cancelCampanaNotifications(campanaId: string): Promise<voi
   delete map[campanaId];
   await writeCampanaMap(map);
 }
+
+// ─── Plazo mensual del cuaderno de la Junta ──────────────────────────────────
+
+const RECORDATORIO_JUNTA_KEY = '@campolivo/recordatorioJunta';
+
+interface RecordatorioJunta {
+  id: string | null;
+  /** Anotaciones sin enviar (listas o por completar) de cada explotación. */
+  pendientes: Record<string, number>;
+}
+
+/** El día 25 de este mes a las 10:00, o el del mes siguiente si ya ha pasado. */
+export function proximoRecordatorioJunta(ahora = new Date()): Date {
+  const esteMes = new Date(ahora.getFullYear(), ahora.getMonth(), 25, 10, 0, 0);
+  return esteMes > ahora ? esteMes : new Date(ahora.getFullYear(), ahora.getMonth() + 1, 25, 10, 0, 0);
+}
+
+async function leerRecordatorioJunta(): Promise<RecordatorioJunta> {
+  try {
+    const raw = await AsyncStorage.getItem(RECORDATORIO_JUNTA_KEY);
+    if (raw) return JSON.parse(raw) as RecordatorioJunta;
+  } catch {}
+  return { id: null, pendientes: {} };
+}
+
+/**
+ * Aviso del plazo mensual (art. 16.5 RD 1311/2012: volcar los datos al menos cada mes).
+ * Se recalcula cada vez que se carga el resumen de una explotación: el día 25 avisa de
+ * cuántas anotaciones quedan sin enviar; si no queda ninguna, no avisa. No pide permiso:
+ * solo programa si ya se concedió.
+ */
+export async function actualizarRecordatorioJunta(explotacionId: string, pendientes: number): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const { status } = await Notifications.getPermissionsAsync();
+  if (status !== 'granted') return;
+
+  const r = await leerRecordatorioJunta();
+  r.pendientes[explotacionId] = pendientes;
+  if (r.id) await Notifications.cancelScheduledNotificationAsync(r.id).catch(() => undefined);
+  r.id = null;
+
+  const total = Object.values(r.pendientes).reduce((s, n) => s + n, 0);
+  if (total > 0) {
+    r.id = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: '📤 Cuaderno de la Junta',
+        body: `Tienes ${total} ${total === 1 ? 'anotación' : 'anotaciones'} sin enviar a la Junta. La ley pide pasarlas al cuaderno al menos una vez al mes.`,
+        data: { type: 'recordatorio_junta' },
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: proximoRecordatorioJunta() },
+    });
+  }
+  await AsyncStorage.setItem(RECORDATORIO_JUNTA_KEY, JSON.stringify(r)).catch(() => undefined);
+}

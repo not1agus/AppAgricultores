@@ -10,6 +10,8 @@ export interface Guia {
   pasos: string[];
   /** Nota final opcional (un consejo o un aviso). */
   nota?: string;
+  /** Botón opcional que abre un correo a soporte con este asunto. */
+  correo?: { etiqueta: string; asunto: string };
 }
 
 /** Guías cortas de «cómo hacer…». Frases sencillas, sin jerga, en el orden en que se hacen. */
@@ -59,6 +61,18 @@ export const GUIAS: Guia[] = [
       'Si la Junta rechaza algo, la app te dice qué y cómo corregirlo. Corrígelo y vuelve a enviar.',
     ],
     nota: 'La ley pide pasar las anotaciones al cuaderno al menos una vez al mes.',
+  },
+  {
+    id: 'autorizar',
+    icono: 'account-check-outline',
+    titulo: 'Autorizar a Campolivo para que envíe por ti',
+    pasos: [
+      'Sin autorización, cada día que quieras enviar tienes que identificarte en la Junta con tu certificado o Cl@ve: pantalla de envíos → «Identificarme en la Junta». Sirve para un día.',
+      'Con la autorización, Campolivo envía tu cuaderno por ti y no tienes que identificarte cada vez.',
+      'La autorización es un documento que firma el titular de la explotación a favor de Campolivo. Escríbenos y te lo mandamos con las instrucciones.',
+      'La Junta activa las autorizaciones los días 1 y 15 de cada mes. Hasta entonces, usa «Identificarme en la Junta».',
+    ],
+    correo: { etiqueta: 'Pedir la autorización', asunto: 'Campolivo: quiero autorizar a Campolivo en la Junta' },
   },
   {
     id: 'parcela',

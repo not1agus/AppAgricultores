@@ -58,6 +58,14 @@ function GuiaPlegable({
             </View>
           ))}
           {guia.nota ? <Text style={styles.nota}>{guia.nota}</Text> : null}
+          {guia.correo ? (
+            <PillButton
+              icon="email-outline"
+              label={guia.correo.etiqueta}
+              onPress={() => escribirnos(guia.correo!.asunto)}
+              style={styles.hazlo}
+            />
+          ) : null}
         </View>
       ) : null}
     </View>

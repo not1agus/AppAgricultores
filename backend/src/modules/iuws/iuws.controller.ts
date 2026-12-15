@@ -72,7 +72,7 @@ export const iuwsController = {
     }
     // Solo en el navegador que salió de Campolivo con esta petición.
     if (peticionDeCookie(req.headers.cookie) !== q.data.peticion) {
-      res.status(400).type('html').send(pagina('No se ha podido conectar', 'Empieza la conexión desde Campolivo, con el botón "Conectar con la Junta", en este mismo navegador.'));
+      res.status(400).type('html').send(pagina('No se ha podido conectar', 'Empieza la conexión desde Campolivo, con el botón «Identificarme en la Junta», en este mismo navegador.'));
       return;
     }
     res.setHeader('Set-Cookie', cookieBorrada(req.secure));

@@ -18,9 +18,9 @@
 4. Datos del responsable para la política de privacidad, en Railway (servicio `api` → Variables). Van fuera del
    código porque el repositorio es público:
    - `LEGAL_RESPONSABLE` (nombre o razón social)
-   - `LEGAL_NIF`
    - `LEGAL_EMAIL` (correo de contacto para privacidad)
-   - `LEGAL_DIRECCION`
+   - Opcionales: `LEGAL_NIF` y `LEGAL_DIRECCION`. Vacías o sin poner, no se muestran (para la privacidad bastan
+     nombre y correo; el aviso legal de una web comercial sí los pide).
 
    Comprueba que se ven en https://api.campolivo.es/privacidad.
 

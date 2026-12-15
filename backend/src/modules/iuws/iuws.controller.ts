@@ -2,17 +2,13 @@ import { Request, Response } from 'express';
 import { AppError, BadRequestError, UnauthorizedError } from '../../common/errors';
 import { logger } from '../../common/utils/logger';
 import { iuwsService } from './iuws.service';
+import { pagina, paginaConfirmacion } from './iuws.paginas';
 import { cookieBorrada, cookiePeticion, peticionDeCookie } from './iuws.token';
 import { callbackQuerySchema, iniciarBodySchema, peticionParamsSchema } from './iuws.types';
 
 function requireUserId(req: Request): string {
   if (!req.user) throw new UnauthorizedError('No has iniciado sesión.', 'NOT_AUTHENTICATED');
   return req.user.id;
-}
-
-/** Página sencilla para el navegador del agricultor (textos fijos: nada de lo recibido se pinta). */
-function pagina(titulo: string, texto: string): string {
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titulo}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#2b2b2b"><h1 style="font-size:1.4rem">${titulo}</h1><p>${texto}</p></body></html>`;
 }
 
 /** Mensaje para la página: el de nuestros errores; los demás, genérico (y al registro). */
@@ -40,16 +36,24 @@ export const iuwsController = {
     res.json({ success: true, data: null });
   },
 
-  /** Paso por Campolivo antes de la Junta: deja la marca en el navegador y redirige. */
+  /**
+   * Paso por Campolivo antes de la Junta. Primero dice qué cuenta pide el permiso; al
+   * confirmar (`?seguir=1`) deja la marca en el navegador y redirige.
+   */
   async ir(req: Request, res: Response): Promise<void> {
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
     const p = peticionParamsSchema.safeParse(req.params);
     if (!p.success) {
       res.status(400).type('html').send(pagina('No se ha podido conectar', 'El enlace no es válido. Vuelve a Campolivo e inténtalo de nuevo.'));
       return;
     }
     try {
-      const url = await iuwsService.urlJunta(p.data.peticion);
+      const { url, email } = await iuwsService.urlJunta(p.data.peticion);
+      if (req.query['seguir'] !== '1') {
+        res.type('html').send(paginaConfirmacion(email, p.data.peticion));
+        return;
+      }
       res.setHeader('Set-Cookie', cookiePeticion(p.data.peticion, req.secure));
       res.redirect(302, url);
     } catch (e) {

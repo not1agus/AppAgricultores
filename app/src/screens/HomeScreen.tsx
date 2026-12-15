@@ -312,6 +312,15 @@ export function HomeScreen({ navigation }: Props): JSX.Element {
             ) : null}
           </View>
           <Pressable
+            onPress={() => navigation.navigate('Ayuda')}
+            accessibilityRole="button"
+            accessibilityLabel="Ayuda"
+            hitSlop={8}
+            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+          >
+            <Icon name="help-circle-outline" size={22} color={theme.colors.text} />
+          </Pressable>
+          <Pressable
             onPress={() => navigation.navigate('Settings')}
             accessibilityRole="button"
             accessibilityLabel="Ajustes"
@@ -670,6 +679,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: theme.spacing.xs,
     marginBottom: theme.spacing.lg,
   },
   headerText: { flex: 1 },

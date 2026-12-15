@@ -379,6 +379,13 @@ export function SettingsScreen({ navigation }: Props): JSX.Element {
         <View style={styles.section}>
           <SectionTitle icon="help-circle-outline" title="Ayuda" />
           <ListRow
+            icon="book-open-variant"
+            title="Guías: cómo hacer…"
+            meta="Apuntar un tratamiento, pasar un ticket al cuaderno, enviar a la Junta… y qué hacer si algo no está."
+            metaLines={3}
+            onPress={() => navigation.navigate('Ayuda')}
+          />
+          <ListRow
             icon="school-outline"
             title="Ver tutorial de nuevo"
             meta="Repasa en un minuto dónde está cada función de la app."

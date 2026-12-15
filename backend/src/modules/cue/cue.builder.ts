@@ -10,6 +10,7 @@ import { construirCosecha, dgcCosechaOficial } from './cue.secciones/cosecha.bui
 import type { DgcCosecha } from './cue.secciones/cosecha.types';
 import { construirTratamFito, dgcTratamFitoOficial } from './cue.secciones/tratamFito.builder';
 import type { DgcTratamFito } from './cue.secciones/tratamFito.types';
+import { construirVenta } from './cue.secciones/venta.builder';
 import {
   fechaCue,
   type CuadernoCue,
@@ -235,15 +236,19 @@ const DATOS_DGC: Partial<Record<CueSeccion, (datos: Record<string, unknown>) => 
   Cosecha: (d) => dgcCosechaOficial(d as DgcCosecha),
 };
 
+/** Secciones cuyas DGC solo llevan el código (ni cultivo ni superficie). */
+const SOLO_CODIGO_DGC = new Set<CueSeccion>(['ComercializacionVD']);
+
 /** Bloque DGCs común: código (o ajena), cultivo, superficie y los datos propios de cada DGC. */
 export function bloqueDgcs(parte: ParteCue): Record<string, unknown>[] {
   const propios = DATOS_DGC[parte.seccion];
+  const soloCodigo = SOLO_CODIGO_DGC.has(parte.seccion);
   return parte.dgcs.map((d) =>
     quitarVacios({
       CodigoDGC: literal(d.codigoDgc),
       CodigoDGCAjena: d.codigoDgc ? undefined : literal(d.codigoDgcAjena),
-      CodigoCultivo: literal(d.codigoCultivo),
-      Superficie: d.superficieHa ?? undefined,
+      CodigoCultivo: soloCodigo ? undefined : literal(d.codigoCultivo),
+      Superficie: soloCodigo ? undefined : (d.superficieHa ?? undefined),
       ...(propios ? propios(d.datos) : d.datos),
     }),
   );
@@ -258,6 +263,7 @@ export type BuilderSeccion = (parte: ParteConDatos) => Record<string, unknown>;
 export const BUILDERS: Partial<Record<CueSeccion, BuilderSeccion>> = {
   TratamFito: construirTratamFito,
   Cosecha: construirCosecha,
+  ComercializacionVD: construirVenta,
 };
 
 /** Un elemento de sección: IdAjena, fechas, DGC, los campos de la sección y Borrar. */

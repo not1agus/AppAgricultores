@@ -93,11 +93,35 @@ export const MAPA_CUE: Record<string, OrigenCampo> = {
   'CUADERNO.ActividadesExplotacion.Cosecha.Maquinaria.TipoEnergia': { origen: 'datos_cue.maquinaria[].tipoEnergia' },
   'CUADERNO.ActividadesExplotacion.Cosecha.Maquinaria.NumRepeticiones': { origen: 'datos_cue.maquinaria[].numRepeticiones' },
   'CUADERNO.ActividadesExplotacion.Cosecha.Maquinaria.Duracion': { origen: 'datos_cue.maquinaria[].duracion' },
+  // ComercializacionVD (fase 2)
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.IdAjenaVenta': { origen: 'cue_partes.id_ajena' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.Borrar': { origen: 'cue_partes.borrar' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.FechaInicio': { origen: 'actividades.performed_at' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.FechaFin': { origen: 'actividades.datos_cue.fechaFin ?? performed_at' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.ProductoVegetal': { origen: 'datos_cue.productoVegetal' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.TipoVenta': { origen: 'datos_cue.tipoVenta' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.Cantidad': { origen: 'datos_cue.cantidad' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.Unidad': { origen: 'datos_cue.unidad' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.NumFactura': { origen: 'datos_cue.numFactura' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.NumLote': { origen: 'datos_cue.numLote' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.NumRegDigital': { origen: 'datos_cue.numRegDigital' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.IdComprador': { origen: 'datos_cue.comprador.nif' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.Nombre': { origen: 'datos_cue.comprador.nombre' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.PrimerApellido': { origen: 'datos_cue.comprador.primerApellido' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.SegundoApellido': { origen: 'datos_cue.comprador.segundoApellido' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.RazonSocial': { origen: 'datos_cue.comprador.razonSocial' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.Direccion': { origen: 'datos_cue.comprador.direccion' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.Provincia': { origen: 'datos_cue.comprador.provincia' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.Municipio': { origen: 'datos_cue.comprador.municipio' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.CP': { origen: 'datos_cue.comprador.cp' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.Pais': { origen: 'datos_cue.comprador.pais' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.DGCs.CodigoDGC': { origen: 'dgcs.codigo_dgc' },
+  'CUADERNO.ActividadesExplotacion.ComercializacionVD.DGCs.CodigoDGCAjena': { origen: 'dgcs.codigo_dgc_ajena' },
 };
 
 /** Secciones aún sin mapear; cada fase quita las suyas. Al final de la fase 5, vacía. */
 export const SECCIONES_PENDIENTES: CueSeccion[] = CUE_SECCIONES.filter(
-  (s) => !(['TratamFito', 'MedidaPreventivaCultural', 'Cosecha'] as CueSeccion[]).includes(s),
+  (s) => !(['TratamFito', 'MedidaPreventivaCultural', 'Cosecha', 'ComercializacionVD'] as CueSeccion[]).includes(s),
 );
 
 const nodos = estructura as unknown as { path: string; group: boolean }[];

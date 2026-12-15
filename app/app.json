@@ -36,7 +36,8 @@
         {
           "color": "#3A7C4F"
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "icon": "./assets/icon.png"
   }

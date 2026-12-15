@@ -91,16 +91,16 @@ export function mensajeZod(i: ZodIssue): string {
   const campo = ultimo ? (NOMBRES[ultimo] ?? etiqueta(ultimo)) : 'Los datos';
   switch (i.code) {
     case 'too_big':
-      return i.type === 'string' ? `${campo}: como máximo ${String(i.maximum)} caracteres.` : `${campo}: el valor es demasiado grande.`;
+      return i.origin === 'string' ? `${campo}: como máximo ${String(i.maximum)} caracteres.` : `${campo}: el valor es demasiado grande.`;
     case 'too_small':
-      return i.type === 'string' ? `${campo}: está vacío.` : i.type === 'array' ? `${campo}: indica al menos uno.` : `${campo}: el valor es demasiado pequeño.`;
+      return i.origin === 'string' ? `${campo}: está vacío.` : i.origin === 'array' ? `${campo}: indica al menos uno.` : `${campo}: el valor es demasiado pequeño.`;
     case 'invalid_type':
-      return i.received === 'undefined' ? `Falta ${campo}.` : `${campo}: tipo de dato incorrecto.`;
+      // zod 4 no guarda el valor recibido en el error; lo dice el mensaje («received undefined»).
+      return /received undefined/.test(i.message) ? `Falta ${campo}.` : `${campo}: tipo de dato incorrecto.`;
     case 'unrecognized_keys':
       return `Campo desconocido: ${i.keys.join(', ')}.`;
-    case 'invalid_string':
-    case 'invalid_enum_value':
-    case 'invalid_literal':
+    case 'invalid_format':
+    case 'invalid_value':
     case 'invalid_union':
       return `${campo}: valor no válido.`;
     default:

@@ -54,7 +54,9 @@ export function GuiaOverlay(): JSX.Element | null {
 
   const ultimo = paso === activa.pasos.length - 1;
   const visible = hueco !== null && hueco.y + hueco.alto > 0 && hueco.y < height;
-  const fuera = hueco !== null && !visible;
+  // Se pide mover la pantalla también si apenas asoma (menos de 80 px a la vista).
+  const asoma = hueco ? Math.min(hueco.y + hueco.alto, height) - Math.max(hueco.y, 0) : 0;
+  const fuera = hueco !== null && asoma < Math.min(hueco.alto, 80);
   const h = visible
     ? {
         x: Math.max(0, hueco.x - MARGEN),
@@ -66,7 +68,7 @@ export function GuiaOverlay(): JSX.Element | null {
   // La burbuja va donde haya sitio: debajo del hueco si está arriba, encima si está abajo.
   const burbujaArriba = h !== null && h.y + h.alto / 2 > height / 2;
 
-  const texto = !medir ? actual.donde : fuera ? `${actual.texto} ${hueco!.y < 0 ? 'Sube' : 'Baja'} un poco para verlo.` : actual.texto;
+  const texto = !medir ? actual.donde : fuera ? `${actual.texto} ${hueco!.y < height / 2 ? 'Sube' : 'Baja'} un poco para verlo.` : actual.texto;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">

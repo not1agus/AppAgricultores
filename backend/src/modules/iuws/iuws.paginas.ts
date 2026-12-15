@@ -17,7 +17,7 @@ export function paginaConfirmacion(email: string | null, peticion: string): stri
   const cuenta = email ? `la cuenta de Campolivo <strong>${escaparHtml(email)}</strong>` : 'una cuenta de Campolivo';
   const boton = `<a href="${escaparHtml(peticion)}?seguir=1" style="display:inline-block;margin-top:1rem;padding:.8rem 1.2rem;border-radius:999px;background:#4a5d23;color:#fff;text-decoration:none;font-weight:600">Es mi cuenta: seguir a la Junta</a>`;
   return pagina(
-    'Conectar con la Junta',
+    'Identificarte en la Junta',
     `Vas a dar permiso a ${cuenta} para consultar tu explotación y enviar tu cuaderno a la Junta durante un día.</p><p><strong>Si esa cuenta no es tuya, no sigas</strong> y cierra esta página: alguien te habría mandado su enlace.</p><p>${boton}`,
   );
 }

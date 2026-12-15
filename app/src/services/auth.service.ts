@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 
 import { env } from '@/config/env';
 import { api } from '@/services/api';
@@ -26,6 +28,24 @@ const BASE_WEB = env.API_BASE_URL.replace(/\/+$/, '');
 export const URL_PRIVACIDAD = `${BASE_WEB}/privacidad`;
 export const URL_BORRAR_CUENTA = `${BASE_WEB}/borrar-cuenta`;
 
+/**
+ * Lo que se conserva en el móvil al cerrar sesión: el aviso de que ya vio el tutorial y los
+ * cambios hechos sin conexión que aún no se han subido (si vuelve a entrar, se suben).
+ */
+const SE_CONSERVAN = new Set(['@campolivo/onboarding_completed', 'app:mutationQueue:v1']);
+
+/**
+ * Al cerrar sesión se borra del móvil la caché sin conexión (fincas, parcelas, fichas con NIF
+ * y ROPO…) y se cancelan los avisos programados, para que quien entre después no los vea.
+ */
+async function limpiarDatosLocales(): Promise<void> {
+  try {
+    const claves = await AsyncStorage.getAllKeys();
+    await AsyncStorage.multiRemove(claves.filter((k) => !SE_CONSERVAN.has(k)));
+  } catch {}
+  if (Platform.OS !== 'web') await Notifications.cancelAllScheduledNotificationsAsync().catch(() => undefined);
+}
+
 export const authService = {
   async signIn(email: string, password: string): Promise<void> {
     const { error } = await supabase.auth.signInWithPassword({
@@ -42,6 +62,7 @@ export const authService = {
 
   async signOut(): Promise<void> {
     const { error } = await supabase.auth.signOut();
+    await limpiarDatosLocales();
     if (error) throw error;
   },
 
@@ -53,6 +74,7 @@ export const authService = {
    */
   async signOutEverywhere(): Promise<void> {
     const { error } = await supabase.auth.signOut({ scope: 'global' });
+    await limpiarDatosLocales();
     if (error) throw error;
   },
 

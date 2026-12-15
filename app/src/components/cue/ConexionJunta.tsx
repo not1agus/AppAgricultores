@@ -10,7 +10,7 @@ import { typography } from '@/typography';
 const hora = (iso: string) => new Date(iso).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
 
 /**
- * "Conectar con la Junta": el agricultor se identifica en la web de la Junta con su
+ * «Identificarme en la Junta»: el agricultor se identifica en la web de la Junta con su
  * certificado o Cl@ve y Campolivo envía con su propio permiso, que dura un día.
  */
 export function ConexionJunta({ explotacionId }: { explotacionId: string }): JSX.Element {
@@ -56,15 +56,15 @@ export function ConexionJunta({ explotacionId }: { explotacionId: string }): JSX
             ? `Conectado con la Junta hasta el ${hora(estado.caducaAt!)}. Los envíos van con tu propio permiso.`
             : estado?.caducaAt
               ? 'Tu conexión con la Junta ha caducado (dura un día).'
-              : 'No has conectado con la Junta con tu certificado o Cl@ve.'}
+              : 'No te has identificado en la Junta con tu certificado o Cl@ve.'}
         </Text>
       </View>
       {!conectado ? (
         <>
-          <Button title="Conectar con la Junta" icon="login" variant="secondary" loading={abriendo} onPress={() => void conectar()} />
+          <Button title="Identificarme en la Junta" icon="login" variant="secondary" loading={abriendo} onPress={() => void conectar()} />
           <Text style={styles.nota}>
-            Se abre la web de la Junta para identificarte. Cuando termines, vuelve aquí. Si no conectas, Campolivo envía como
-            entidad autorizada por ti.
+            Se abre la web de la Junta para identificarte; sirve para un día. Cuando termines, vuelve aquí. Si no te
+            identificas, Campolivo envía como entidad, siempre que hayas firmado la autorización a Campolivo (mira «Ayuda»).
           </Text>
         </>
       ) : null}

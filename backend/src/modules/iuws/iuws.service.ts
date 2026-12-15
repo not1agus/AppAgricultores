@@ -64,7 +64,7 @@ export const iuwsService = {
       .gt('created_at', new Date(ahora.getTime() - VIDA_PETICION_MS).toISOString())
       .maybeSingle();
     if (error) throw error;
-    if (!data) throw new BadRequestError('Esta conexión ya no es válida. Vuelve a pulsar "Conectar con la Junta" en Campolivo.', 'IUWS_PETICION_CADUCADA');
+    if (!data) throw new BadRequestError('Esta conexión ya no es válida. Vuelve a pulsar «Identificarme en la Junta» en Campolivo.', 'IUWS_PETICION_CADUCADA');
     const { data: cuenta } = await supabase.auth.admin.getUserById((data as { user_id: string }).user_id);
     return {
       url: `${config.baseUrl}comunicacionProductor/${encodeURIComponent(config.app)}/${peticion}`,
@@ -90,7 +90,7 @@ export const iuwsService = {
       .select('user_id, nif_titular')
       .maybeSingle();
     if (error) throw error;
-    if (!data) throw new BadRequestError('Esta conexión ya no es válida. Vuelve a pulsar "Conectar con la Junta" en Campolivo.', 'IUWS_PETICION_CADUCADA');
+    if (!data) throw new BadRequestError('Esta conexión ya no es válida. Vuelve a pulsar «Identificarme en la Junta» en Campolivo.', 'IUWS_PETICION_CADUCADA');
     const fila = data as { user_id: string; nif_titular: string | null };
 
     let leido: { nif: string | null; caducaAt: Date };
@@ -105,7 +105,7 @@ export const iuwsService = {
     try {
       nif = nifDeConexion(leido.nif, fila.nif_titular);
     } catch (e) {
-      throw new BadRequestError(e instanceof Error ? e.message : 'Vuelve a pulsar "Conectar con la Junta" en Campolivo.', 'IUWS_OTRO_TITULAR');
+      throw new BadRequestError(e instanceof Error ? e.message : 'Vuelve a pulsar «Identificarme en la Junta» en Campolivo.', 'IUWS_OTRO_TITULAR');
     }
     const { error: e2 } = await supabase.from('iuws_conexiones').upsert({
       user_id: fila.user_id,

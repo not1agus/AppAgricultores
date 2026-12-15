@@ -209,6 +209,13 @@ describe('explicarError', () => {
     expect(texto).toMatch(/Editar.*«Superficie tratada en el recinto»/);
   });
 
+  it('si la explotación no ha autorizado a Campolivo (código 4), dice qué hacer', () => {
+    const texto = explicarError(4, 'x');
+    expect(texto).toMatch(/^Tu explotación todavía no ha autorizado a Campolivo en la Junta/);
+    expect(texto).toMatch(/autorización/);
+    expect(texto).toMatch(/Conectar|identif/i);
+  });
+
   it('si la superficie pasa de la de SIGPAC (código 10), también dice dónde corregirla', () => {
     expect(explicarError(10, 'x')).toMatch(/Editar.*«Superficie tratada en el recinto»/);
   });

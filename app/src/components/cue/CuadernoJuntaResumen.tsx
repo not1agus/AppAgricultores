@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Chip } from '@/components/Chip';
 import { PuntoGuia } from '@/components/guia/PuntoGuia';
 import { ListRow } from '@/components/ListRow';
+import { actualizarRecordatorioJunta } from '@/services/notifications.service';
 import { type ResumenExplotacionCue, cueService } from '@/services/cue.service';
 import { type Explotacion, explotacionesService } from '@/services/explotaciones.service';
 import { theme } from '@/theme';
@@ -54,7 +55,11 @@ export function CuadernoJuntaResumen({
     if (explotacionId) {
       cueService
         .resumenExplotacion(explotacionId)
-        .then((r) => !cancelado && setResumen(r))
+        .then((r) => {
+          if (cancelado) return;
+          setResumen(r);
+          void actualizarRecordatorioJunta(explotacionId, r.pendientes).catch(() => undefined);
+        })
         .catch(() => !cancelado && setResumen(null));
     } else {
       explotacionesService

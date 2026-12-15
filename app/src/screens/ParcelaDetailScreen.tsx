@@ -356,7 +356,7 @@ export function ParcelaDetailScreen({
           }
         />
 
-        <SectionTitle icon="bank-outline" title="DGC del Registro (REA)" />
+        <SectionTitle icon="bank-outline" title="Recintos de la Junta" />
         <View style={styles.dgcs}>
           <DgcList parcelaId={parcelaId} />
         </View>

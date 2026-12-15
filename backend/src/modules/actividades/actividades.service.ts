@@ -159,10 +159,10 @@ async function parcelasDeDgcs(dgcs: ActividadDgcInput[], fincaEsperada?: string)
     );
   }
   const resultado = dgcIds.map((id) => porId.get(id));
-  if (resultado.some((r) => !r)) throw new NotFoundError('Alguna parcela (DGC) no existe.', 'DGC_NOT_FOUND');
+  if (resultado.some((r) => !r)) throw new NotFoundError('Algún recinto de la Junta no existe.', 'DGC_NOT_FOUND');
   const fincas = new Set(resultado.map((r) => r!.fincaId));
   if (fincas.size > 1 || (fincaEsperada && !fincas.has(fincaEsperada))) {
-    throw new BadRequestError('Todas las parcelas (DGC) tienen que ser de la misma finca.', 'DGC_FINCA_MISMATCH');
+    throw new BadRequestError('Todos los recintos tienen que ser de la misma finca.', 'DGC_FINCA_MISMATCH');
   }
   return resultado as { parcelaId: string; fincaId: string }[];
 }
@@ -195,7 +195,7 @@ function datosCueValidados(tipo: ActividadType, datosCue: Record<string, unknown
   const dgcsValidadas = dgcs?.map((d) => {
     if (!d.datos) return d;
     const r = validarDatosDgc(tipo, d.datos);
-    if (!r.ok) throw new BadRequestError(`Datos de la parcela (DGC) no válidos: ${r.mensaje}`, 'DATOS_DGC_INVALIDOS');
+    if (!r.ok) throw new BadRequestError(`Datos del recinto no válidos: ${r.mensaje}`, 'DATOS_DGC_INVALIDOS');
     return { ...d, datos: r.datos };
   });
   return { datos, dgcs: dgcsValidadas };
@@ -242,12 +242,12 @@ async function fitoAntiguoDesdeCue(
 /** Comprobación en el servidor de cuántas DGC admite el tipo (al editar, zod no ve la fila). */
 function assertCardinalidad(tipo: ActividadType, n: number): void {
   const c = dgcsDeTipo(tipo);
-  if (c === 'ninguna' && n > 0) throw new BadRequestError('Esta actividad no lleva parcelas (DGC).', 'DGCS_NO_PERMITIDAS');
+  if (c === 'ninguna' && n > 0) throw new BadRequestError('Esta actividad no lleva recintos de la Junta.', 'DGCS_NO_PERMITIDAS');
   if (c === 'exactamente_una' && n !== 1) {
-    throw new BadRequestError('Esta actividad va sobre exactamente una parcela (DGC).', 'DGCS_EXACTAMENTE_UNA');
+    throw new BadRequestError('Esta actividad va sobre un solo recinto de la Junta.', 'DGCS_EXACTAMENTE_UNA');
   }
   if (c === 'al_menos_una' && n === 0) {
-    throw new BadRequestError('Elige al menos una parcela (DGC) para esta actividad.', 'DGCS_AL_MENOS_UNA');
+    throw new BadRequestError('Elige al menos un recinto de la Junta para esta actividad.', 'DGCS_AL_MENOS_UNA');
   }
 }
 
@@ -364,7 +364,7 @@ export const actividadesService = {
     const fincaId = await getParcelaFincaId(parcelaId);
     await fincasService.assertMember(fincaId, userId);
     if (deDgcs.some((d) => d.fincaId !== fincaId)) {
-      throw new BadRequestError('Todas las parcelas (DGC) tienen que ser de la misma finca.', 'DGC_FINCA_MISMATCH');
+      throw new BadRequestError('Todos los recintos tienen que ser de la misma finca.', 'DGC_FINCA_MISMATCH');
     }
     const validados = datosCueValidados(input.type, input.datosCue, input.dgcs);
     const dgcs = resolverDgcs({ ...input, dgcs: validados.dgcs }, input.dgcs ? [] : await dgcIdsDeParcela(parcelaId));

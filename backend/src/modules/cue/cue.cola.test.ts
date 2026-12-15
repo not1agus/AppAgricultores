@@ -191,7 +191,7 @@ describe('explicarError', () => {
     [5, 'Un dato no tiene un valor que la Junta acepte'],
     [6, 'La Junta no encuentra la maquinaria en el ROMA'],
     [7, 'La Junta no encuentra al asesor en el ROPO'],
-    [10, 'La Junta no encuentra la DGC'],
+    [10, 'La Junta no encuentra el recinto'],
     [13, 'El cultivo no coincide'],
     [14, 'La Junta ya ha cerrado esta anotación'],
     [18, 'La Junta ya ha cerrado esta anotación'],
@@ -206,11 +206,11 @@ describe('explicarError', () => {
     );
     expect(texto).toMatch(/^La superficie tratada pasa de la que la Junta tiene declarada para el recinto/);
     expect(texto).toContain('«La superficie fertilizada (200) no puede ser mayor que la superficie declarada (17.66).»');
-    expect(texto).toMatch(/Editar.*«Superficie tratada en la DGC»/);
+    expect(texto).toMatch(/Editar.*«Superficie tratada en el recinto»/);
   });
 
   it('si la superficie pasa de la de SIGPAC (código 10), también dice dónde corregirla', () => {
-    expect(explicarError(10, 'x')).toMatch(/Editar.*«Superficie tratada en la DGC»/);
+    expect(explicarError(10, 'x')).toMatch(/Editar.*«Superficie tratada en el recinto»/);
   });
 
   it('los demás errores no llevan esa indicación', () => {

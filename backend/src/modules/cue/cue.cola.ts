@@ -186,9 +186,9 @@ const EXPLICACION: Record<number, string> = {
   7: 'La Junta no encuentra al asesor en el ROPO',
   8: 'El titular no coincide con el del Registro (REA)',
   9: 'Falta un dato obligatorio',
-  10: 'La Junta no encuentra la DGC, o la superficie pasa de la de SIGPAC',
+  10: 'La Junta no encuentra el recinto, o la superficie pasa de la de SIGPAC',
   12: 'Falta la referencia SIGPAC de algún recinto',
-  13: 'El cultivo no coincide con el de la DGC en la Junta',
+  13: 'El cultivo no coincide con el del recinto en la Junta',
   14: 'La Junta ya ha cerrado esta anotación y no se puede cambiar',
   15: 'El envío mezcla explotaciones de varias empresas',
   17: 'La Junta ya ha cerrado esta anotación y no se puede cambiar',
@@ -197,7 +197,7 @@ const EXPLICACION: Record<number, string> = {
 };
 
 const COMO_CORREGIR_SUPERFICIE =
-  'Para corregirlo: abre la actividad, pulsa Editar y pon en «Superficie tratada en la DGC» como mucho la superficie que dice la Junta.';
+  'Para corregirlo: abre la actividad, pulsa Editar y pon en «Superficie tratada en el recinto» como mucho la superficie que dice la Junta.';
 
 /** Mensaje para el agricultor: qué pasa, en español, el texto literal de la Junta y, si se sabe, cómo arreglarlo. */
 export function explicarError(codigo: number | null, descripcion: string): string {

@@ -62,17 +62,17 @@ describe('actividades sobre varias DGC', () => {
     r.success ? [] : r.error!.issues.map((i) => i.message);
 
   it('un riego con la lista de DGC vacía pide al menos una parcela', () => {
-    expect(mensajes(crear.safeParse({ ...base, type: 'riego', dgcs: [] })).join(' ')).toMatch(/al menos una parcela/);
+    expect(mensajes(crear.safeParse({ ...base, type: 'riego', dgcs: [] })).join(' ')).toMatch(/al menos un recinto/);
   });
 
   it('una actividad agraria con 2 DGC: va sobre exactamente una', () => {
     const r = crear.safeParse({ ...base, type: 'actividad_agraria', dgcs: [{ dgcId: DGC1 }, { dgcId: DGC2 }] });
-    expect(mensajes(r).join(' ')).toMatch(/exactamente una/);
+    expect(mensajes(r).join(' ')).toMatch(/un solo recinto/);
   });
 
   it('un tratamiento de edificaciones con DGC: no lleva parcelas', () => {
     const r = crear.safeParse({ ...base, type: 'tratamiento_edificacion', parcelaId: PARCELA, dgcs: [{ dgcId: DGC1 }] });
-    expect(mensajes(r).join(' ')).toMatch(/no lleva parcelas/);
+    expect(mensajes(r).join(' ')).toMatch(/no lleva recintos/);
   });
 
   it('admite el id generado en el móvil (para no duplicar al reenviar sin conexión)', () => {

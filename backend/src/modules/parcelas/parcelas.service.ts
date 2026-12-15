@@ -196,7 +196,7 @@ export const parcelasService = {
       .select(DGC_COLUMNS)
       .maybeSingle();
     if (error) throw error;
-    if (!data) throw new NotFoundError('DGC no encontrada.', 'DGC_NOT_FOUND');
+    if (!data) throw new NotFoundError('Recinto no encontrado.', 'DGC_NOT_FOUND');
     return toDgc(data as DgcRow);
   },
 

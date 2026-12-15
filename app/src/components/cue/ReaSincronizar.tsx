@@ -147,7 +147,7 @@ export function ReaSincronizar({ explotacionId, entorno, fincaIds, reaSincroniza
 
           {resumen.yaNoEstan.length ? (
             <Text style={styles.error}>
-              Ya no están en la Junta: {resumen.yaNoEstan.map((d) => `DGC ${d.codigoDgc} (${d.parcelaNombre})`).join(', ')}. No
+              Ya no están en la Junta: {resumen.yaNoEstan.map((d) => `recinto ${d.codigoDgc} (${d.parcelaNombre})`).join(', ')}. No
               se han borrado; revisa si siguen en uso.
             </Text>
           ) : null}

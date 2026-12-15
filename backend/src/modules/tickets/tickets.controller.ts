@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { UnauthorizedError } from '../../common/errors';
 import { ticketsService } from './tickets.service';
 import {
+  ApuntarCuadernoInput,
   ConfirmTicketInput,
   CreateTicketInput,
   ListTicketsQuery,
@@ -50,6 +51,18 @@ export const ticketsController = {
   async rescan(req: Request, res: Response): Promise<void> {
     const userId = requireUserId(req);
     const data = await ticketsService.rescan(req.params.id as string, userId);
+    res.json({ success: true, data });
+  },
+
+  async propuestaCuaderno(req: Request, res: Response): Promise<void> {
+    const userId = requireUserId(req);
+    const data = await ticketsService.propuestaCuaderno(req.params.id as string, userId);
+    res.json({ success: true, data });
+  },
+
+  async apuntarEnCuaderno(req: Request, res: Response): Promise<void> {
+    const userId = requireUserId(req);
+    const data = await ticketsService.apuntarEnCuaderno(req.params.id as string, userId, req.body as ApuntarCuadernoInput);
     res.json({ success: true, data });
   },
 

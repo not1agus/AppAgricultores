@@ -18,7 +18,16 @@ describe('paginaPrivacidad', () => {
     }
   });
 
-  it('sin datos del responsable avisa de que faltan en vez de inventarlos', () => {
+  it('sin NIF ni dirección no muestra esas líneas: basta con el nombre y un correo de contacto', () => {
+    const html = legalService.paginaPrivacidad({ ...DATOS, nif: undefined, direccion: undefined });
+    expect(html).toContain('Finca Ejemplo SL');
+    expect(html).toContain('mailto:privacidad@ejemplo.es');
+    expect(html).not.toContain('NIF:');
+    expect(html).not.toContain('Dirección:');
+    expect(html).not.toContain('Pendiente de completar');
+  });
+
+  it('sin nombre ni correo avisa de que faltan en vez de inventarlos', () => {
     const html = legalService.paginaPrivacidad({ responsable: undefined, nif: undefined, email: undefined, direccion: undefined });
     expect(html).toContain('Pendiente de completar');
     expect(html).not.toContain('mailto:');

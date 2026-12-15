@@ -10,6 +10,11 @@ function dato(valor: string | undefined): string {
   return valor ? escapar(valor) : PENDIENTE;
 }
 
+/** NIF y dirección solo se muestran si están puestos: para la privacidad bastan nombre y correo de contacto. */
+function opcional(etiqueta: string, valor: string | undefined): string {
+  return valor ? `<br>${etiqueta}: ${escapar(valor)}` : '';
+}
+
 function correo(email: string | undefined): string {
   return email ? `<a href="mailto:${escapar(email)}">${escapar(email)}</a>` : PENDIENTE;
 }
@@ -25,7 +30,7 @@ export const legalService = {
       `<p>Última actualización: 15 de diciembre de 2026.</p>
 
 <h2>Quién trata tus datos</h2>
-<p>Responsable: ${dato(d.responsable)}<br>NIF: ${dato(d.nif)}<br>Dirección: ${dato(d.direccion)}<br>Contacto: ${correo(d.email)}</p>
+<p>Responsable: ${dato(d.responsable)}${opcional('NIF', d.nif)}${opcional('Dirección', d.direccion)}<br>Contacto: ${correo(d.email)}</p>
 
 <h2>Qué datos guardamos</h2>
 <ul>

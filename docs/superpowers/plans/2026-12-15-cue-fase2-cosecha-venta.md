@@ -22,7 +22,8 @@
 
 ## Decisiones tomadas en este plan (rulings)
 
-- **Una venta y una cosecha por ticket.** Cada ticket es una entrega de un día: la venta lleva su número como `NumFactura`, y la cosecha, la misma fecha y los mismos kg. Así es exacto y no hay que recalcular sumas al editar. Si sale mal: muchas anotaciones; se puede agrupar más adelante.
+- **Una venta por ticket y una cosecha por parcela y campaña** (acordado con el usuario el 15/12). Cada ticket es una venta (su número va en `NumFactura`). La cosecha de una parcela en una campaña es una sola anotación que la app mantiene: empieza el día del primer ticket, termina el del último y suma los kg. Cada parcela tiene la suya. Al recalcular solo se tocan las fechas y la cantidad; lo demás que haya rellenado el usuario (maquinaria, destino…) se conserva.
+- **El OCR se equivoca a menudo** (aviso del usuario). Por eso: se usan siempre los datos corregidos del ticket (`corrected ?? parsed`); nada se crea sin que el usuario vea la propuesta y la confirme; se avisa si los kg son 0 o pasan de 50.000, si la fecha es futura o está fuera de la campaña y si no se encuentra la parcela; y si después se corrige el ticket, la venta y la cosecha se recalculan.
 - **Valores por defecto para olivar:** `ProductoVegetal`/`ProductoCosechado` = 1 (Aceitunas), `Unidad` = 5 (kg), `CosechaSiega` = 1 (cosecha), `TipoVenta` = 1 (cosecha comercializada). Los booleanos obligatorios de `Cosecha` (`GestionInsumos`, `SemillasSiembra`, `Plantas`, `SinCosechado`, `DepositadoSuelo`) se envían `false` si el usuario no los marca.
 - **Comprador:** la almazara del ticket va en `RazonSocial`. NIF, dirección y demás, opcionales y a mano.
 - **Provincia:** lista INE de 52 provincias incluida en la app (es fija y pública). **Municipio y país:** código a mano (3 cifras / hasta 4 caracteres), con validación de formato, porque esos catálogos no están cargados. Si sale mal: el usuario teclea un código; se sustituye por selector cuando se carguen.
@@ -30,11 +31,11 @@
 
 ## Review Focus
 
-1. Ticket sin kg de aceituna o sin fecha: no se proponen anotaciones a medias; se pide el dato.
-2. Ticket ya pasado al cuaderno: volver a pulsar no duplica la venta ni la cosecha.
+1. El usuario corrige los kg o la fecha de un ticket ya pasado al cuaderno: la venta y la cosecha cambian; no se quedan con el valor viejo del OCR.
+2. Ticket ya pasado al cuaderno: volver a pulsar no duplica la venta ni suma dos veces en la cosecha.
 3. Ticket con recinto que no está en la finca, o con «polígono 7» frente a «007»: no se inventan DGC.
-4. Venta sin DGC (opcional en la Junta): se envía sin bloque `DGCs` y no da error.
-5. Borrar una de las actividades creadas desde el ticket: el ticket deja de enlazarla y se puede volver a proponer.
+4. Se borra el último ticket de una parcela: su venta se borra y la cosecha, que se queda sin tickets, también.
+5. Venta sin DGC (opcional en la Junta): se envía sin bloque `DGCs` y no da error.
 
 ---
 
@@ -109,37 +110,41 @@
 
 **Files:**
 - Create: `supabase/migrations/0028_ticket_cuaderno.sql`, `backend/src/modules/tickets/tickets.cuaderno.ts`, `tickets.cuaderno.test.ts`
-- Modify: `tickets.types.ts`, `tickets.service.ts`, `tickets.controller.ts`, `tickets.routes.ts`, `app/src/services/tickets.service.ts`, `app/src/screens/TicketDetailScreen.tsx`
+- Modify: `tickets.types.ts`, `tickets.service.ts` (al corregir o borrar un ticket, recalcular), `tickets.controller.ts`, `tickets.routes.ts`, `app/src/services/tickets.service.ts`, `app/src/screens/TicketDetailScreen.tsx`
 
 **Interfaces:**
-- Migración: `tickets.cosecha_actividad_id` y `tickets.venta_actividad_id`, `uuid null references actividades(id) on delete set null`.
-- Produces:
-  - `dgcsDelTicket(campos: TicketFields, parcelas: Array<{ id: string; sigpacRef: { poligono: string; parcela: string; recinto: string } | null; dgcIds: string[] }>): string[]`
-  - `propuestaCuaderno(ticket: { fincaId: string; campanaId: string | null; campos: TicketFields }, dgcIds: string[])` (las dos actividades llevan la `campanaId` del ticket si la tiene) → `{ cosecha: CreateActividadInput; venta: CreateActividadInput } | { falta: 'fecha' | 'kg' }`
-  - `POST /api/tickets/:id/cuaderno`, con cuerpo `{ dgcIds?: string[] }` (uuid, de 1 a 50). Devuelve `{ cosechaId, ventaId }`.
-  - `GET /api/tickets/:id/cuaderno/propuesta` devuelve `{ dgcIds: string[]; falta: 'fecha' | 'kg' | null; yaHecho: boolean }`.
+- Migración: `tickets.venta_actividad_id` y `tickets.cosecha_actividad_id`, `uuid null references actividades(id) on delete set null`. Varios tickets comparten `cosecha_actividad_id`.
+- Produces (puras, en `tickets.cuaderno.ts`):
+  - `camposDelTicket(t: { parsed: TicketFields | null; corrected: TicketFields | null }): TicketFields` → `corrected` por encima de `parsed`, campo a campo.
+  - `dgcsDelTicket(campos: TicketFields, parcelas: Array<{ id: string; sigpacRef: { poligono: string; parcela: string; recinto: string } | null; dgcIds: string[] }>): { parcelaId: string; dgcIds: string[] } | null`
+  - `avisosDelTicket(campos: TicketFields, campana: { inicio: string; fin: string | null }, hoy: string): string[]` → frases en español (kg 0 o > 50.000, fecha futura, fecha fuera de campaña).
+  - `ventaDesdeTicket(campos: TicketFields, dgcIds: string[], campanaId: string): CreateActividadInput | { falta: 'fecha' | 'kg' }`
+  - `resumenCosecha(tickets: Array<{ fecha: string; kg: number }>): { inicio: string; fin: string; kg: number } | null`
+- Endpoints:
+  - `GET /api/tickets/:id/cuaderno` → `{ campos, parcelaId, dgcIds, avisos: string[], falta: 'fecha' | 'kg' | null, ventaId, cosechaId }`
+  - `POST /api/tickets/:id/cuaderno`, con cuerpo `{ dgcIds: string[] }` (uuid, de 1 a 50, de la finca del ticket) → crea o actualiza la venta, y crea la cosecha de esa parcela y campaña (o la reutiliza si ya existe) y la recalcula. Devuelve `{ ventaId, cosechaId }`.
+- Recalcular la cosecha: todos los tickets con ese `cosecha_actividad_id` → `resumenCosecha`. Se actualizan `performedAt`, `datosCue.fechaFin` y `datosCue.cantidad`, conservando el resto de `datosCue`. Si no queda ningún ticket, se borra la cosecha.
 
 - [ ] **Step 1: Tests en `tickets.cuaderno.test.ts`:**
-  - `dgcsDelTicket` con polígono `'7'`, parcela `'46'` y recinto `'1'` encuentra la parcela con `'007'/'00046'/'00001'` y devuelve sus DGC.
-  - Sin polígono, parcela o recinto, o si no coinciden, devuelve `[]`.
-  - `propuestaCuaderno` con fecha, 1250 kg, ticket `'T-15'` y almazara `'Almazara Ejemplo'` da:
-    - una cosecha con `performedAt` igual a la fecha, `datosCue.cantidad` 1250, `unidad` 5 y `cosechaSiega` 1;
-    - una venta con `productoVegetal` 1, `tipoVenta` 1, `cantidad` 1250, `unidad` 5, `numFactura` `'T-15'` y `comprador.razonSocial` `'Almazara Ejemplo'`;
-    - las dos con las mismas `dgcs`.
-  - Sin `kgAceituna` devuelve `{ falta: 'kg' }`; sin fecha, `{ falta: 'fecha' }`.
+  - `camposDelTicket` usa `corrected.kgAceituna` aunque `parsed` diga otra cosa, y `parsed.fecha` si `corrected.fecha` falta.
+  - `dgcsDelTicket` con polígono `'7'`, parcela `'46'` y recinto `'1'` encuentra la parcela `'007'/'00046'/'00001'`; sin esos datos, o si no coinciden, `null`.
+  - `avisosDelTicket` avisa con 0 kg, con 60.000 kg, con fecha de mañana y con fecha anterior al inicio de la campaña; con datos normales, `[]`.
+  - `ventaDesdeTicket` con fecha, 620 kg, ticket `'T-101'` y almazara `'Almazara Ejemplo'` da `type: 'venta'`, `performedAt` igual a la fecha y `datosCue` `{ productoVegetal: 1, tipoVenta: 1, cantidad: 620, unidad: 5, numFactura: 'T-101', comprador: { razonSocial: 'Almazara Ejemplo' } }`, con las `dgcs` y la `campanaId`. Sin kg da `{ falta: 'kg' }`; sin fecha, `{ falta: 'fecha' }`.
+  - `resumenCosecha` con tres tickets (3/12 620 kg, 1/12 580 kg, 2/12 600 kg) da `{ inicio: '…-12-01', fin: '…-12-03', kg: 1800 }`; con lista vacía, `null`.
 - [ ] **Step 2:** `npx jest src/modules/tickets/tickets.cuaderno.test.ts` → FALLA.
 - [ ] **Step 3: Implementar** las funciones y el servicio:
   - comprobar que el usuario es miembro de la finca;
-  - si los dos enlaces del ticket ya existen, `ConflictError('TICKET_YA_EN_CUADERNO')`;
-  - crear solo la actividad que falte con `actividadesService.create`;
-  - guardar los enlaces en el ticket.
-  Los `dgcIds` del cuerpo deben ser DGC de la finca del ticket; si no, `BadRequestError`.
+  - venta: si el ticket ya tiene `venta_actividad_id`, se actualiza; si no, se crea;
+  - cosecha: se busca la cosecha de esa campaña cuyas DGC coinciden con las del ticket entre los `cosecha_actividad_id` de los demás tickets; si no hay, se crea con `datosCue` `{ cosechaSiega: 1, unidad: 5 }` y el producto 1 en cada DGC;
+  - se recalcula la cosecha;
+  - en `tickets.service`, al corregir un ticket enlazado, se rehacen su venta y su cosecha; al borrarlo, se borra su venta y se recalcula su cosecha.
 - [ ] **Step 4: App.** En el ticket confirmado, un bloque «Cuaderno de la Junta»:
-  - si ya está hecho, enlaces a la cosecha y a la venta;
-  - si no, las parcelas propuestas (o el selector si no hay) y el botón «Apuntar cosecha y venta»;
-  - si falta la fecha o los kg, el aviso de qué falta.
+  - si ya está pasado: «Venta del día y cosecha de la parcela al día», con enlaces a las dos;
+  - si no: los datos que se van a apuntar (fecha, kg, almazara, nº de ticket y parcela) con los avisos en ámbar, el aviso «Revisa los datos: la lectura automática puede equivocarse» y el botón «Apuntar en el cuaderno»;
+  - si falta la fecha o los kg, se pide corregir el ticket primero;
+  - si no se encontró la parcela, `DgcSelector` para elegirla.
 - [ ] **Step 5:** `npx jest`, `npx tsc --noEmit` en backend y app. Probar la migración en una transacción que se deshace (como la 0027) y aplicarla con OK.
-- [ ] **Step 6:** Commit `feat(tickets): proponer la cosecha y la venta del cuaderno desde el ticket`.
+- [ ] **Step 6:** Commit `feat(tickets): la venta y la cosecha del cuaderno salen de los tickets`.
 
 ### Task 5: Prueba real en integración (con OK del usuario)
 

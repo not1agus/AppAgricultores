@@ -1,10 +1,11 @@
-import { getSupabaseServiceClient } from '../../config';
+import { env, getSupabaseServiceClient } from '../../config';
 import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
 } from '../../common/errors';
+import { borrarFotos, fotosQuitadas } from '../../common/utils/storageFotos';
 import { assertOwnPhotos, signStorageUrls } from '../../common/utils/storageSigner';
 import { enTrozos } from '../../common/utils/trozos';
 import { collectPages } from '../catalogos/catalogos.types';
@@ -301,7 +302,7 @@ async function assertCanMutate(
   const role = await fincasService.assertMember(row.parcelas.finca_id, userId);
   if (row.created_by !== userId && role !== 'owner') {
     throw new ForbiddenError(
-      `Only the creator or a finca owner can ${action} this actividad`,
+      `Solo quien la apuntó o el dueño de la finca pueden ${action === 'edit' ? 'editar' : 'borrar'} esta actividad.`,
       'FORBIDDEN_ACTIVIDAD',
     );
   }
@@ -458,7 +459,7 @@ export const actividadesService = {
       resultingType !== 'tratamiento_fitosanitario'
     ) {
       throw new BadRequestError(
-        'Solo se puede registrar bloque fitosanitario cuando el tipo es tratamiento_fitosanitario',
+        'Los datos del tratamiento solo valen para un tratamiento fitosanitario.',
         'FITOSANITARIO_TYPE_MISMATCH',
       );
     }
@@ -497,6 +498,10 @@ export const actividadesService = {
       .single();
     if (error || !data) {
       throw error ?? new NotFoundError('Actividad no encontrada.', 'ACTIVIDAD_NOT_FOUND');
+    }
+    // Las fotos que se han quitado al editar se borran también del almacenamiento.
+    if (patch['photos'] !== undefined) {
+      await borrarFotos(supabase, env.SUPABASE_URL, 'actividades', fotosQuitadas(row.photos ?? [], patch['photos'] as string[]));
     }
     return presentOne(data as unknown as ActividadRow);
   },
@@ -541,5 +546,6 @@ export const actividadesService = {
       .delete()
       .eq('id', actividadId);
     if (error) throw error;
+    await borrarFotos(supabase, env.SUPABASE_URL, 'actividades', row.photos ?? []);
   },
 };

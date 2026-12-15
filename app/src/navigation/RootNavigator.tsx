@@ -32,6 +32,7 @@ import { PrevencionPlagasScreen } from '@/screens/PrevencionPlagasScreen';
 import { ParcelaDetailScreen } from '@/screens/ParcelaDetailScreen';
 import { ParcelasListScreen } from '@/screens/ParcelasListScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
+import { AyudaScreen } from '@/screens/AyudaScreen';
 import { BorrarCuentaScreen } from '@/screens/BorrarCuentaScreen';
 import { SignUpScreen } from '@/screens/SignUpScreen';
 import { TicketDetailScreen } from '@/screens/TicketDetailScreen';
@@ -219,6 +220,11 @@ function MainNavigator({ showOnboarding }: { showOnboarding: boolean }): JSX.Ele
         name="PrevencionPlagas"
         component={PrevencionPlagasScreen}
         options={{ title: 'Prevención de plagas' }}
+      />
+      <MainStack.Screen
+        name="Ayuda"
+        component={AyudaScreen}
+        options={{ title: 'Ayuda' }}
       />
       <MainStack.Screen
         name="Settings"

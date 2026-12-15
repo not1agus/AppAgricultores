@@ -15,6 +15,7 @@ import { Button } from '@/components/Button';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { MiniStat } from '@/components/MiniStat';
 import { OfflineBadge } from '@/components/OfflineBadge';
+import { PantallaCargando } from '@/components/Esqueleto';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import { fetchFincaStats, FincaStats } from '@/services/dashboardStats.service';
@@ -123,15 +124,7 @@ export function FincasListScreen({ navigation }: Props): JSX.Element {
     setRefreshing(false);
   }, [load]);
 
-  if (loading) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <ActivityIndicator color={theme.colors.primary} />
-        </View>
-      </Screen>
-    );
-  }
+  if (loading) return <PantallaCargando forma="lista" />;
 
   return (
     <Screen>

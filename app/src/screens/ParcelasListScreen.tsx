@@ -16,6 +16,7 @@ import { CacheBanner } from '@/components/CacheBanner';
 import { IconCircle } from '@/components/IconCircle';
 import { MiniStat } from '@/components/MiniStat';
 import { PillButton } from '@/components/PillButton';
+import { PantallaCargando } from '@/components/Esqueleto';
 import { Screen } from '@/components/Screen';
 import type { MainStackParamList } from '@/navigation/types';
 import { NetworkError } from '@/services/api';
@@ -182,15 +183,7 @@ export function ParcelasListScreen({ route, navigation }: Props): JSX.Element {
     setRefreshing(false);
   }, [load]);
 
-  if (loading) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <ActivityIndicator color={theme.colors.primary} />
-        </View>
-      </Screen>
-    );
-  }
+  if (loading) return <PantallaCargando forma="lista" />;
 
   return (
     <Screen>

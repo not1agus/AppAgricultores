@@ -16,6 +16,7 @@ import { IconCircle, IconName } from '@/components/IconCircle';
 import { ListRow } from '@/components/ListRow';
 import { FROST_BLUE, forecastIcon } from '@/components/weatherIcons';
 import { ParcelaMap, ParcelaMapShape } from '@/components/ParcelaMap';
+import { Bloque, PantallaCargando } from '@/components/Esqueleto';
 import { Screen } from '@/components/Screen';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
@@ -274,14 +275,11 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
   }
 
   if (loading || !finca) {
+    if (!error) return <PantallaCargando forma="ficha" />;
     return (
       <Screen>
         <View style={styles.center}>
-          {error ? (
-            <Text style={styles.error}>{error}</Text>
-          ) : (
-            <ActivityIndicator color={theme.colors.primary} />
-          )}
+          <Text style={styles.error}>{error}</Text>
         </View>
       </Screen>
     );
@@ -416,7 +414,8 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
 
         {forecastLoading ? (
           <View style={styles.forecastLoading}>
-            <ActivityIndicator color={theme.colors.primary} size="small" />
+            <Bloque alto={22} ancho="40%" />
+            <Bloque alto={96} />
           </View>
         ) : forecast && forecast.daily.length > 0 ? (
           <View style={styles.section}>
@@ -512,8 +511,10 @@ export function FincaDetailScreen({ route, navigation }: Props): JSX.Element {
           </View>
 
           {financeLoading ? (
-            <View style={styles.panel}>
-              <ActivityIndicator color={theme.colors.primary} />
+            <View style={[styles.panel, { gap: theme.spacing.sm }]}>
+              <Bloque alto={16} ancho="60%" />
+              <Bloque alto={16} ancho="45%" />
+              <Bloque alto={16} ancho="70%" />
             </View>
           ) : financeError ? (
             <View style={styles.panel}>
@@ -736,8 +737,8 @@ const styles = StyleSheet.create({
   },
 
   forecastLoading: {
-    paddingVertical: theme.spacing.md,
-    alignItems: 'center',
+    marginTop: theme.spacing.lg,
+    gap: theme.spacing.sm,
   },
   forecastRow: {
     gap: theme.spacing.sm,

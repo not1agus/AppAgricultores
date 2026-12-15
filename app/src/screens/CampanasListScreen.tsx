@@ -17,6 +17,7 @@ import { Chip } from '@/components/Chip';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { MiniStat } from '@/components/MiniStat';
 import { PillButton } from '@/components/PillButton';
+import { PantallaCargando } from '@/components/Esqueleto';
 import { Screen } from '@/components/Screen';
 import { SearchField } from '@/components/SearchField';
 import type { MainStackParamList } from '@/navigation/types';
@@ -217,15 +218,7 @@ export function CampanasListScreen({ route, navigation }: Props): JSX.Element {
     setRefreshing(false);
   }, [load]);
 
-  if (loading) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <ActivityIndicator color={theme.colors.primary} />
-        </View>
-      </Screen>
-    );
-  }
+  if (loading) return <PantallaCargando forma="lista" />;
 
   // Differentiated empty states so the user knows whether to clear a
   // filter, clear the search, or actually create a campaign — one

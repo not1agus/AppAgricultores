@@ -16,6 +16,7 @@ import { Chip } from '@/components/Chip';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { MiniStat } from '@/components/MiniStat';
 import { PillButton } from '@/components/PillButton';
+import { PantallaCargando } from '@/components/Esqueleto';
 import { Screen } from '@/components/Screen';
 import { SearchField } from '@/components/SearchField';
 import { StatusPill } from '@/components/StatusPill';
@@ -168,15 +169,7 @@ export function TicketsListScreen({ route, navigation }: Props): JSX.Element {
     setRefreshing(false);
   }, [load]);
 
-  if (loading) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <ActivityIndicator color={theme.colors.primary} />
-        </View>
-      </Screen>
-    );
-  }
+  if (loading) return <PantallaCargando forma="lista" />;
 
   const isFiltered = bucket !== 'all' || normalisedQuery.length > 0;
   // Only flag "incomplete sum" when there's at least one confirmed ticket

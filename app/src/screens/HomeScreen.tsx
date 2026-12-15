@@ -16,6 +16,7 @@ import { ACTIVIDAD_ICONS } from '@/components/actividadIcons';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { ListRow } from '@/components/ListRow';
 import { OfflineBadge } from '@/components/OfflineBadge';
+import { Bloque, PantallaCargando } from '@/components/Esqueleto';
 import { Screen } from '@/components/Screen';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
@@ -287,15 +288,7 @@ export function HomeScreen({ navigation }: Props): JSX.Element {
     setRefreshing(false);
   }, [load]);
 
-  if (loading) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <ActivityIndicator color={theme.colors.primary} />
-        </View>
-      </Screen>
-    );
-  }
+  if (loading) return <PantallaCargando forma="inicio" />;
 
   const attentionCount = pendingTickets.length + staleParcelas.length;
 
@@ -367,10 +360,7 @@ export function HomeScreen({ navigation }: Props): JSX.Element {
                   {fmtEur(aggregateYtdBalance)}
                 </Text>
               ) : (
-                <ActivityIndicator
-                  color={theme.colors.primaryText}
-                  style={styles.heroSpinner}
-                />
+                <Bloque alto={34} ancho="55%" style={styles.heroSpinner} />
               )}
               <Text style={styles.heroHint}>
                 {aggregateYtdBalance < 0 && financeAllReported
@@ -530,7 +520,7 @@ function StatTile({
     <View style={styles.tile}>
       <IconCircle name={icon} tone={alert ? 'danger' : 'primary'} />
       {loading ? (
-        <ActivityIndicator size="small" color={theme.colors.textMuted} style={styles.tileSpinner} />
+        <Bloque alto={28} ancho={56} style={styles.tileSpinner} />
       ) : (
         <Text style={[styles.tileValue, alert ? { color: theme.colors.danger } : null]}>
           {String(value)}
@@ -751,7 +741,7 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     marginTop: theme.spacing.sm,
   },
-  tileSpinner: { alignSelf: 'flex-start', marginTop: theme.spacing.sm, height: 34 },
+  tileSpinner: { alignSelf: 'flex-start', marginTop: theme.spacing.sm },
   tileLabel: {
     ...typography.label,
     color: theme.colors.textMuted,

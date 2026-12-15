@@ -21,6 +21,7 @@ import { Chip } from '@/components/Chip';
 import { IconCircle, IconName } from '@/components/IconCircle';
 import { OfflineBadge } from '@/components/OfflineBadge';
 import { PillButton } from '@/components/PillButton';
+import { PantallaCargando } from '@/components/Esqueleto';
 import { Screen } from '@/components/Screen';
 import { SearchField } from '@/components/SearchField';
 import type { MainStackParamList } from '@/navigation/types';
@@ -346,15 +347,7 @@ export function ActividadesListScreen({
     }
   }
 
-  if (loading) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <ActivityIndicator color={theme.colors.primary} />
-        </View>
-      </Screen>
-    );
-  }
+  if (loading) return <PantallaCargando forma="lista" />;
 
   const emptyText =
     parcelas.length === 0

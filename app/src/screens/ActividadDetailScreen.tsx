@@ -17,6 +17,7 @@ import { IconCircle } from '@/components/IconCircle';
 import { InfoRow } from '@/components/InfoRow';
 import { ListRow } from '@/components/ListRow';
 import { PillButton } from '@/components/PillButton';
+import { PantallaCargando } from '@/components/Esqueleto';
 import { Screen } from '@/components/Screen';
 import { AvisosCue } from '@/components/cue/AvisosCue';
 import { EstadoCuePill } from '@/components/cue/EstadoCuePill';
@@ -250,14 +251,11 @@ export function ActividadDetailScreen({
   }, [actividad, prevWithCost]);
 
   if (loading || !actividad) {
+    if (!error) return <PantallaCargando forma="ficha" />;
     return (
       <Screen>
         <View style={styles.center}>
-          {error ? (
-            <Text style={styles.error}>{error}</Text>
-          ) : (
-            <ActivityIndicator color={theme.colors.primary} />
-          )}
+          <Text style={styles.error}>{error}</Text>
         </View>
       </Screen>
     );

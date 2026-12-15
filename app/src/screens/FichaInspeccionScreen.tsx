@@ -15,6 +15,7 @@ import {
 import { IconCircle } from '@/components/IconCircle';
 import { InfoRow } from '@/components/InfoRow';
 import { PillButton } from '@/components/PillButton';
+import { PantallaCargando } from '@/components/Esqueleto';
 import { Screen } from '@/components/Screen';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { MainStackParamList } from '@/navigation/types';
@@ -169,15 +170,7 @@ export function FichaInspeccionScreen({ route }: Props): JSX.Element {
     }
   }
 
-  if (loading && !data) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <ActivityIndicator color={theme.colors.primary} />
-        </View>
-      </Screen>
-    );
-  }
+  if (loading && !data) return <PantallaCargando forma="lista" />;
 
   if (error && !data) {
     return (

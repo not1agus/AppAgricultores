@@ -18,6 +18,7 @@ import { MiniStat } from '@/components/MiniStat';
 import { ParcelaMap } from '@/components/ParcelaMap';
 import { PillButton } from '@/components/PillButton';
 import { PlazoSeguridadBanner } from '@/components/PlazoSeguridadBanner';
+import { PantallaCargando } from '@/components/Esqueleto';
 import { Screen } from '@/components/Screen';
 import { DgcList } from '@/components/DgcList';
 import { SectionTitle } from '@/components/SectionTitle';
@@ -291,14 +292,11 @@ export function ParcelaDetailScreen({
   }
 
   if (loading || !parcela) {
+    if (!error) return <PantallaCargando forma="ficha" />;
     return (
       <Screen>
         <View style={styles.center}>
-          {error ? (
-            <Text style={styles.error}>{error}</Text>
-          ) : (
-            <ActivityIndicator color={theme.colors.primary} />
-          )}
+          <Text style={styles.error}>{error}</Text>
         </View>
       </Screen>
     );

@@ -115,7 +115,7 @@
 - Migración: `tickets.cosecha_actividad_id` y `tickets.venta_actividad_id`, `uuid null references actividades(id) on delete set null`.
 - Produces:
   - `dgcsDelTicket(campos: TicketFields, parcelas: Array<{ id: string; sigpacRef: { poligono: string; parcela: string; recinto: string } | null; dgcIds: string[] }>): string[]`
-  - `propuestaCuaderno(ticket: { fincaId: string; campanaId: string | null; campos: TicketFields }, dgcIds: string[])` (las dos actividades llevan la `campanaId` del ticket si la tiene) → { cosecha: CreateActividadInput; venta: CreateActividadInput } | { falta: 'fecha' | 'kg' }`
+  - `propuestaCuaderno(ticket: { fincaId: string; campanaId: string | null; campos: TicketFields }, dgcIds: string[])` (las dos actividades llevan la `campanaId` del ticket si la tiene) → `{ cosecha: CreateActividadInput; venta: CreateActividadInput } | { falta: 'fecha' | 'kg' }`
   - `POST /api/tickets/:id/cuaderno`, con cuerpo `{ dgcIds?: string[] }` (uuid, de 1 a 50). Devuelve `{ cosechaId, ventaId }`.
   - `GET /api/tickets/:id/cuaderno/propuesta` devuelve `{ dgcIds: string[]; falta: 'fecha' | 'kg' | null; yaHecho: boolean }`.
 

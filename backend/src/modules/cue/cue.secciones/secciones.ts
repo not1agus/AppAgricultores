@@ -5,12 +5,16 @@
  */
 import { z, type ZodIssue, type ZodTypeAny } from 'zod';
 import { type CueSeccion, etiqueta, SECCION_POR_TIPO, type TipoActividadCue } from '../cue.types';
+import { cosechaDatosSchema, dgcCosechaSchema } from './cosecha.types';
 import { dgcTratamFitoSchema, tratamFitoDatosSchema } from './tratamFito.types';
+import { ventaDatosSchema } from './venta.types';
 
 const vacio = z.object({}).strict();
 
 export const DATOS_POR_SECCION: Partial<Record<CueSeccion, { datos: ZodTypeAny; dgc: ZodTypeAny }>> = {
   TratamFito: { datos: tratamFitoDatosSchema, dgc: dgcTratamFitoSchema },
+  Cosecha: { datos: cosechaDatosSchema, dgc: dgcCosechaSchema },
+  ComercializacionVD: { datos: ventaDatosSchema, dgc: vacio },
 };
 
 type Resultado = { ok: true; datos: Record<string, unknown> } | { ok: false; mensaje: string };
@@ -46,6 +50,39 @@ const NOMBRES: Record<string, string> = {
   tipoProducto: 'Tipo de producto',
   materiasActivas: 'Materia activa',
   estadoFenologico: 'Estado fenológico',
+  cosechaSiega: 'Cosecha o siega',
+  finalidades: 'Finalidad de la cosecha',
+  gestionInsumos: 'Gestión de insumos',
+  destinosResto: 'Destino del resto vegetal',
+  semillasSiembra: 'Semillas para siembra',
+  plantas: 'Plantas o plantones',
+  sinCosechado: 'Sin cosechar por razones medioambientales',
+  depositadoSuelo: 'Restos segados depositados en el suelo',
+  maquinaria: 'Maquinaria',
+  tipoMaquinariaUne: 'Tipo de maquinaria',
+  potencia: 'Potencia',
+  unidadesMedida: 'Unidad de la potencia',
+  tipoEnergia: 'Tipo de energía',
+  numRepeticiones: 'Número de pasadas',
+  duracion: 'Duración',
+  productoCosechado: 'Producto cosechado',
+  cubiertas: 'Cubiertas',
+  productoVegetal: 'Producto vendido',
+  tipoVenta: 'Tipo de venta',
+  numFactura: 'Nº de factura o albarán',
+  numLote: 'Nº de lote',
+  numRegDigital: 'Nº de registro digital',
+  comprador: 'Comprador',
+  nif: 'NIF',
+  nombre: 'Nombre',
+  primerApellido: 'Primer apellido',
+  segundoApellido: 'Segundo apellido',
+  razonSocial: 'Razón social',
+  direccion: 'Dirección',
+  provincia: 'Provincia',
+  municipio: 'Municipio',
+  cp: 'Código postal',
+  pais: 'País',
 };
 
 /** Error de zod → frase en español que dice qué campo y qué le pasa. */

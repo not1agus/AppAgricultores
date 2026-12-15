@@ -9,10 +9,23 @@ import {
 import { logger } from '../../common/utils/logger';
 import { assertOwnPhotos, signStorageUrls } from '../../common/utils/storageSigner';
 import { storageObjectPath } from '../../common/utils/storageUrl';
+import { actividadesService } from '../actividades/actividades.service';
 import { fincasService } from '../fincas/fincas.service';
 import { transaccionesService } from '../transacciones/transacciones.service';
 import {
+  avisosDelTicket,
+  camposDelTicket,
+  cosechaNueva,
+  dgcsDelTicket,
+  mismasDgcs,
+  type ParcelaParaTicket,
+  resumenCosecha,
+  ventaDesdeTicket,
+} from './tickets.cuaderno';
+import {
+  ApuntarCuadernoInput,
   ConfirmTicketInput,
+  PropuestaCuaderno,
   CreateTicketInput,
   ListTicketsQuery,
   OcrEngineResponse,
@@ -26,7 +39,7 @@ import {
 import { parseTicketFields } from './tickets.parser';
 
 const TICKET_COLUMNS =
-  'id, finca_id, campana_id, transaccion_id, image_url, status, kind, ' +
+  'id, finca_id, campana_id, transaccion_id, venta_actividad_id, cosecha_actividad_id, image_url, status, kind, ' +
   'ocr_engine, ocr_raw_text, ocr_confidence, parsed, corrected, notes, ' +
   'created_by, created_at, updated_at';
 
@@ -42,6 +55,8 @@ function toTicket(row: TicketRow): Ticket {
     fincaId: row.finca_id,
     campanaId: row.campana_id,
     transaccionId: row.transaccion_id,
+    ventaActividadId: row.venta_actividad_id,
+    cosechaActividadId: row.cosecha_actividad_id,
     imageUrl: row.image_url,
     status: row.status,
     kind: row.kind,
@@ -94,6 +109,94 @@ async function assertCanMutate(
       'FORBIDDEN_TICKET',
     );
   }
+}
+
+// ---------- Cuaderno de la Junta ----------
+
+async function parcelasParaTicket(fincaId: string): Promise<ParcelaParaTicket[]> {
+  const supabase = getSupabaseServiceClient();
+  const { data: parcelas, error } = await supabase.from('parcelas').select('id, sigpac_ref').eq('finca_id', fincaId);
+  if (error) throw error;
+  const ids = (parcelas ?? []).map((p) => p.id as string);
+  if (ids.length === 0) return [];
+  const { data: dgcs, error: e2 } = await supabase.from('dgcs').select('id, parcela_id').in('parcela_id', ids).is('fecha_fin', null);
+  if (e2) throw e2;
+  return (parcelas ?? []).map((p) => {
+    const ref = p.sigpac_ref as { poligono?: string; parcela?: string; recinto?: string } | null;
+    return {
+      id: p.id as string,
+      sigpacRef: ref?.poligono && ref.parcela && ref.recinto ? { poligono: ref.poligono, parcela: ref.parcela, recinto: ref.recinto } : null,
+      dgcIds: (dgcs ?? []).filter((d) => d.parcela_id === p.id).map((d) => d.id as string),
+    };
+  });
+}
+
+async function campanaDeTicket(campanaId: string): Promise<{ inicio: string; fin: string | null }> {
+  const { data, error } = await getSupabaseServiceClient().from('campanas').select('start_date, end_date').eq('id', campanaId).single();
+  if (error || !data) throw new NotFoundError('Campaña no encontrada.', 'CAMPANA_NOT_FOUND');
+  return { inicio: data.start_date as string, fin: (data.end_date as string | null) ?? null };
+}
+
+async function dgcsDeActividad(actividadId: string): Promise<string[]> {
+  const { data, error } = await getSupabaseServiceClient().from('actividad_dgcs').select('dgc_id').eq('actividad_id', actividadId);
+  if (error) throw error;
+  return (data ?? []).map((d) => d.dgc_id as string);
+}
+
+/** La cosecha de la campaña que ya usan otros tickets con las mismas DGC, si la hay. */
+async function cosechaDeLasDgcs(campanaId: string, dgcIds: string[]): Promise<string | null> {
+  const { data, error } = await getSupabaseServiceClient()
+    .from('tickets')
+    .select('cosecha_actividad_id')
+    .eq('campana_id', campanaId)
+    .not('cosecha_actividad_id', 'is', null);
+  if (error) throw error;
+  const ids = [...new Set((data ?? []).map((t) => t.cosecha_actividad_id as string))];
+  for (const id of ids) if (mismasDgcs(await dgcsDeActividad(id), dgcIds)) return id;
+  return null;
+}
+
+/**
+ * La cosecha va del primer al último ticket que la usa y suma sus kg. Los tickets sin
+ * fecha o sin kg no cuentan. Si ya no la usa ningún ticket, se borra.
+ */
+async function recalcularCosecha(cosechaId: string, userId: string): Promise<void> {
+  const { data, error } = await getSupabaseServiceClient().from('tickets').select('parsed, corrected').eq('cosecha_actividad_id', cosechaId);
+  if (error) throw error;
+  if (!data || data.length === 0) {
+    await actividadesService.remove(cosechaId, userId, { derivadaDeTicket: true });
+    return;
+  }
+  const entregas = data
+    .map((t) => camposDelTicket({ parsed: t.parsed as TicketFields | null, corrected: t.corrected as TicketFields | null }))
+    .filter((c) => c.fecha && c.kgAceituna !== null && c.kgAceituna !== undefined)
+    .map((c) => ({ fecha: c.fecha!, kg: c.kgAceituna! }));
+  const resumen = resumenCosecha(entregas);
+  if (!resumen) return;
+  const actual = await actividadesService.getById(cosechaId, userId);
+  await actividadesService.update(
+    cosechaId,
+    userId,
+    { performedAt: resumen.inicio, datosCue: { ...(actual.datosCue ?? {}), fechaFin: resumen.fin, cantidad: resumen.kg } },
+    { derivadaDeTicket: true },
+  );
+}
+
+/** Rehace la venta con los datos actuales del ticket (si se corrigió algo) y recalcula su cosecha. */
+async function rehacerCuaderno(row: TicketRow, userId: string): Promise<void> {
+  if (row.venta_actividad_id && row.campana_id) {
+    const venta = await actividadesService.getById(row.venta_actividad_id, userId);
+    const nueva = ventaDesdeTicket(camposDelTicket(row), await dgcsDeActividad(venta.id), row.campana_id);
+    if (!('falta' in nueva)) {
+      await actividadesService.update(
+        venta.id,
+        userId,
+        { performedAt: nueva.performedAt, datosCue: { ...(venta.datosCue ?? {}), ...nueva.datosCue } },
+        { derivadaDeTicket: true },
+      );
+    }
+  }
+  if (row.cosecha_actividad_id) await recalcularCosecha(row.cosecha_actividad_id, userId);
 }
 
 // ---------- OCR engine ----------
@@ -420,7 +523,88 @@ export const ticketsService = {
     if (error || !data) {
       throw error ?? new NotFoundError('Ticket no encontrado.', 'TICKET_NOT_FOUND');
     }
-    return presentOne(data as unknown as TicketRow);
+    const actualizado = data as unknown as TicketRow;
+    // Si el usuario corrige lo leído, la venta y la cosecha del cuaderno se rehacen.
+    if (input.corrected !== undefined) await rehacerCuaderno(actualizado, userId);
+    return presentOne(actualizado);
+  },
+
+  /** Lo que se apuntaría en el cuaderno desde este ticket, para revisarlo antes. */
+  async propuestaCuaderno(ticketId: string, userId: string): Promise<PropuestaCuaderno> {
+    const row = await loadOrThrow(ticketId);
+    await fincasService.assertMember(row.finca_id, userId);
+    const campos = camposDelTicket(row);
+    const parcela = dgcsDelTicket(campos, await parcelasParaTicket(row.finca_id));
+    const avisos = row.campana_id ? avisosDelTicket(campos, await campanaDeTicket(row.campana_id), new Date().toISOString().slice(0, 10)) : [];
+    const falta = !row.campana_id ? 'campana' : !campos.fecha ? 'fecha' : campos.kgAceituna == null ? 'kg' : null;
+    return {
+      campos,
+      parcelaId: parcela?.parcelaId ?? null,
+      dgcIds: parcela?.dgcIds ?? [],
+      avisos,
+      falta,
+      ventaId: row.venta_actividad_id,
+      cosechaId: row.cosecha_actividad_id,
+    };
+  },
+
+  /**
+   * Apunta el ticket en el cuaderno: su venta (si la hay) y la cosecha de su parcela en
+   * la campaña. Se puede repetir: no duplica nada.
+   */
+  async apuntarEnCuaderno(ticketId: string, userId: string, input: ApuntarCuadernoInput): Promise<{ ventaId: string | null; cosechaId: string }> {
+    const row = await loadOrThrow(ticketId);
+    await assertCanMutate(row, userId, 'confirm');
+    if (!row.campana_id) throw new BadRequestError('Asigna una campaña al ticket antes de apuntarlo.', 'TICKET_SIN_CAMPANA');
+    const disponibles = new Set((await parcelasParaTicket(row.finca_id)).flatMap((p) => p.dgcIds));
+    if (!input.dgcIds.every((id) => disponibles.has(id))) {
+      throw new BadRequestError('Alguna parcela no es de la finca del ticket.', 'TICKET_DGC_AJENA');
+    }
+    const campos = camposDelTicket(row);
+    const venta = ventaDesdeTicket(campos, input.dgcIds, row.campana_id);
+    if ('falta' in venta) {
+      throw new BadRequestError(
+        venta.falta === 'fecha' ? 'Falta la fecha del ticket: corrígela antes.' : 'Faltan los kg de aceituna del ticket: corrígelos antes.',
+        'TICKET_INCOMPLETO',
+      );
+    }
+
+    // Venta: se crea, se actualiza o se quita según lo que diga el usuario.
+    let ventaId = row.venta_actividad_id;
+    if (input.venta) {
+      if (ventaId) {
+        const anterior = await actividadesService.getById(ventaId, userId);
+        await actividadesService.update(
+          ventaId,
+          userId,
+          { performedAt: venta.performedAt, dgcs: venta.dgcs, datosCue: { ...(anterior.datosCue ?? {}), ...venta.datosCue } },
+          { derivadaDeTicket: true },
+        );
+      } else {
+        ventaId = (await actividadesService.create(userId, venta)).id;
+      }
+    } else if (ventaId) {
+      await actividadesService.remove(ventaId, userId, { derivadaDeTicket: true });
+      ventaId = null;
+    }
+
+    // Cosecha: la de esta parcela en la campaña, o una nueva.
+    const anteriorCosecha = row.cosecha_actividad_id;
+    let cosechaId =
+      anteriorCosecha && mismasDgcs(await dgcsDeActividad(anteriorCosecha), input.dgcIds)
+        ? anteriorCosecha
+        : await cosechaDeLasDgcs(row.campana_id, input.dgcIds);
+    if (!cosechaId) cosechaId = (await actividadesService.create(userId, cosechaNueva(input.dgcIds, venta.performedAt, row.campana_id))).id;
+
+    const { error } = await getSupabaseServiceClient()
+      .from('tickets')
+      .update({ venta_actividad_id: ventaId, cosecha_actividad_id: cosechaId })
+      .eq('id', ticketId);
+    if (error) throw error;
+
+    await recalcularCosecha(cosechaId, userId);
+    if (anteriorCosecha && anteriorCosecha !== cosechaId) await recalcularCosecha(anteriorCosecha, userId);
+    return { ventaId, cosechaId };
   },
 
   async rescan(ticketId: string, userId: string): Promise<Ticket> {
@@ -495,8 +679,11 @@ export const ticketsService = {
     const row = await loadOrThrow(ticketId);
     await assertCanMutate(row, userId, 'delete');
 
+    // Su venta es de este ticket: se va con él. La cosecha se recalcula sin él.
+    if (row.venta_actividad_id) await actividadesService.remove(row.venta_actividad_id, userId, { derivadaDeTicket: true });
     const supabase = getSupabaseServiceClient();
     const { error } = await supabase.from('tickets').delete().eq('id', ticketId);
     if (error) throw error;
+    if (row.cosecha_actividad_id) await recalcularCosecha(row.cosecha_actividad_id, userId);
   },
 };

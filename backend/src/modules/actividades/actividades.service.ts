@@ -404,13 +404,20 @@ export const actividadesService = {
     return presentOne(data as unknown as ActividadRow);
   },
 
+  /**
+   * `derivadaDeTicket`: la venta o la cosecha que salen de los tickets de almazara. Los
+   * permisos ya se comprobaron sobre el ticket, y la cosecha la comparten tickets de
+   * varias personas: basta con ser miembro de la finca.
+   */
   async update(
     actividadId: string,
     userId: string,
     input: UpdateActividadInput,
+    opts: { derivadaDeTicket?: boolean } = {},
   ): Promise<Actividad> {
     const row = await loadWithFincaOrThrow(actividadId);
-    await assertCanMutate(row, userId, 'edit');
+    if (opts.derivadaDeTicket) await fincasService.assertMember(row.parcelas.finca_id, userId);
+    else await assertCanMutate(row, userId, 'edit');
     if (input.fitosanitario !== undefined) {
       await catalogosService.assertCodigos(
         onlyNewCodigos(siexCodigosOf(input.fitosanitario), siexCodigosOf(row.fitosanitario)),
@@ -523,9 +530,10 @@ export const actividadesService = {
     }));
   },
 
-  async remove(actividadId: string, userId: string): Promise<void> {
+  async remove(actividadId: string, userId: string, opts: { derivadaDeTicket?: boolean } = {}): Promise<void> {
     const row = await loadWithFincaOrThrow(actividadId);
-    await assertCanMutate(row, userId, 'delete');
+    if (opts.derivadaDeTicket) await fincasService.assertMember(row.parcelas.finca_id, userId);
+    else await assertCanMutate(row, userId, 'delete');
 
     const supabase = getSupabaseServiceClient();
     const { error } = await supabase

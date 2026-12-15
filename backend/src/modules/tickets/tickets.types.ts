@@ -97,6 +97,27 @@ export const updateTicketSchema = z
   .strict();
 export type UpdateTicketInput = z.infer<typeof updateTicketSchema>;
 
+/** Apuntar el ticket en el cuaderno de la Junta: sus DGC y si es una venta. */
+export const apuntarCuadernoSchema = z
+  .object({
+    dgcIds: z.array(z.string().uuid()).min(1).max(50),
+    // No hay venta si la aceituna se lleva para hacer aceite propio (maquila).
+    venta: z.boolean().default(true),
+  })
+  .strict();
+export type ApuntarCuadernoInput = z.infer<typeof apuntarCuadernoSchema>;
+
+/** Lo que se va a apuntar en el cuaderno desde un ticket, para que el usuario lo revise. */
+export interface PropuestaCuaderno {
+  campos: TicketFields;
+  parcelaId: string | null;
+  dgcIds: string[];
+  avisos: string[];
+  falta: 'fecha' | 'kg' | 'campana' | null;
+  ventaId: string | null;
+  cosechaId: string | null;
+}
+
 export const confirmTicketSchema = z
   .object({
     campanaId: z.string().uuid(),
@@ -117,6 +138,8 @@ export interface TicketRow {
   finca_id: string;
   campana_id: string | null;
   transaccion_id: string | null;
+  venta_actividad_id: string | null;
+  cosecha_actividad_id: string | null;
   image_url: string;
   status: TicketStatus;
   kind: 'ingreso' | 'gasto';
@@ -136,6 +159,9 @@ export interface Ticket {
   fincaId: string;
   campanaId: string | null;
   transaccionId: string | null;
+  /** Venta y cosecha del cuaderno de la Junta que salen de este ticket. */
+  ventaActividadId: string | null;
+  cosechaActividadId: string | null;
   imageUrl: string;
   status: TicketStatus;
   /** Whether the ticket is money out (gasto) or in (ingreso). */

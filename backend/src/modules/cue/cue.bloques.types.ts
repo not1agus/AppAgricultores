@@ -158,13 +158,14 @@ export const origenAguaSchema = z
   .min(1, 'Indica al menos un origen del agua.')
   .refine((l) => new Set(l).size === l.length, 'Hay orígenes repetidos.');
 
-/** Comprador u otra persona (ComercializacionVD): NIF oficial y datos personales sin caracteres prohibidos. */
-export const personaSchema = z
+const nifOficial = z
+  .string()
+  .transform((s) => s.trim().toUpperCase())
+  .pipe(z.string().regex(PATRON_NIF_OFICIAL, 'NIF, NIE o CIF no válido'));
+
+const camposPersona = z
   .object({
-    nif: z
-      .string()
-      .transform((s) => s.trim().toUpperCase())
-      .pipe(z.string().regex(PATRON_NIF_OFICIAL, 'NIF, NIE o CIF no válido')),
+    nif: nifOficial,
     nombre: textoPersonal(150).optional(),
     primerApellido: textoPersonal(50).optional(),
     segundoApellido: textoPersonal(50).optional(),
@@ -177,6 +178,16 @@ export const personaSchema = z
     cp: z.string().regex(/^\d{5}$/, 'Código postal de 5 cifras').optional(),
     pais: texto(4).optional(),
   })
-  .strict()
-  .refine((p) => Boolean(p.nombre || p.razonSocial), { message: 'Indica el nombre o la razón social.', path: ['nombre'] });
+  .strict();
+
+const conNombre = { message: 'Indica el nombre o la razón social.', path: ['nombre'] };
+
+/** Persona con NIF obligatorio: NIF oficial y datos personales sin caracteres prohibidos. */
+export const personaSchema = camposPersona.refine((p) => Boolean(p.nombre || p.razonSocial), conNombre);
 export type Persona = z.infer<typeof personaSchema>;
+
+/** Comprador de una venta (ComercializacionVD): como una persona, pero el NIF es opcional. */
+export const compradorSchema = camposPersona
+  .extend({ nif: nifOficial.optional() })
+  .refine((p) => Boolean(p.nombre || p.razonSocial), conNombre);
+export type Comprador = z.infer<typeof compradorSchema>;

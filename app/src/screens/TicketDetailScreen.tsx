@@ -18,6 +18,7 @@ import { IconCircle } from '@/components/IconCircle';
 import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
 import { SectionTitle } from '@/components/SectionTitle';
+import { TicketCuaderno } from '@/components/cue/TicketCuaderno';
 import { StatusPill } from '@/components/StatusPill';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
@@ -422,6 +423,14 @@ export function TicketDetailScreen({ route, navigation }: Props): JSX.Element {
               }
             />
           </View>
+        ) : null}
+
+        {/* Tickets ya leídos (o a mano): de ellos salen la venta y la cosecha del cuaderno. */}
+        {ticket.status === 'done' || ticket.status === 'manual' ? (
+          <TicketCuaderno
+            ticket={ticket}
+            onAbrir={(actividadId) => navigation.navigate('ActividadDetail', { actividadId, fincaId: ticket.fincaId })}
+          />
         ) : null}
 
         {ticket.status === 'failed' && !ticket.transaccionId ? (

@@ -12,9 +12,21 @@ import {
 
 import { ActividadMainFields } from '@/components/ActividadMainFields';
 import { DgcSelector } from '@/components/cue/DgcSelector';
+import { CosechaFields } from '@/components/cue/secciones/CosechaFields';
 import { TratamFitoFields } from '@/components/cue/secciones/TratamFitoFields';
+import { VentaFields } from '@/components/cue/secciones/VentaFields';
 import { type CatalogoConVersion, catalogosService } from '@/services/catalogos.service';
-import { CATALOGOS_TRATAMIENTO, type PendienteMigracion, type TratamFitoDatos, propuestaDesdeFitosanitario } from '@/services/cue.service';
+import {
+  type CosechaDatos,
+  PRODUCTO_ACEITUNAS,
+  type PendienteMigracion,
+  TIPOS_CON_DATOS_CUE,
+  type TratamFitoDatos,
+  type VentaDatos,
+  catalogosDeTipo,
+  datosCueIniciales,
+  propuestaDesdeFitosanitario,
+} from '@/services/cue.service';
 import { RevisarTratamiento } from '@/components/cue/RevisarTratamiento';
 import { FormActions } from '@/components/FormActions';
 import { FormSection } from '@/components/FormSection';
@@ -129,23 +141,36 @@ export function EditActividadScreen({
   const [dgcs, setDgcs] = useState<ActividadDgc[]>([]);
   const [dgcsOriginales, setDgcsOriginales] = useState('');
 
-  // Datos del cuaderno de la Junta (sección TratamFito).
-  const [datosCue, setDatosCue] = useState<TratamFitoDatos>({});
+  // Datos del cuaderno de la Junta de la sección del tipo (TratamFito, Cosecha, ComercializacionVD).
+  const [datosCue, setDatosCue] = useState<Record<string, unknown>>({});
+  // Tipo al que pertenecen esos datos: si se cambia el tipo, se empieza con los del nuevo.
+  const [tipoDeDatos, setTipoDeDatos] = useState<ActividadType | null>(null);
   const [estadoFenologico, setEstadoFenologico] = useState<number | null>(null);
   const [estadoOriginal, setEstadoOriginal] = useState<number | null>(null);
+  const [productoCosechado, setProductoCosechado] = useState<number | null>(PRODUCTO_ACEITUNAS);
+  const [productoOriginal, setProductoOriginal] = useState<number | null>(PRODUCTO_ACEITUNAS);
   const [catalogos, setCatalogos] = useState<Record<string, CatalogoConVersion['items']>>({});
   const [cargandoCatalogos, setCargandoCatalogos] = useState(false);
   const [pendientes, setPendientes] = useState<PendienteMigracion[]>([]);
 
   useEffect(() => {
-    if (type !== 'tratamiento_fitosanitario' || Object.keys(catalogos).length > 0) return;
+    const faltan = catalogosDeTipo(type).filter((c) => !catalogos[c]);
+    if (faltan.length === 0) return;
     setCargandoCatalogos(true);
     catalogosService
-      .getCatalogos(CATALOGOS_TRATAMIENTO)
-      .then((r) => setCatalogos(Object.fromEntries(Object.entries(r.catalogos).map(([k, v]) => [k, v.items]))))
+      .getCatalogos(faltan)
+      .then((r) =>
+        setCatalogos((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(r.catalogos).map(([k, v]) => [k, v.items])) })),
+      )
       .catch(() => undefined)
       .finally(() => setCargandoCatalogos(false));
   }, [type, catalogos]);
+
+  useEffect(() => {
+    if (tipoDeDatos === null || tipoDeDatos === type) return;
+    setDatosCue(datosCueIniciales(type));
+    setTipoDeDatos(type);
+  }, [type, tipoDeDatos]);
 
   useEffect(() => {
     let cancelled = false;
@@ -162,7 +187,11 @@ export function EditActividadScreen({
         setParcelaId(a.parcelaId);
         setDgcs((a.dgcs ?? []).map((d) => ({ dgcId: d.dgcId, superficieHa: d.superficieHa ?? null })));
         setDgcsOriginales(firmaDgcs(a.dgcs ?? []));
-        setDatosCue((a.datosCue as TratamFitoDatos | null | undefined) ?? {});
+        setDatosCue(a.datosCue ?? datosCueIniciales(a.type));
+        setTipoDeDatos(a.type);
+        const producto = (a.dgcs ?? [])[0]?.datos?.productoCosechado;
+        setProductoCosechado(typeof producto === 'number' ? producto : PRODUCTO_ACEITUNAS);
+        setProductoOriginal(typeof producto === 'number' ? producto : null);
         const estado = (a.dgcs ?? [])[0]?.datos?.estadoFenologico;
         setEstadoFenologico(typeof estado === 'number' ? estado : null);
         setEstadoOriginal(typeof estado === 'number' ? estado : null);
@@ -171,7 +200,7 @@ export function EditActividadScreen({
           void propuestaDesdeFitosanitario(actividadId)
             .then((p) => {
               if (cancelled || !p) return;
-              setDatosCue(p.datos);
+              setDatosCue(p.datos as Record<string, unknown>);
               if (p.estadoFenologico !== null && typeof estado !== 'number') setEstadoFenologico(p.estadoFenologico);
               setPendientes(p.pendientes);
             })
@@ -302,17 +331,18 @@ export function EditActividadScreen({
         // Solo se mandan si hay alguna: sin DGC el backend no deja guardar (y una
         // parcela sin DGC no tiene ninguna que elegir), y el resto de cambios se perdería.
         ...(dgcs.length > 0 &&
-        (firmaDgcs(dgcs) !== dgcsOriginales || estadoFenologico !== estadoOriginal) &&
+        (firmaDgcs(dgcs) !== dgcsOriginales || estadoFenologico !== estadoOriginal || productoCosechado !== productoOriginal) &&
         !TIPOS_SIN_DGC.includes(type)
           ? {
               dgcs: dgcs.map((d) => ({
                 dgcId: d.dgcId,
                 ...(d.superficieHa ? { superficieHa: d.superficieHa } : {}),
                 ...(type === 'tratamiento_fitosanitario' && estadoFenologico !== null ? { datos: { estadoFenologico } } : {}),
+                ...(type === 'cosecha' && productoCosechado !== null ? { datos: { productoCosechado } } : {}),
               })),
             }
           : {}),
-        ...(type === 'tratamiento_fitosanitario'
+        ...(TIPOS_CON_DATOS_CUE.includes(type)
           ? { datosCue: Object.keys(datosCue).length > 0 ? { ...datosCue } : null }
           : {}),
       });
@@ -408,10 +438,28 @@ export function EditActividadScreen({
 
         {type === 'tratamiento_fitosanitario' ? (
           <TratamFitoFields
-            value={datosCue}
-            onChange={setDatosCue}
+            value={datosCue as TratamFitoDatos}
+            onChange={(v) => setDatosCue(v as Record<string, unknown>)}
             estadoFenologico={estadoFenologico}
             onEstadoFenologico={setEstadoFenologico}
+            catalogos={catalogos}
+            loading={cargandoCatalogos}
+          />
+        ) : null}
+        {type === 'cosecha' ? (
+          <CosechaFields
+            value={datosCue as CosechaDatos}
+            onChange={(v) => setDatosCue(v as Record<string, unknown>)}
+            productoCosechado={productoCosechado}
+            onProductoCosechado={setProductoCosechado}
+            catalogos={catalogos}
+            loading={cargandoCatalogos}
+          />
+        ) : null}
+        {type === 'venta' ? (
+          <VentaFields
+            value={datosCue as VentaDatos}
+            onChange={(v) => setDatosCue(v as Record<string, unknown>)}
             catalogos={catalogos}
             loading={cargandoCatalogos}
           />

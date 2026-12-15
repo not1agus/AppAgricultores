@@ -4,6 +4,7 @@ import { ocrLimiters } from '../../common/middleware/rateLimit';
 import { asyncHandler } from '../../common/utils/asyncHandler';
 import { ticketsController } from './tickets.controller';
 import {
+  apuntarCuadernoSchema,
   confirmTicketSchema,
   createTicketSchema,
   listTicketsQuerySchema,
@@ -59,4 +60,17 @@ ticketsRoutes.delete(
   '/:id',
   validate(ticketIdParamsSchema, 'params'),
   asyncHandler(ticketsController.remove),
+);
+
+ticketsRoutes.get(
+  '/:id/cuaderno',
+  validate(ticketIdParamsSchema, 'params'),
+  asyncHandler(ticketsController.propuestaCuaderno),
+);
+
+ticketsRoutes.post(
+  '/:id/cuaderno',
+  validate(ticketIdParamsSchema, 'params'),
+  validate(apuntarCuadernoSchema, 'body'),
+  asyncHandler(ticketsController.apuntarEnCuaderno),
 );

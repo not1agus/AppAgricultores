@@ -28,6 +28,7 @@ export const ACTIVIDAD_TYPES: ActividadType[] = [
   'riego',
   'poda',
   'cosecha',
+  'venta',
   'abonado',
   'siembra',
   'laboreo',

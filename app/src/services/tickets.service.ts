@@ -38,6 +38,9 @@ export interface Ticket {
   fincaId: string;
   campanaId: string | null;
   transaccionId: string | null;
+  /** Venta y cosecha del cuaderno de la Junta que salen de este ticket. */
+  ventaActividadId: string | null;
+  cosechaActividadId: string | null;
   imageUrl: string;
   status: TicketStatus;
   /** gasto (money out) or ingreso (money in). */
@@ -52,6 +55,18 @@ export interface Ticket {
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Lo que se apuntaría en el cuaderno de la Junta desde un ticket. */
+export interface PropuestaCuaderno {
+  campos: TicketFields;
+  parcelaId: string | null;
+  dgcIds: string[];
+  /** Lo que parece un error de lectura y conviene revisar. */
+  avisos: string[];
+  falta: 'fecha' | 'kg' | 'campana' | null;
+  ventaId: string | null;
+  cosechaId: string | null;
 }
 
 export interface CreateTicketInput {
@@ -98,6 +113,13 @@ export const ticketsService = {
   },
   confirm(id: string, input: ConfirmTicketInput): Promise<Ticket> {
     return api.post<Ticket>(`/tickets/${id}/confirm`, input);
+  },
+  propuestaCuaderno(id: string): Promise<PropuestaCuaderno> {
+    return api.get<PropuestaCuaderno>(`/tickets/${id}/cuaderno`);
+  },
+  /** Apunta la venta (si `venta`) y la cosecha de la parcela. Se puede repetir sin duplicar. */
+  apuntarEnCuaderno(id: string, input: { dgcIds: string[]; venta: boolean }): Promise<{ ventaId: string | null; cosechaId: string }> {
+    return api.post<{ ventaId: string | null; cosechaId: string }>(`/tickets/${id}/cuaderno`, input);
   },
   remove(id: string): Promise<void> {
     return api.delete<void>(`/tickets/${id}`);

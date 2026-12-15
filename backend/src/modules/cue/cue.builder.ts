@@ -6,8 +6,11 @@
  * (R-*-DGCs), así que se parte en una "parte" por cultivo:variedad. Cada parte tiene su
  * IdAjena, estable entre ediciones (tabla cue_partes).
  */
+import { construirCosecha, dgcCosechaOficial } from './cue.secciones/cosecha.builder';
+import type { DgcCosecha } from './cue.secciones/cosecha.types';
 import { construirTratamFito, dgcTratamFitoOficial } from './cue.secciones/tratamFito.builder';
 import type { DgcTratamFito } from './cue.secciones/tratamFito.types';
+import { construirVenta } from './cue.secciones/venta.builder';
 import {
   fechaCue,
   type CuadernoCue,
@@ -230,17 +233,22 @@ const literal = (v: string | null) => (v === null ? undefined : new NumeroLitera
 /** Datos propios de cada DGC en una sección (nombres internos → oficiales). */
 const DATOS_DGC: Partial<Record<CueSeccion, (datos: Record<string, unknown>) => Record<string, unknown>>> = {
   TratamFito: (d) => dgcTratamFitoOficial(d as DgcTratamFito),
+  Cosecha: (d) => dgcCosechaOficial(d as DgcCosecha),
 };
+
+/** Secciones cuyas DGC solo llevan el código (ni cultivo ni superficie). */
+const SOLO_CODIGO_DGC = new Set<CueSeccion>(['ComercializacionVD']);
 
 /** Bloque DGCs común: código (o ajena), cultivo, superficie y los datos propios de cada DGC. */
 export function bloqueDgcs(parte: ParteCue): Record<string, unknown>[] {
   const propios = DATOS_DGC[parte.seccion];
+  const soloCodigo = SOLO_CODIGO_DGC.has(parte.seccion);
   return parte.dgcs.map((d) =>
     quitarVacios({
       CodigoDGC: literal(d.codigoDgc),
       CodigoDGCAjena: d.codigoDgc ? undefined : literal(d.codigoDgcAjena),
-      CodigoCultivo: literal(d.codigoCultivo),
-      Superficie: d.superficieHa ?? undefined,
+      CodigoCultivo: soloCodigo ? undefined : literal(d.codigoCultivo),
+      Superficie: soloCodigo ? undefined : (d.superficieHa ?? undefined),
       ...(propios ? propios(d.datos) : d.datos),
     }),
   );
@@ -254,6 +262,8 @@ function quitarVacios(o: Record<string, unknown>): Record<string, unknown> {
 export type BuilderSeccion = (parte: ParteConDatos) => Record<string, unknown>;
 export const BUILDERS: Partial<Record<CueSeccion, BuilderSeccion>> = {
   TratamFito: construirTratamFito,
+  Cosecha: construirCosecha,
+  ComercializacionVD: construirVenta,
 };
 
 /** Un elemento de sección: IdAjena, fechas, DGC, los campos de la sección y Borrar. */

@@ -28,6 +28,7 @@ import { FincasListScreen } from '@/screens/FincasListScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { LoginScreen } from '@/screens/LoginScreen';
 import { OnboardingScreen } from '@/screens/OnboardingScreen';
+import { PrevencionPlagasScreen } from '@/screens/PrevencionPlagasScreen';
 import { ParcelaDetailScreen } from '@/screens/ParcelaDetailScreen';
 import { ParcelasListScreen } from '@/screens/ParcelasListScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
@@ -213,6 +214,11 @@ function MainNavigator({ showOnboarding }: { showOnboarding: boolean }): JSX.Ele
         name="AiAssistant"
         component={AiAssistantScreen}
         options={({ route }) => ({ title: `Asistente · ${route.params.fincaName}` })}
+      />
+      <MainStack.Screen
+        name="PrevencionPlagas"
+        component={PrevencionPlagasScreen}
+        options={{ title: 'Prevención de plagas' }}
       />
       <MainStack.Screen
         name="Settings"

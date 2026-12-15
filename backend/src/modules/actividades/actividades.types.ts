@@ -171,9 +171,9 @@ export function superficieTratadaExcedida(
 }
 
 const MENSAJES_DGCS = {
-  al_menos_una: 'Elige al menos una parcela (DGC) para esta actividad.',
-  exactamente_una: 'Esta actividad va sobre exactamente una parcela (DGC).',
-  ninguna: 'Esta actividad no lleva parcelas (DGC).',
+  al_menos_una: 'Elige al menos un recinto de la Junta para esta actividad.',
+  exactamente_una: 'Esta actividad va sobre un solo recinto de la Junta.',
+  ninguna: 'Esta actividad no lleva recintos de la Junta.',
 } as const;
 
 /** Cuántas DGC admite el tipo, según su sección del cuaderno. */

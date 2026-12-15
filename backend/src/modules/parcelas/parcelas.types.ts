@@ -134,9 +134,9 @@ export const createDgcSchema = z
     fechaFin: camposDgc.fechaFin.optional(),
   })
   .strict()
-  .refine(unSoloCodigo, { message: 'Indica el código de la DGC o el de DGC ajena, nunca ambos.', path: ['codigoDgc'] })
+  .refine(unSoloCodigo, { message: 'Indica el código del recinto (DGC) o el de recinto nuevo, nunca ambos.', path: ['codigoDgc'] })
   .refine((v) => Boolean(v.codigoDgc || v.codigoDgcAjena), {
-    message: 'Falta el código de la DGC (o el de DGC ajena si es una DGC nueva).',
+    message: 'Falta el código del recinto (DGC), o el de recinto nuevo si aún no está en la Junta.',
     path: ['codigoDgc'],
   });
 export type CreateDgcInput = z.infer<typeof createDgcSchema>;
@@ -155,7 +155,7 @@ export const updateDgcSchema = z
     fechaFin: camposDgc.fechaFin.optional(),
   })
   .strict()
-  .refine(unSoloCodigo, { message: 'Indica el código de la DGC o el de DGC ajena, nunca ambos.', path: ['codigoDgc'] });
+  .refine(unSoloCodigo, { message: 'Indica el código del recinto (DGC) o el de recinto nuevo, nunca ambos.', path: ['codigoDgc'] });
 export type UpdateDgcInput = z.infer<typeof updateDgcSchema>;
 
 export const dgcParamsSchema = z.object({ id: z.string().uuid(), dgcId: z.string().uuid() });
@@ -222,7 +222,7 @@ export function errorDeBorrado(error: unknown, que: 'dgc' | 'parcela'): unknown 
   return new ConflictError(
     que === 'dgc'
       ? 'Esta DGC está en anotaciones del cuaderno: quítala de esas actividades antes de borrarla.'
-      : 'Alguna DGC de esta parcela está en anotaciones del cuaderno (también de otras parcelas): quítala de esas actividades antes de borrar la parcela.',
+      : 'Algún recinto de esta parcela está en anotaciones del cuaderno (también de otras parcelas): quítala de esas actividades antes de borrar la parcela.',
     que === 'dgc' ? 'DGC_EN_USO' : 'PARCELA_DGC_EN_USO',
   );
 }

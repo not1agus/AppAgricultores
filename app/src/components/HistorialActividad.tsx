@@ -21,7 +21,7 @@ const NOMBRES: Record<string, string> = {
 
 function describir(c: CambioActividad): string {
   if (c.tabla === 'actividad_dgcs') {
-    return c.operacion === 'INSERT' ? 'Añadió una parcela (DGC)' : c.operacion === 'DELETE' ? 'Quitó una parcela (DGC)' : 'Cambió una parcela (DGC)';
+    return c.operacion === 'INSERT' ? 'Añadió un recinto' : c.operacion === 'DELETE' ? 'Quitó un recinto' : 'Cambió un recinto';
   }
   if (c.operacion === 'INSERT') return 'Creó la anotación';
   const campos = c.campos.map((k) => NOMBRES[k] ?? k);

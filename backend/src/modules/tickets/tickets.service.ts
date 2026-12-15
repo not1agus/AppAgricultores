@@ -558,7 +558,7 @@ export const ticketsService = {
     if (!row.campana_id) throw new BadRequestError('Asigna una campaña al ticket antes de apuntarlo.', 'TICKET_SIN_CAMPANA');
     const disponibles = new Set((await parcelasParaTicket(row.finca_id)).flatMap((p) => p.dgcIds));
     if (!input.dgcIds.every((id) => disponibles.has(id))) {
-      throw new BadRequestError('Alguna parcela no es de la finca del ticket.', 'TICKET_DGC_AJENA');
+      throw new BadRequestError('Algún recinto no es de la finca del ticket.', 'TICKET_DGC_AJENA');
     }
     const campos = camposDelTicket(row);
     const venta = ventaDesdeTicket(campos, input.dgcIds, row.campana_id);

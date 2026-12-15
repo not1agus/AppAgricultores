@@ -322,8 +322,8 @@ export function ActividadDetailScreen({
           {(actividad.dgcs ?? []).length > 0 ? (
             <InfoRow
               icon="vector-square"
-              label="DGC del cuaderno"
-              value={(actividad.dgcs ?? []).length === 1 ? '1 DGC' : `${(actividad.dgcs ?? []).length} DGC`}
+              label="Recintos de la Junta"
+              value={(actividad.dgcs ?? []).length === 1 ? '1 recinto' : `${(actividad.dgcs ?? []).length} recintos`}
             />
           ) : null}
           <InfoRow

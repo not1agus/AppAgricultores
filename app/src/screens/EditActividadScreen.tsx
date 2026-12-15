@@ -421,8 +421,8 @@ export function EditActividadScreen({
         {!TIPOS_SIN_DGC.includes(type) && parcelasFinca.length > 0 ? (
           <FormSection
             icon="vector-square"
-            title="Parcelas (DGC) del cuaderno"
-            hint="Las DGC del Registro sobre las que hiciste esta labor."
+            title="Parcelas"
+            hint="Elige dónde hiciste esta labor (los recintos de la Junta de cada parcela)."
           >
             <DgcSelector
               parcelas={parcelasFinca}

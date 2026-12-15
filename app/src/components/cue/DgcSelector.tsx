@@ -27,7 +27,7 @@ function errorSuperficie(texto: string, max: number | null): string | undefined 
 
 function etiqueta(d: Dgc): string {
   const codigo = d.codigoDgc ?? `nueva ${d.codigoDgcAjena ?? ''}`;
-  return d.superficieHa !== null ? `DGC ${codigo} · ${d.superficieHa.toLocaleString('es-ES')} ha` : `DGC ${codigo}`;
+  return d.superficieHa !== null ? `Recinto ${codigo} · ${d.superficieHa.toLocaleString('es-ES')} ha` : `Recinto ${codigo}`;
 }
 
 /**
@@ -66,7 +66,7 @@ export function DgcSelector({
         onCargadas?.(Object.fromEntries(lista.flatMap(([parcelaId, dgcs]) => dgcs.map((d) => [d.id, parcelaId]))));
       })
       .catch((e: unknown) => {
-        if (!cancelado) setError(e instanceof Error ? e.message : 'No se pudieron cargar las DGC');
+        if (!cancelado) setError(e instanceof Error ? e.message : 'No se pudieron cargar los recintos de la Junta');
       });
     return () => {
       cancelado = true;
@@ -155,13 +155,13 @@ export function DgcSelector({
           return (
             <TextField
               key={`sup-${d.id}`}
-              label={`Superficie tratada en la DGC ${d.codigoDgc ?? d.codigoDgcAjena ?? ''} (ha)`}
+              label={`Superficie tratada en el recinto ${d.codigoDgc ?? d.codigoDgcAjena ?? ''} (ha)`}
               icon="ruler-square"
               value={texto}
               onChangeText={(t) => cambiarSuperficie(d.id, t)}
               keyboardType="decimal-pad"
               editable={!disabled}
-              placeholder={d.superficieHa !== null ? `Toda: ${d.superficieHa.toLocaleString('es-ES')} ha` : 'Toda la DGC'}
+              placeholder={d.superficieHa !== null ? `Toda: ${d.superficieHa.toLocaleString('es-ES')} ha` : 'Todo el recinto'}
               errorText={errorSuperficie(texto, d.superficieHa)}
             />
           );
@@ -172,7 +172,7 @@ export function DgcSelector({
           más de lo que tiene declarado.
         </Text>
       ) : null}
-      {value.length === 0 ? <Text style={styles.error}>Elige al menos una DGC.</Text> : null}
+      {value.length === 0 ? <Text style={styles.error}>Elige al menos un recinto.</Text> : null}
       {grupos.size > 1 ? (
         <Text style={styles.aviso}>
           Hay DGC de cultivos o variedades distintas: se enviará a la Junta como {grupos.size} anotaciones.

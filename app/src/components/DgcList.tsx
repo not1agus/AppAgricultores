@@ -12,7 +12,7 @@ const CODIGO = /^-?\d{1,16}$/;
 
 function describir(d: Dgc): string {
   const partes = [
-    d.codigoDgc ? `DGC ${d.codigoDgc}` : `DGC nueva ${d.codigoDgcAjena ?? ''}`,
+    d.codigoDgc ? `Recinto ${d.codigoDgc}` : `Recinto nuevo ${d.codigoDgcAjena ?? ''}`,
     d.cultivo !== null ? `cultivo ${d.cultivo}${d.variedad !== null ? ` / variedad ${d.variedad}` : ''}` : null,
     d.superficieHa !== null ? `${d.superficieHa.toLocaleString('es-ES')} ha` : null,
   ];
@@ -42,14 +42,14 @@ export function DgcList({ parcelaId, editable = false }: { parcelaId: string; ed
         setDgcs(d);
         setError(null);
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'No se pudieron cargar las DGC'));
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'No se pudieron cargar los recintos de la Junta'));
   }, [parcelaId]);
 
   useEffect(cargar, [cargar]);
 
   async function guardar(): Promise<void> {
     const sup = superficie.trim() ? Number(superficie.replace(',', '.')) : undefined;
-    if (!CODIGO.test(codigoDgc.trim())) return setError('El código DGC son solo números (hasta 16 cifras).');
+    if (!CODIGO.test(codigoDgc.trim())) return setError('El código del recinto (DGC) son solo números (hasta 16 cifras).');
     if (codigoCultivo.trim() && !CODIGO.test(codigoCultivo.trim())) return setError('El código de cultivo son solo números.');
     if (sup !== undefined && !(sup > 0)) return setError('La superficie tiene que ser mayor que 0.');
     setGuardando(true);
@@ -69,7 +69,7 @@ export function DgcList({ parcelaId, editable = false }: { parcelaId: string; ed
       setAnadiendo(false);
       cargar();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo guardar la DGC');
+      setError(e instanceof Error ? e.message : 'No se pudo guardar el recinto');
     } finally {
       setGuardando(false);
     }
@@ -80,7 +80,7 @@ export function DgcList({ parcelaId, editable = false }: { parcelaId: string; ed
       await parcelasService.removeDgc(parcelaId, d.id);
       cargar();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo quitar la DGC');
+      setError(e instanceof Error ? e.message : 'No se pudo quitar el recinto');
     }
   }
 
@@ -98,7 +98,7 @@ export function DgcList({ parcelaId, editable = false }: { parcelaId: string; ed
           <MaterialCommunityIcons name="vector-square" size={18} color={theme.colors.primary} />
           <Text style={styles.texto}>{describir(d)}</Text>
           {editable ? (
-            <Pressable accessibilityLabel="Quitar DGC" onPress={() => void quitar(d)} hitSlop={8}>
+            <Pressable accessibilityLabel="Quitar recinto" onPress={() => void quitar(d)} hitSlop={8}>
               <MaterialCommunityIcons name="close" size={18} color={theme.colors.textMuted} />
             </Pressable>
           ) : null}
@@ -108,15 +108,15 @@ export function DgcList({ parcelaId, editable = false }: { parcelaId: string; ed
       {editable && anadiendo ? (
         <View style={styles.form}>
           <TextField label="Código DGC" icon="pound" value={codigoDgc} onChangeText={setCodigoDgc} keyboardType="numbers-and-punctuation" placeholder="Ej. 464351" />
-          <TextField label="Código de cultivo de la DGC (opcional)" icon="pound" value={codigoCultivo} onChangeText={setCodigoCultivo} keyboardType="numbers-and-punctuation" />
+          <TextField label="Código de cultivo del recinto (opcional)" icon="pound" value={codigoCultivo} onChangeText={setCodigoCultivo} keyboardType="numbers-and-punctuation" />
           <TextField label="Producto SIEX (opcional)" icon="sprout" value={cultivo} onChangeText={setCultivo} keyboardType="number-pad" placeholder="Ej. 72" />
           <TextField label="Variedad (opcional)" icon="sprout-outline" value={variedad} onChangeText={setVariedad} keyboardType="number-pad" />
           <TextField label="Superficie en ha (opcional)" icon="ruler-square" value={superficie} onChangeText={setSuperficie} keyboardType="decimal-pad" />
-          <Button title="Guardar DGC" icon="content-save-outline" onPress={() => void guardar()} loading={guardando} />
+          <Button title="Guardar recinto" icon="content-save-outline" onPress={() => void guardar()} loading={guardando} />
         </View>
       ) : null}
       {editable && !anadiendo ? (
-        <Button title="Añadir DGC" icon="plus" variant="secondary" onPress={() => setAnadiendo(true)} />
+        <Button title="Añadir recinto" icon="plus" variant="secondary" onPress={() => setAnadiendo(true)} />
       ) : null}
     </View>
   );

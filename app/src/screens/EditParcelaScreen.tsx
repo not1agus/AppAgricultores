@@ -211,8 +211,8 @@ export function EditParcelaScreen({ route, navigation }: Props): JSX.Element {
 
         <FormSection
           icon="bank-outline"
-          title="DGC del Registro (REA)"
-          hint="Las DGC de este recinto. Las ves en SGA CEX o en REAFA, en los datos del recinto. Las actividades se envían a la Junta sobre ellas."
+          title="Recintos de la Junta"
+          hint="Los recintos de esta parcela en la Junta, con su código (DGC). Los ves en SGA CEX o en REAFA. Las actividades se envían a la Junta sobre ellos."
         >
           <DgcList parcelaId={parcelaId} editable />
         </FormSection>

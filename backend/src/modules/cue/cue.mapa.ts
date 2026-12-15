@@ -66,10 +66,39 @@ export const MAPA_CUE: Record<string, OrigenCampo> = {
   'CUADERNO.ActividadesExplotacion.TratamFito.AsesorValidacion.Contrato': { origen: 'datos_cue.asesor.contrato' },
   'CUADERNO.ActividadesExplotacion.TratamFito.Eficacia': { origen: 'datos_cue.eficacia' },
   'CUADERNO.ActividadesExplotacion.TratamFito.Observaciones': { origen: 'datos_cue.observaciones' },
+  // Cosecha (fase 2)
+  'CUADERNO.ActividadesExplotacion.Cosecha.IdAjenaCosecha': { origen: 'cue_partes.id_ajena' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.Borrar': { origen: 'cue_partes.borrar' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.CosechaSiega': { origen: 'datos_cue.cosechaSiega ?? 1' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.FechaInicio': { origen: 'actividades.performed_at' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.FechaFin': { origen: 'actividades.datos_cue.fechaFin ?? performed_at' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.Cantidad': { origen: 'datos_cue.cantidad' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.Unidad': { origen: 'datos_cue.unidad' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.DGCs.CodigoDGC': { origen: 'dgcs.codigo_dgc' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.DGCs.CodigoDGCAjena': { origen: 'dgcs.codigo_dgc_ajena' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.DGCs.CodigoCultivo': { origen: 'dgcs.codigo_cultivo' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.DGCs.ProductoCosechado': { origen: 'actividad_dgcs.datos.productoCosechado' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.DGCs.Superficie': { origen: 'actividad_dgcs.superficie_ha ?? dgcs.superficie_ha' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.DGCs.Cubiertas.TipoCobertura': { origen: 'actividad_dgcs.datos.cubiertas[]' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.FinalidadCosecha.IdFinalidad': { origen: 'datos_cue.finalidades[]' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.GestionInsumos': { origen: 'datos_cue.gestionInsumos ?? false' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.DestinoRestoVeg.IdDestinoRest': { origen: 'datos_cue.destinosResto[]' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.SemillasSiembra': { origen: 'datos_cue.semillasSiembra ?? false' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.Plantas': { origen: 'datos_cue.plantas ?? false' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.SinCosechado': { origen: 'datos_cue.sinCosechado ?? false' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.DepositadoSuelo': { origen: 'datos_cue.depositadoSuelo ?? false' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.Maquinaria.TipoMaquinariaUNE': { origen: 'datos_cue.maquinaria[].tipoMaquinariaUne' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.Maquinaria.PotenciaMaquinaria': { origen: 'datos_cue.maquinaria[].potencia' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.Maquinaria.UnidadesMedida': { origen: 'datos_cue.maquinaria[].unidadesMedida' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.Maquinaria.TipoEnergia': { origen: 'datos_cue.maquinaria[].tipoEnergia' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.Maquinaria.NumRepeticiones': { origen: 'datos_cue.maquinaria[].numRepeticiones' },
+  'CUADERNO.ActividadesExplotacion.Cosecha.Maquinaria.Duracion': { origen: 'datos_cue.maquinaria[].duracion' },
 };
 
 /** Secciones aún sin mapear; cada fase quita las suyas. Al final de la fase 5, vacía. */
-export const SECCIONES_PENDIENTES: CueSeccion[] = CUE_SECCIONES.filter((s) => s !== 'TratamFito' && s !== 'MedidaPreventivaCultural');
+export const SECCIONES_PENDIENTES: CueSeccion[] = CUE_SECCIONES.filter(
+  (s) => !(['TratamFito', 'MedidaPreventivaCultural', 'Cosecha'] as CueSeccion[]).includes(s),
+);
 
 const nodos = estructura as unknown as { path: string; group: boolean }[];
 

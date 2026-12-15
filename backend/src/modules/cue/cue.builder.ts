@@ -6,6 +6,8 @@
  * (R-*-DGCs), así que se parte en una "parte" por cultivo:variedad. Cada parte tiene su
  * IdAjena, estable entre ediciones (tabla cue_partes).
  */
+import { construirCosecha, dgcCosechaOficial } from './cue.secciones/cosecha.builder';
+import type { DgcCosecha } from './cue.secciones/cosecha.types';
 import { construirTratamFito, dgcTratamFitoOficial } from './cue.secciones/tratamFito.builder';
 import type { DgcTratamFito } from './cue.secciones/tratamFito.types';
 import {
@@ -230,6 +232,7 @@ const literal = (v: string | null) => (v === null ? undefined : new NumeroLitera
 /** Datos propios de cada DGC en una sección (nombres internos → oficiales). */
 const DATOS_DGC: Partial<Record<CueSeccion, (datos: Record<string, unknown>) => Record<string, unknown>>> = {
   TratamFito: (d) => dgcTratamFitoOficial(d as DgcTratamFito),
+  Cosecha: (d) => dgcCosechaOficial(d as DgcCosecha),
 };
 
 /** Bloque DGCs común: código (o ajena), cultivo, superficie y los datos propios de cada DGC. */
@@ -254,6 +257,7 @@ function quitarVacios(o: Record<string, unknown>): Record<string, unknown> {
 export type BuilderSeccion = (parte: ParteConDatos) => Record<string, unknown>;
 export const BUILDERS: Partial<Record<CueSeccion, BuilderSeccion>> = {
   TratamFito: construirTratamFito,
+  Cosecha: construirCosecha,
 };
 
 /** Un elemento de sección: IdAjena, fechas, DGC, los campos de la sección y Borrar. */

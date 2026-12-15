@@ -5,12 +5,14 @@
  */
 import { z, type ZodIssue, type ZodTypeAny } from 'zod';
 import { type CueSeccion, etiqueta, SECCION_POR_TIPO, type TipoActividadCue } from '../cue.types';
+import { cosechaDatosSchema, dgcCosechaSchema } from './cosecha.types';
 import { dgcTratamFitoSchema, tratamFitoDatosSchema } from './tratamFito.types';
 
 const vacio = z.object({}).strict();
 
 export const DATOS_POR_SECCION: Partial<Record<CueSeccion, { datos: ZodTypeAny; dgc: ZodTypeAny }>> = {
   TratamFito: { datos: tratamFitoDatosSchema, dgc: dgcTratamFitoSchema },
+  Cosecha: { datos: cosechaDatosSchema, dgc: dgcCosechaSchema },
 };
 
 type Resultado = { ok: true; datos: Record<string, unknown> } | { ok: false; mensaje: string };
@@ -46,6 +48,23 @@ const NOMBRES: Record<string, string> = {
   tipoProducto: 'Tipo de producto',
   materiasActivas: 'Materia activa',
   estadoFenologico: 'Estado fenológico',
+  cosechaSiega: 'Cosecha o siega',
+  finalidades: 'Finalidad de la cosecha',
+  gestionInsumos: 'Gestión de insumos',
+  destinosResto: 'Destino del resto vegetal',
+  semillasSiembra: 'Semillas para siembra',
+  plantas: 'Plantas o plantones',
+  sinCosechado: 'Sin cosechar por razones medioambientales',
+  depositadoSuelo: 'Restos segados depositados en el suelo',
+  maquinaria: 'Maquinaria',
+  tipoMaquinariaUne: 'Tipo de maquinaria',
+  potencia: 'Potencia',
+  unidadesMedida: 'Unidad de la potencia',
+  tipoEnergia: 'Tipo de energía',
+  numRepeticiones: 'Número de pasadas',
+  duracion: 'Duración',
+  productoCosechado: 'Producto cosechado',
+  cubiertas: 'Cubiertas',
 };
 
 /** Error de zod → frase en español que dice qué campo y qué le pasa. */

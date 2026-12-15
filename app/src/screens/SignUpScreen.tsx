@@ -1,6 +1,6 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AuthHeader } from '@/components/AuthHeader';
 import { Button } from '@/components/Button';
@@ -9,6 +9,7 @@ import { IconCircle } from '@/components/IconCircle';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import type { AuthStackParamList } from '@/navigation/types';
+import { URL_PRIVACIDAD } from '@/services/auth.service';
 import { useAuthStore } from '@/store/useAuthStore';
 import { theme } from '@/theme';
 import { typography } from '@/typography';
@@ -135,6 +136,14 @@ export function SignUpScreen({ navigation }: Props): JSX.Element {
 
         {message ? <ErrorBox message={message} /> : null}
 
+        <Text style={styles.privacidad}>
+          Al crear la cuenta aceptas que tratemos tus datos para llevar tu cuaderno de campo, como se explica en la{' '}
+          <Text style={styles.linkAction} accessibilityRole="link" onPress={() => void Linking.openURL(URL_PRIVACIDAD)}>
+            política de privacidad
+          </Text>
+          .
+        </Text>
+
         <Button
           title="Crear cuenta"
           icon="account-plus-outline"
@@ -167,6 +176,12 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     padding: theme.spacing.md,
     paddingBottom: theme.spacing.xs,
+    marginBottom: theme.spacing.md,
+  },
+  privacidad: {
+    ...typography.body,
+    color: theme.colors.textMuted,
+    fontSize: 12,
     marginBottom: theme.spacing.md,
   },
   link: {

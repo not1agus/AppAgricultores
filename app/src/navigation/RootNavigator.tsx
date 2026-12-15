@@ -30,6 +30,7 @@ import { OnboardingScreen } from '@/screens/OnboardingScreen';
 import { ParcelaDetailScreen } from '@/screens/ParcelaDetailScreen';
 import { ParcelasListScreen } from '@/screens/ParcelasListScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
+import { BorrarCuentaScreen } from '@/screens/BorrarCuentaScreen';
 import { SignUpScreen } from '@/screens/SignUpScreen';
 import { TicketDetailScreen } from '@/screens/TicketDetailScreen';
 import { TicketScanScreen } from '@/screens/TicketScanScreen';
@@ -216,6 +217,11 @@ function MainNavigator({ showOnboarding }: { showOnboarding: boolean }): JSX.Ele
         name="Settings"
         component={SettingsScreen}
         options={{ title: 'Ajustes' }}
+      />
+      <MainStack.Screen
+        name="BorrarCuenta"
+        component={BorrarCuentaScreen}
+        options={{ title: 'Borrar mi cuenta' }}
       />
     </MainStack.Navigator>
   );

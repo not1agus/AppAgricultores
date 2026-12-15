@@ -236,10 +236,11 @@ export const api = {
     }),
   delete: <T>(
     path: string,
-    opts?: { enqueueOnOffline?: EnqueueOnOfflineOpt },
+    opts?: { enqueueOnOffline?: EnqueueOnOfflineOpt; body?: unknown },
   ): Promise<T> =>
     request<T>(path, {
       method: 'DELETE',
+      ...(opts?.body !== undefined ? { body: opts.body } : {}),
       ...(opts?.enqueueOnOffline
         ? { enqueueOnOffline: opts.enqueueOnOffline }
         : {}),

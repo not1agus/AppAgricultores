@@ -10,7 +10,8 @@ export interface Transaccion {
   occurredAt: string;
   amountEur: number;
   description: string | null;
-  createdBy: string;
+  /** null si quien lo apuntó borró su cuenta ("usuario eliminado"). */
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -59,7 +59,7 @@ export interface TransaccionRow {
   occurred_at: string;
   amount_eur: string | number;
   description: string | null;
-  created_by: string;
+  created_by: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -72,7 +72,7 @@ export interface Transaccion {
   occurredAt: string;
   amountEur: number;
   description: string | null;
-  createdBy: string;
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 }

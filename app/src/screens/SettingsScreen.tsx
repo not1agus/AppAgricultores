@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { IconCircle } from '@/components/IconCircle';
 import { ListRow } from '@/components/ListRow';
@@ -11,7 +11,7 @@ import { Screen } from '@/components/Screen';
 import { SectionTitle } from '@/components/SectionTitle';
 import { TextField } from '@/components/TextField';
 import type { MainStackParamList } from '@/navigation/types';
-import { authService } from '@/services/auth.service';
+import { authService, URL_PRIVACIDAD } from '@/services/auth.service';
 import { exportBackup } from '@/services/backup.service';
 import {
   mutationQueue,
@@ -354,6 +354,25 @@ export function SettingsScreen({ navigation }: Props): JSX.Element {
             disabled={signingOut || signingOutEverywhere}
           />
           {backupError ? <Text style={styles.error}>{backupError}</Text> : null}
+        </View>
+
+        {/* Privacidad */}
+        <View style={styles.section}>
+          <SectionTitle icon="shield-account-outline" title="Privacidad" />
+          <ListRow
+            icon="file-document-outline"
+            title="Política de privacidad"
+            meta="Qué datos guardamos, para qué y tus derechos."
+            onPress={() => void Linking.openURL(URL_PRIVACIDAD)}
+          />
+          <ListRow
+            icon="account-remove-outline"
+            title="Borrar mi cuenta"
+            meta="Borra tu cuenta y las fincas de las que eres dueño. No se puede deshacer."
+            metaLines={3}
+            onPress={() => navigation.navigate('BorrarCuenta')}
+            disabled={signingOut || signingOutEverywhere || exportingBackup}
+          />
         </View>
 
         {/* Ayuda */}

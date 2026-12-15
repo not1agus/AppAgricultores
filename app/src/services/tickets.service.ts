@@ -48,7 +48,8 @@ export interface Ticket {
   parsed: TicketFields | null;
   corrected: TicketFields | null;
   notes: string | null;
-  createdBy: string;
+  /** null si quien lo apuntó borró su cuenta ("usuario eliminado"). */
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 }

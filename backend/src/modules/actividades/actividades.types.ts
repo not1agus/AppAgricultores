@@ -276,7 +276,7 @@ export interface ActividadRow {
   fitosanitario: Fitosanitario | null;
   datos_cue?: Record<string, unknown> | null;
   campana_id: string | null;
-  created_by: string;
+  created_by: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -296,7 +296,7 @@ export interface Actividad {
   datosCue: Record<string, unknown> | null;
   /** DGC sobre las que se hizo (vacío en las que no van al cuaderno). */
   dgcs: { dgcId: string; superficieHa: number | null; datos: Record<string, unknown> }[];
-  createdBy: string;
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 }

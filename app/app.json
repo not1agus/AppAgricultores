@@ -6,13 +6,19 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "campolivo",
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.campolivo.app"
     },
     "android": {
-      "package": "com.campolivo.app"
+      "package": "com.campolivo.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#3e5219"
+      }
     },
     "web": {
       "bundler": "metro"
@@ -31,6 +37,7 @@
           "color": "#3A7C4F"
         }
       ]
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }

@@ -18,6 +18,8 @@ interface AuthState {
   signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   signOutEverywhere: () => Promise<void>;
+  /** Borra la cuenta y deja la app como recién instalada. */
+  borrarCuenta: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   /** Clears the last auth error message; call from screens before retrying. */
   clearError: () => void;
@@ -98,6 +100,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // fails the user clearly intended to drop this device's session.
       set({ status: 'unauthenticated', session: null, user: null });
     }
+  },
+
+  async borrarCuenta() {
+    await authService.borrarCuenta();
+    set({ status: 'unauthenticated', session: null, user: null, error: null });
   },
 
   async refreshProfile() {

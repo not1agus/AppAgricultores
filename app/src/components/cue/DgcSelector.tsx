@@ -42,12 +42,15 @@ export function DgcSelector({
   value,
   onChange,
   disabled = false,
+  onCargadas,
 }: {
   parcelas: Parcela[];
   parcelaPrincipalId: string | null;
   value: ActividadDgc[];
   onChange: (v: ActividadDgc[]) => void;
   disabled?: boolean;
+  /** Al cargar: de qué parcela es cada DGC (vacío si ninguna parcela tiene DGC). */
+  onCargadas?: (parcelaDeDgc: Record<string, string>) => void;
 }): JSX.Element {
   const [porParcela, setPorParcela] = useState<Map<string, Dgc[]> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +61,9 @@ export function DgcSelector({
     let cancelado = false;
     Promise.all(parcelas.map(async (p) => [p.id, await parcelasService.listDgcs(p.id)] as const))
       .then((lista) => {
-        if (!cancelado) setPorParcela(new Map(lista));
+        if (cancelado) return;
+        setPorParcela(new Map(lista));
+        onCargadas?.(Object.fromEntries(lista.flatMap(([parcelaId, dgcs]) => dgcs.map((d) => [d.id, parcelaId]))));
       })
       .catch((e: unknown) => {
         if (!cancelado) setError(e instanceof Error ? e.message : 'No se pudieron cargar las DGC');

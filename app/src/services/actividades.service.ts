@@ -161,7 +161,8 @@ export interface ListActividadesQuery {
 }
 
 export interface CreateActividadInput {
-  parcelaId: string;
+  /** Si van `dgcs`, puede faltar: el servidor usa la parcela de la primera DGC. */
+  parcelaId?: string;
   type: ActividadType;
   performedAt: string;
   description?: string;

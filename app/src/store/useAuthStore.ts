@@ -1,6 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
 
+import { ApiError } from '@/services/api';
 import { authService, AuthUser } from '@/services/auth.service';
 import { supabase } from '@/services/supabase';
 
@@ -26,6 +28,18 @@ interface AuthState {
 }
 
 let authListenerBound = false;
+
+/** Último perfil conocido, para no echar al usuario si arranca sin conexión. */
+const PERFIL_KEY = '@campolivo/perfil';
+
+async function perfilGuardado(): Promise<AuthUser | null> {
+  try {
+    const t = await AsyncStorage.getItem(PERFIL_KEY);
+    return t ? (JSON.parse(t) as AuthUser) : null;
+  } catch {
+    return null;
+  }
+}
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   status: 'loading',
@@ -88,6 +102,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       await authService.signOut();
     } finally {
+      void AsyncStorage.removeItem(PERFIL_KEY).catch(() => undefined);
       set({ status: 'unauthenticated', session: null, user: null });
     }
   },
@@ -96,6 +111,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       await authService.signOutEverywhere();
     } finally {
+      void AsyncStorage.removeItem(PERFIL_KEY).catch(() => undefined);
       // Same local-state collapse as signOut — even if the global call
       // fails the user clearly intended to drop this device's session.
       set({ status: 'unauthenticated', session: null, user: null });
@@ -111,9 +127,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const user = await authService.me();
       set({ status: 'authenticated', user, error: null });
+      void AsyncStorage.setItem(PERFIL_KEY, JSON.stringify(user)).catch(() => undefined);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Profile fetch failed';
-      set({ status: 'unauthenticated', user: null, error: message });
+      // Solo se cierra la sesión si el servidor dice que no vale (caducada o bloqueada).
+      // Un fallo de red o un servidor que tarda no debe sacar al usuario de la app.
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        set({ status: 'unauthenticated', user: null, error: message });
+        void AsyncStorage.removeItem(PERFIL_KEY).catch(() => undefined);
+        return;
+      }
+      const previo = get().user ?? (await perfilGuardado());
+      if (previo) set({ status: 'authenticated', user: previo });
+      else set({ status: 'unauthenticated', user: null, error: 'No se ha podido conectar. Comprueba tu conexión.' });
     }
   },
 }));

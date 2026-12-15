@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
@@ -230,6 +231,12 @@ function MainNavigator({ showOnboarding }: { showOnboarding: boolean }): JSX.Ele
 export function RootNavigator(): JSX.Element {
   const status = useAuthStore((s) => s.status);
   const hasCompleted = useTutorialStore((s) => s.hasCompleted);
+  const hydrateTutorial = useTutorialStore((s) => s.hydrate);
+
+  // Al entrar, se mira si esta cuenta ya vio la guía (puede venir de otro dispositivo).
+  useEffect(() => {
+    if (status === 'authenticated') void hydrateTutorial();
+  }, [status, hydrateTutorial]);
 
   // MainNavigator must not mount before the flag is known: initialRouteName
   // is only read on mount.
